@@ -78,6 +78,8 @@ QPushButton#primary {{ background:{AMBER}; color:#1a1405; border:0; font-weight:
 QPushButton#primary:hover {{ background:#f7c06a; }}
 QPushButton#primary:disabled {{ background:#3a4656; color:#8d98a6; }}
 QPushButton#danger {{ color:#ff8a80; }}
+QPushButton#trash {{ border:1px solid {RED}; padding:7px; min-width:30px; max-width:30px; min-height:28px; }}
+QPushButton#trash:hover {{ background:{RED}; }}
 QLineEdit, QPlainTextEdit, QComboBox {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; padding:6px; }}
 QLineEdit:disabled {{ color:#5a6676; }}
 QComboBox QAbstractItemView {{ background:{PANEL}; border:1px solid {BORDER}; selection-background-color:{CARD}; }}

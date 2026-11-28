@@ -2,13 +2,13 @@
 
 It shares the main window's Store and undo history, so every change made here
 is saved, undoable (Ctrl+Z) and shows up on the map at once."""
-from PySide6.QtCore import Qt, QTimer, QPoint, QPointF, QRectF
+from PySide6.QtCore import Qt, QTimer, QPointF, QRectF
 from PySide6.QtGui import (QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics,
                            QFontMetricsF, QColor)
 from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy)
 
-from .config import INBOX, IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
+from .config import IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
 from .settings import fit_on_screen
 from .textfit import wrap, suffix_x
 from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE, DUE_TINT, JIRA

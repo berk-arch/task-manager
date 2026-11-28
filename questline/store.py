@@ -635,6 +635,83 @@ class Store:
                     other["deps"] += [d for d in q["deps"] if d not in other["deps"] and d != other["id"]]
         del self.quests[qid]
 
+    def copy_quests(self, ids):
+        """Deep copies of these quests, for the clipboard (unknown ids are skipped)."""
+        return [json.loads(json.dumps(self.quests[i])) for i in ids if i in self.quests]
+
+    def paste_quests(self, cid, items, x, y):
+        """Insert copies of `items` (from copy_quests) into chapter cid, their top-left card at
+        (x, y) and the rest keeping their layout. Links between pasted quests are kept, links
+        to anything else are dropped; a side quest pasted without its parent becomes a main
+        quest. Copies start not done, with their tasks unticked. Returns the new ids in order."""
+        if not items:
+            return []
+        x0 = min(q["x"] for q in items)
+        y0 = min(q["y"] for q in items)
+        ids = {}
+        for q in items:
+            nid = new_id()
+            while nid in self.quests or nid in ids.values():
+                nid = new_id()
+            ids[q["id"]] = nid
+        cats = {c["name"] for c in self.categories}
+        out = []
+        for src in items:
+            q = json.loads(json.dumps(QUEST_DEFAULTS))
+            q.update(json.loads(json.dumps(src)))
+            deps = [ids[d] for d in src["deps"] if d in ids]
+            if src["kind"] == "side" and not (src["deps"] and src["deps"][0] in ids):
+                q["kind"], deps = "main", []
+            if q["category"] and q["category"] not in cats:
+                q["category"] = self.add_category(q["category"])
+                cats.add(q["category"])
+            q.update({"id": ids[src["id"]], "chapter": cid, "deps": deps,
+                      "x": int(x + src["x"] - x0), "y": int(y + src["y"] - y0),
+                      "done": False, "done_at": "", "created": now_iso(),
+                      "subtasks": [{"text": s["text"], "done": False} for s in src["subtasks"]]})
+            self.quests[q["id"]] = q
+            out.append(q["id"])
+        return out
+
+    def complete_many(self, ids):
+        """Complete these quests, in dependency order, so finishing one can unlock the next
+        within the same group. Returns the ids that stayed locked."""
+        todo = [i for i in ids if i in self.quests and not self.quests[i]["done"]]
+        progress = True
+        while todo and progress:
+            progress = False
+            for qid in list(todo):
+                if self.status(qid) != "locked":
+                    self.set_done(qid, True)
+                    todo.remove(qid)
+                    progress = True
+        return todo
+
+    def move_many(self, ids, cid):
+        """Move several quests (with their side quests) to chapter cid as one group: their
+        layout and the links between them are kept, links to quests left behind are dropped."""
+        moved = set()
+        for qid in ids:
+            if qid in self.quests:
+                moved |= {qid} | self.side_tree(qid)
+        if not moved:
+            return
+        for other in self.quests.values():
+            if other["id"] not in moved:
+                other["deps"] = [d for d in other["deps"] if d not in moved]
+        for m in moved:
+            q = self.quests[m]
+            q["deps"] = [d for d in q["deps"] if d in moved]
+            if q["kind"] == "side" and not q["deps"]:
+                q["kind"] = "main"
+        x0 = min(self.quests[m]["x"] for m in moved)
+        y0 = min(self.quests[m]["y"] for m in moved)
+        x, y = self.free_spot(cid, 0, self.next_free_row(cid), ignore=moved)
+        for m in moved:
+            q = self.quests[m]
+            q["x"], q["y"] = x + (q["x"] - x0), y + (q["y"] - y0)
+            q["chapter"] = cid
+
     def move_to_chapter(self, qid, cid):
         q = self.quests[qid]
         moved = {qid} | self.side_tree(qid)

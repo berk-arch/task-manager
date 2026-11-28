@@ -7,11 +7,17 @@ from .theme import PANEL, MUTED, AMBER, TEAL, SIDE, BORDER
 
 SHORTCUTS = [
     ("Keyboard", [
-        ("Space", "Complete / reopen the selected quest (click the map first)"),
-        ("Delete", "Delete the selected quest"),
-        ("D", "Set / change the deadline of the selected quest"),
-        ("1  2  3  4", "Importance of the selected quest: Low / Normal / High / Critical"),
-        ("J", "Mark / unmark the selected quest as a Jira task"),
+        ("Space", "Complete / reopen the selected quest(s) (click the map first)"),
+        ("Delete", "Delete the selected quest(s)"),
+        ("D", "Set / change the deadline of the selected quest(s)"),
+        ("1  2  3  4", "Importance of the selected quest(s): Low / Normal / High / Critical"),
+        ("J", "Mark / unmark the selected quest(s) as Jira tasks"),
+        ("Ctrl+C  /  Ctrl+X", "Copy / cut the selected quests (their side quests come along). "
+                              "The titles also go on the normal clipboard, for an email or Jira"),
+        ("Ctrl+V", "Paste at the mouse, in any chapter. Links between the copied quests are kept; "
+                   "copies start not done. Text copied elsewhere becomes one quest per line"),
+        ("Ctrl+D", "Duplicate the selected quests, right below them"),
+        ("Ctrl+A", "Select every quest in this chapter"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+Z", "Undo"),
@@ -31,8 +37,15 @@ SHORTCUTS = [
         ("Mouse wheel", "Zoom in / out"),
         ("“Calm” button (top bar)", "Turns off the card animations (breathing outline, hover "
                                     "easing). Use it if the map feels slow on this PC"),
-        ("Drag a quest", "Move it (snaps to the grid)"),
+        ("Drag a quest", "Move it (snaps to the grid). Several selected: they all move together"),
+        ("Alt + drag", "Line the quest up with the nearest card's column or row (guide lines show "
+                       "which card)"),
         ("Click a quest", "Select it and show its details on the right"),
+        ("Ctrl+click", "Add a quest to the selection, or remove it"),
+        ("Ctrl + drag empty space", "Draw a box to select every quest inside it"),
+        ("Several selected", "The right panel and the right-click menu change all of them: "
+                             "category, deadline, importance, Jira, waiting, complete, move, "
+                             "align in a row / column, space evenly, delete"),
         ("Right-click", "Actions for a quest, a line, or empty space"),
     ]),
     ("Deadlines & importance", [

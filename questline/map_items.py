@@ -6,7 +6,7 @@ from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStr
                            QPolygonF, QFont, QFontMetrics, QFontMetricsF)
 from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
 
-from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
+from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
@@ -223,7 +223,9 @@ class QuestNode(QGraphicsItem):
         if self.linking:
             self.ctl.link_move(ev.scenePos())
             return
-        super().mouseMoveEvent(ev)
+        super().mouseMoveEvent(ev)         # Qt moves every selected card together
+        if ev.buttons() & Qt.MouseButton.LeftButton:
+            self.ctl.drag_moved(self, bool(ev.modifiers() & Qt.KeyboardModifier.AltModifier))
 
     def animate(self):
         """Called ~60 times a second while anything moves: ease the hover effect in / out
@@ -241,9 +243,9 @@ class QuestNode(QGraphicsItem):
 
     def paint(self, p, option, widget=None):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        fill, border, label = STATUS_STYLE[self.status]
+        _fill, border, label = STATUS_STYLE[self.status]     # fill: see card_fill()
         if self.waiting:
-            fill, border = WAIT_FILL, BLUE
+            border = BLUE
             label = ("Waiting on " + self.waiting_on) if self.waiting_on else "Waiting for input"
         elif self.kind == "side" and self.status != "locked":
             border = SIDE
@@ -411,10 +413,7 @@ class QuestNode(QGraphicsItem):
             self.ctl.link_drop(ev.scenePos())
             return
         super().mouseReleaseEvent(ev)
-        x = round(self.pos().x() / GRID) * GRID
-        y = round(self.pos().y() / GRID) * GRID
-        self.setPos(x, y)
-        self.ctl.on_moved(self.qid, x, y)
+        self.ctl.drag_finished(self)       # grid snap + save, for every card that moved
 
 
 class Edge(QGraphicsPathItem):
@@ -493,6 +492,19 @@ class QuestView(QGraphicsView):
         f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
         if 0.3 <= self.transform().m11() * f <= 2.5:
             self.scale(f, f)
+
+    def mousePressEvent(self, ev):
+        # Ctrl+drag on empty space draws a selection box; a plain drag still pans.
+        if (ev.button() == Qt.MouseButton.LeftButton
+                and ev.modifiers() & Qt.KeyboardModifier.ControlModifier
+                and not isinstance(self.itemAt(ev.position().toPoint()), QuestNode)):
+            self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        super().mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        super().mouseReleaseEvent(ev)
+        if self.dragMode() != QGraphicsView.DragMode.ScrollHandDrag:
+            self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
 
     def contextMenuEvent(self, ev):
         self.on_context(self.itemAt(ev.pos()), ev.globalPos(), self.mapToScene(ev.pos()))

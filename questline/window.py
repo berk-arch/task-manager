@@ -5,21 +5,24 @@ import os
 import math
 
 from PySide6.QtCore import Qt, QTimer, QSize, QPoint, QUrl
-from PySide6.QtGui import QColor, QPen, QAction, QKeySequence, QShortcut, QDesktopServices
+from PySide6.QtGui import (QColor, QPen, QAction, QKeySequence, QShortcut, QDesktopServices,
+                           QCursor, QGuiApplication)
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QLineEdit, QPlainTextEdit, QListWidget, QListWidgetItem, QComboBox,
     QProgressBar, QStackedWidget, QMenu, QInputDialog, QMessageBox, QCheckBox,
-    QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem)
+    QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem, QGraphicsLineItem)
 
 from .config import (VERSION, GRID, INBOX, DESC_SAVE_DELAY_MS, PORT_MATCH, PORT_SNAP,
-                     IMPORTANCE, DUE_WEEK_DAYS, SETTINGS_FILE)
+                     IMPORTANCE, DUE_WEEK_DAYS, SETTINGS_FILE, NODE_W, NODE_H)
 from .store import Store, History, valid_url
 from .settings import Settings
 from .mini import MiniWindow
 from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT_COLOR,
                     IMPORTANCE_STYLE, swatch)
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
+from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
+from .icons import TrashButton
 from .help import show_help
 from .dialogs import ask_deadline, quick_dates
 from .templates import TEMPLATES
@@ -35,7 +38,11 @@ class MainWindow(QMainWindow):
         self.calm = self.settings.get("calm_mode")     # card animations off
         self.mini = None
         self.cur = next((c["id"] for c in self.store.user_chapters_in_order() if not c.get("special")), INBOX)
-        self.selected = None
+        self.selected = None            # the one selected quest (None when 0 or several)
+        self.sel_set = []               # every selected quest on the map
+        self.clip, self.clip_text = [], None    # copied quests, and the text put on the clipboard
+        self.guides = []                # Alt-snap guide lines while dragging
+        self._snap_axes = (False, False)
         self.panel_qid = None           # quest whose fields are currently shown in the panel
         self.nodes, self.edges = {}, []
         self.link_drag = None           # state of a link being dragged between dots
@@ -256,8 +263,11 @@ class MainWindow(QMainWindow):
         map_keys = [(Qt.Key.Key_Delete, self.delete_selected),            # only while the map
                     (Qt.Key.Key_Space, self.toggle_selected_done),        # has focus, so typing
                     (Qt.Key.Key_Escape, self.cancel_link),                # in fields is safe
-                    (Qt.Key.Key_D, lambda: self.pick_deadline(self.selected)),
-                    (Qt.Key.Key_J, self.jira_key)]
+                    (Qt.Key.Key_D, self.pick_deadline_selected),
+                    (Qt.Key.Key_J, self.jira_key),
+                    ("Ctrl+C", self.copy_selected), ("Ctrl+X", self.cut_selected),
+                    ("Ctrl+V", self.paste), ("Ctrl+D", self.duplicate_selected),
+                    ("Ctrl+A", self.select_all)]
         for i, key in enumerate((Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)):
             map_keys.append((key, lambda i=i: self.importance_key(i)))
         for key, fn in map_keys:
@@ -277,6 +287,7 @@ class MainWindow(QMainWindow):
         empty.setObjectName("muted")
         self.stack.addWidget(empty)
         self.stack.addWidget(self.build_detail())
+        self.stack.addWidget(self.build_multi())
         pl.addWidget(self.stack)
         body.addWidget(panel)
         root.addLayout(body, 1)
@@ -353,20 +364,24 @@ class MainWindow(QMainWindow):
         self.sub_add = QLineEdit()
         self.sub_add.setPlaceholderText("Add a task and press Enter")
         self.sub_add.returnPressed.connect(self.add_subtask)
-        self.move_combo = QComboBox()
-        self.move_combo.activated.connect(self.on_move_chosen)
         self.btn_complete = QPushButton("Complete quest")
         self.btn_complete.setObjectName("primary")
         self.btn_complete.clicked.connect(self.toggle_complete)
-        btn_del = QPushButton("Delete quest")
-        btn_del.setObjectName("danger")
-        btn_del.clicked.connect(self.delete_selected)
+        self.btn_del = TrashButton("Delete quest  (Del)")
+        self.btn_del.clicked.connect(self.delete_selected)
+        end_row = QHBoxLayout()
+        end_row.setSpacing(8)
+        end_row.addWidget(self.btn_complete, 1)        # wide, on the left
+        end_row.addWidget(self.btn_del)
         for wdg in (self.tag, self.title_edit):
             v.addWidget(wdg)
         v.addLayout(due_row)
         for wdg in (self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
             v.addWidget(wdg)
-        v.addLayout(jira_row)
+        self.jira_box = QWidget()           # link box + Open: only shown for Jira tasks
+        jira_row.setContentsMargins(0, 0, 0, 0)
+        self.jira_box.setLayout(jira_row)
+        v.addWidget(self.jira_box)
         for wdg in (self.desc_edit, self.req_label):
             v.addWidget(wdg)
         hh = QLabel("TASKS")
@@ -374,9 +389,59 @@ class MainWindow(QMainWindow):
         v.addWidget(hh)
         v.addWidget(self.sub_list, 1)
         v.addWidget(self.sub_add)
-        v.addWidget(self.move_combo)
-        v.addWidget(self.btn_complete)
-        v.addWidget(btn_del)
+        v.addLayout(end_row)
+        return w
+
+    def build_multi(self):
+        """Panel shown while several quests are selected: edits apply to all of them."""
+        w = QWidget()
+        w.setObjectName("multi")
+        w.setStyleSheet("#multi{background:%s;}" % PANEL)
+        v = QVBoxLayout(w)
+        v.setContentsMargins(18, 18, 18, 18)
+        v.setSpacing(10)
+        self.m_head = QLabel("")
+        self.m_head.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % BLUE)
+        self.m_names = QLabel("")
+        self.m_names.setObjectName("muted")
+        self.m_names.setWordWrap(True)
+        self.m_cat = QComboBox()
+        self.m_cat.activated.connect(self.on_multi_category)
+        self.m_due = QPushButton("Deadline...")
+        self.m_due.setObjectName("dueBtn")
+        self.m_due.setToolTip("Set the same deadline for all of them  (D)")
+        self.m_due.clicked.connect(self.pick_deadline_selected)
+        self.m_imp = QComboBox()
+        self.m_imp.setToolTip("Importance for all of them  (keys 1-4 on the map)")
+        self.m_imp.activated.connect(self.on_multi_importance)
+        due_row = QHBoxLayout()
+        due_row.setSpacing(8)
+        due_row.addWidget(self.m_due, 1)
+        due_row.addWidget(self.m_imp)
+        self.m_wait = QCheckBox("Need input from someone else")
+        self.m_wait.clicked.connect(lambda _c: self.toggle_flag_selected("waiting"))
+        self.m_jira = QCheckBox("Jira tasks")
+        self.m_jira.clicked.connect(lambda _c: self.toggle_flag_selected("jira"))
+        hint = QLabel("Right-click one of the selected quests for more: move to a chapter, "
+                      "align, copy, duplicate.\nCtrl+click adds or removes a quest.")
+        hint.setObjectName("muted")
+        hint.setWordWrap(True)
+        self.m_complete = QPushButton("Complete all")
+        self.m_complete.setObjectName("primary")
+        self.m_complete.clicked.connect(self.toggle_selected_done)
+        self.m_del = TrashButton("Delete these quests  (Del)")
+        self.m_del.clicked.connect(self.delete_selected)
+        end_row = QHBoxLayout()
+        end_row.setSpacing(8)
+        end_row.addWidget(self.m_complete, 1)
+        end_row.addWidget(self.m_del)
+        for wdg in (self.m_head, self.m_names, self.m_cat):
+            v.addWidget(wdg)
+        v.addLayout(due_row)
+        for wdg in (self.m_wait, self.m_jira, hint):
+            v.addWidget(wdg)
+        v.addStretch(1)
+        v.addLayout(end_row)
         return w
 
     # ---- refreshing
@@ -517,6 +582,7 @@ class MainWindow(QMainWindow):
         self.cancel_link()
         self.scene.blockSignals(True)
         self.scene.clear()
+        self.guides = []
         self.nodes, self.edges = {}, []
         qs = self.store.chapter_quests(self.cur)
         for q in qs:
@@ -538,8 +604,10 @@ class MainWindow(QMainWindow):
             hint.setBrush(QColor(MUTED))
             hint.setPos(-110, -10)
             self.scene.addItem(hint)
-        if self.selected in self.nodes:
-            self.nodes[self.selected].setSelected(True)
+        want = [self.selected] if self.selected else self.sel_set
+        self.sel_set = [qid for qid in want if qid in self.nodes]
+        for qid in self.sel_set:
+            self.nodes[qid].setSelected(True)
         self.apply_filter()
         self.scene.blockSignals(False)
         self.wake_anim()                    # new cards may pulse
@@ -548,7 +616,10 @@ class MainWindow(QMainWindow):
         q = self.store.quests.get(self.selected)
         if q is None:
             self.selected = self.panel_qid = None
-            self.stack.setCurrentIndex(0)
+            if len(self.sel_ids()) > 1:
+                self.refresh_multi()
+            else:
+                self.stack.setCurrentIndex(0)
             return
         self._loading = True
         self.panel_qid = q["id"]
@@ -578,11 +649,11 @@ class MainWindow(QMainWindow):
         self.cat_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.wait_check.setChecked(q["waiting"])
         self.wait_edit.setText(q["waiting_on"])
-        self.wait_edit.setEnabled(q["waiting"])
+        self.wait_edit.setVisible(q["waiting"])        # only while ticked
         self.jira_check.setChecked(q["jira"])
         self.jira_edit.setText(q["jira_url"])
         self._jira_typed = False
-        self.jira_edit.setEnabled(q["jira"])
+        self.jira_box.setVisible(q["jira"])
         self.jira_open.setEnabled(bool(q["jira_url"]))
         self.check_jira_text(q["jira_url"])
 
@@ -599,22 +670,18 @@ class MainWindow(QMainWindow):
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(Qt.CheckState.Checked if s["done"] else Qt.CheckState.Unchecked)
             self.sub_list.addItem(it)
-        self.move_combo.clear()
-        self.move_combo.addItem("Move to chapter...", None)
-        for c in self.store.user_chapters_in_order():
-            if c["id"] != q["chapter"]:
-                self.move_combo.addItem(c["name"], c["id"])
         self.btn_complete.setText("Reopen quest" if q["done"] else "Complete quest")
         self.btn_complete.setEnabled(q["done"] or st != "locked")
         self._loading = False
 
-    def refresh_due_button(self, q):
+    def refresh_due_button(self, q, btn=None):
+        btn = btn or self.due_btn
         state = self.store.due_state(q["id"])
         text = self.store.due_long(q["id"])
         if self.store.at_risk(q["id"]):
             text += "  - still locked!"
-        self.due_btn.setText(text)
-        self.due_btn.setStyleSheet("color:%s;" % (DUE_TEXT_COLOR[state] if q["due"] else MUTED))
+        btn.setText(text)
+        btn.setStyleSheet("color:%s;" % (DUE_TEXT_COLOR[state] if q["due"] else MUTED))
 
     def refresh_due_states(self):
         """Every minute: let badges/filters/panel follow the clock (no full rebuild,
@@ -692,8 +759,10 @@ class MainWindow(QMainWindow):
     def on_selection(self):
         if self.flush_panel_edits():
             QTimer.singleShot(0, self.refresh_all)
-        items = [i for i in self.scene.selectedItems() if isinstance(i, QuestNode)]
-        self.selected = items[0].qid if items else None
+        ids = [i.qid for i in self.scene.selectedItems() if isinstance(i, QuestNode)]
+        keep = [q for q in self.sel_set if q in ids]           # keep the order they were picked in
+        self.sel_set = keep + [q for q in ids if q not in keep]
+        self.selected = self.sel_set[0] if len(self.sel_set) == 1 else None
         self.refresh_panel()
 
     # ---- drag a line from a dot to a dot to connect quests
@@ -778,10 +847,59 @@ class MainWindow(QMainWindow):
             self.scene.removeItem(d["line"])
         self.statusBar().clearMessage()
 
-    def on_moved(self, qid, x, y):
-        q = self.store.quests.get(qid)
-        if q:
-            q["x"], q["y"] = x, y
+    def drag_moved(self, node, alt):
+        """While a card is dragged: with Alt held, line it up with the nearest other card's
+        column / row (the other selected cards move along) and show guide lines."""
+        self.clear_guides()
+        self._snap_axes = (False, False)
+        if not alt:
+            return
+        moving = [n for n in self.nodes.values() if n.isSelected() or n is node]
+        others = [(n.x(), n.y()) for n in self.nodes.values() if n not in moving]
+        x, y, col, row = snap_to_neighbours(node.x(), node.y(), others)
+        dx, dy = x - node.x(), y - node.y()
+        if dx or dy:
+            for n in moving:
+                n.moveBy(dx, dy)
+        self._snap_axes = (col is not None, row is not None)
+        pen = QPen(QColor(AMBER), 1.4, Qt.PenStyle.DashLine)
+        if col:
+            cx = x + NODE_W / 2
+            self.add_guide(cx, min(y, col[1]) - 16, cx, max(y, col[1]) + NODE_H + 16, pen)
+        if row:
+            cy = y + NODE_H / 2
+            self.add_guide(min(x, row[0]) - 16, cy, max(x, row[0]) + NODE_W + 16, cy, pen)
+
+    def add_guide(self, x1, y1, x2, y2, pen):
+        g = QGraphicsLineItem(x1, y1, x2, y2)
+        g.setPen(pen)
+        g.setZValue(15)
+        self.scene.addItem(g)
+        self.guides.append(g)
+
+    def clear_guides(self):
+        for g in self.guides:
+            if g.scene() is not None:
+                self.scene.removeItem(g)
+        self.guides = []
+
+    def drag_finished(self, node):
+        """A card was let go: snap every moved card to the grid (not on an axis Alt lined up)
+        and save all their positions as one undo step."""
+        self.clear_guides()
+        sx, sy = self._snap_axes
+        self._snap_axes = (False, False)
+        changed = False
+        for n in [n for n in self.nodes.values() if n.isSelected() or n is node]:
+            x = n.x() if sx else round(n.x() / GRID) * GRID
+            y = n.y() if sy else round(n.y() / GRID) * GRID
+            x, y = int(round(x)), int(round(y))
+            n.setPos(x, y)
+            q = self.store.quests.get(n.qid)
+            if q and (q["x"], q["y"]) != (x, y):
+                q["x"], q["y"] = x, y
+                changed = True
+        if changed:
             self.commit()
 
     def on_chapter_selected(self, item, _prev=None):
@@ -868,7 +986,9 @@ class MainWindow(QMainWindow):
             acts[a] = fn
             return a
 
-        if isinstance(item, QuestNode):
+        if isinstance(item, QuestNode) and item.isSelected() and self.several():
+            self.bulk_menu(menu, add)
+        elif isinstance(item, QuestNode):
             qid = item.qid
             q = st.quests[qid]
             stat = st.status(qid)
@@ -928,6 +1048,9 @@ class MainWindow(QMainWindow):
                 for c in others:
                     add(c["name"], lambda c=c: self.move(qid, c["id"]), sub)
             menu.addSeparator()
+            add("Copy  (Ctrl+C)", lambda: self.copy_selected([qid]))
+            add("Duplicate  (Ctrl+D)", lambda: self.duplicate_selected([qid]))
+            menu.addSeparator()
             add("Delete quest", lambda: self.delete_quest(qid))
         elif isinstance(item, Edge):
             a, b = item.src.qid, item.dst.qid
@@ -939,10 +1062,63 @@ class MainWindow(QMainWindow):
         else:
             add("New quest here", lambda: self.new_quest_at(spos.x(), spos.y()))
             add("Quick add to Inbox", self.quick_add)
+            if self.clip or QGuiApplication.clipboard().text().strip():
+                add("Paste here  (Ctrl+V)", lambda: self.paste(
+                    (round(spos.x() / GRID) * GRID, round(spos.y() / GRID) * GRID)))
         if acts:
             chosen = menu.exec(gpos)
             if chosen in acts:
                 acts[chosen]()
+
+    def bulk_menu(self, menu, add):
+        """Right-click on one of several selected quests: every choice applies to all of them."""
+        st, ids = self.store, self.sel_ids()
+        qs = [st.quests[i] for i in ids]
+        head = menu.addAction("%d quests selected" % len(ids))
+        head.setEnabled(False)
+        if not all(q["done"] for q in qs):
+            add("Complete all  (Space)", lambda: self.complete_or_reopen([i for i in ids if not st.quests[i]["done"]]))
+        if any(q["done"] for q in qs):
+            add("Reopen all", lambda: self.set_all(lambda i: st.set_done(i, False), ids))
+        all_wait = all(q["waiting"] for q in qs)
+        add("Input received (clear waiting)" if all_wait else "Need input from someone else",
+            lambda: self.toggle_flag_selected("waiting", ids))
+        sub = menu.addMenu("Category...")
+        add("No category", lambda: self.set_all(lambda i: st.quests[i].__setitem__("category", ""), ids), sub)
+        for c in st.categories:
+            a = add(c["name"], lambda n=c["name"]: self.set_all(
+                lambda i: st.quests[i].__setitem__("category", n), ids), sub)
+            a.setIcon(swatch(c["color"]))
+        sub = menu.addMenu("Deadline...")
+        for label, d in quick_dates():
+            add("%s  (%s)" % (label, d.strftime("%d.%m")),
+                lambda d=d: self.set_all(lambda i: st.set_due(i, d.isoformat(), st.quests[i]["due_time"]), ids), sub)
+        sub.addSeparator()
+        add("Pick date and time...  (D)", self.pick_deadline_selected, sub)
+        if any(q["due"] for q in qs):
+            add("Remove deadlines", lambda: self.set_all(lambda i: st.set_due(i, ""), ids), sub)
+        sub = menu.addMenu("Importance...")
+        for i, name in enumerate(IMPORTANCE):
+            add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_all(lambda q: st.set_importance(q, i), ids), sub)
+        a = add("Jira tasks  (J)", lambda: self.toggle_flag_selected("jira", ids))
+        a.setCheckable(True)
+        a.setChecked(all(q["jira"] for q in qs))
+        menu.addSeparator()
+        add("Copy  (Ctrl+C)", lambda: self.copy_selected(ids))
+        add("Cut  (Ctrl+X)", lambda: self.cut_selected(ids))
+        add("Duplicate  (Ctrl+D)", lambda: self.duplicate_selected(ids))
+        menu.addSeparator()
+        add("Align in a row", lambda: self.align_selected("row", ids))
+        add("Align in a column", lambda: self.align_selected("column", ids))
+        if len(ids) >= 3:
+            add("Space evenly", lambda: self.align_selected("even", ids))
+        others = [c for c in st.user_chapters_in_order() if c["id"] != self.cur]
+        if others:
+            sub = menu.addMenu("Move to chapter...")
+            for c in others:
+                add(c["name"], lambda c=c: self.move_many(ids, c["id"]), sub)
+        menu.addSeparator()
+        add("Delete %d quests  (Del)" % len(ids), lambda: self.delete_many(ids))
 
     def add_with_title(self, fn, qid, default):
         t = self.ask("New quest", text=default)
@@ -1034,7 +1210,12 @@ class MainWindow(QMainWindow):
             self.schedule_refresh()
 
     def jira_key(self):
-        """J on the map: switch the Jira flag of the selected quest."""
+        """J on the map: switch the Jira flag of the selected quest(s)."""
+        if self.several():
+            on = self.toggle_flag_selected("jira")
+            self.statusBar().showMessage("%d quests are %s Jira tasks"
+                                         % (len(self.sel_ids()), "now" if on else "no longer"), 3000)
+            return
         q = self.current_quest()
         if q is None:
             self.statusBar().showMessage("Select a quest first.", 3000)
@@ -1131,7 +1312,12 @@ class MainWindow(QMainWindow):
             self.set_importance(q["id"], index)
 
     def importance_key(self, level):
-        """Keys 1-4 on the map: Low / Normal / High / Critical for the selected quest."""
+        """Keys 1-4 on the map: Low / Normal / High / Critical for the selected quest(s)."""
+        if self.several():
+            self.set_all(lambda i: self.store.set_importance(i, level))
+            self.statusBar().showMessage("Importance of %d quests: %s"
+                                         % (len(self.sel_ids()), IMPORTANCE[level]), 3000)
+            return
         q = self.current_quest()
         if q is None:
             self.statusBar().showMessage("Select a quest first.", 3000)
@@ -1144,7 +1330,10 @@ class MainWindow(QMainWindow):
         self.schedule_refresh()
 
     def toggle_selected_done(self):
-        """Space on the map: complete / reopen the selected quest."""
+        """Space on the map: complete / reopen the selected quest(s)."""
+        if self.several():
+            self.complete_or_reopen(self.sel_ids())
+            return
         q = self.current_quest()
         if q is None:
             self.statusBar().showMessage("Select a quest first, then press Space.", 3000)
@@ -1168,8 +1357,245 @@ class MainWindow(QMainWindow):
             self.schedule_refresh()
 
     def delete_selected(self):
-        if self.selected:
+        ids = self.sel_ids()
+        if len(ids) > 1:
+            self.delete_many(ids)
+        elif self.selected:
             self.delete_quest(self.selected)
+
+    def delete_many(self, ids):
+        if QMessageBox.question(self, "Delete quests", "Delete these %d quests?" % len(ids)) \
+                != QMessageBox.StandardButton.Yes:
+            return
+        for qid in ids:
+            self.store.delete_quest(qid)
+        self.selected, self.sel_set = None, []
+        self.schedule_refresh()
+        self.statusBar().showMessage("Deleted %d quests.  (Ctrl+Z to undo)" % len(ids), 5000)
+
+    # ---- several quests selected: edits apply to all of them, as one undo step
+    def sel_ids(self):
+        return [qid for qid in self.sel_set if qid in self.store.quests]
+
+    def several(self):
+        return len(self.sel_ids()) > 1
+
+    def set_all(self, fn, ids=None):
+        for qid in (ids if ids is not None else self.sel_ids()):
+            fn(qid)
+        self.schedule_refresh()
+
+    def toggle_flag_selected(self, key, ids=None):
+        """Switch "waiting" or "jira" for all: on unless every one already has it.
+        Returns the new value."""
+        ids = ids if ids is not None else self.sel_ids()
+        if not ids:
+            return False
+        flag = not all(self.store.quests[i][key] for i in ids)
+
+        def one(qid):
+            if key == "jira":
+                self.store.set_jira(qid, flag)
+            else:
+                q = self.store.quests[qid]
+                q["waiting"] = flag
+                if not flag:
+                    q["waiting_on"] = ""
+        self.set_all(one, ids)
+        return flag
+
+    def complete_or_reopen(self, ids):
+        qs = [self.store.quests[i] for i in ids]
+        if all(q["done"] for q in qs):
+            self.set_all(lambda i: self.store.set_done(i, False), ids)
+            self.statusBar().showMessage("Reopened %d quests." % len(ids), 3000)
+            return
+        locked = self.store.complete_many(ids)
+        self.schedule_refresh()
+        done = len([q for q in qs if q["done"]])
+        msg = "Completed %d quests." % done
+        if locked:
+            msg += "  %d stay locked: they need other quests first." % len(locked)
+        self.statusBar().showMessage(msg + "  (Ctrl+Z to undo)", 5000)
+
+    def pick_deadline_selected(self):
+        """D on the map / the panel's deadline button: one deadline for the selected quest(s)."""
+        ids = self.sel_ids()
+        if len(ids) <= 1:
+            self.pick_deadline(self.selected)
+            return
+        qs = [self.store.quests[i] for i in ids]
+        same = len({(q["due"], q["due_time"]) for q in qs}) == 1
+        first = next((q for q in qs if q["due"]), qs[0])
+        proxy = {"title": "%d quests" % len(ids), "due": first["due"],
+                 "due_time": first["due_time"] if same else ""}
+        res = ask_deadline(self, proxy)
+        if res is not None:
+            self.set_all(lambda i: self.store.set_due(i, *res), ids)
+
+    def refresh_multi(self):
+        ids = self.sel_ids()
+        qs = [self.store.quests[i] for i in ids]
+        self._loading = True
+        self.stack.setCurrentIndex(2)
+        self.m_head.setText("%d QUESTS SELECTED" % len(qs))
+        names = ["• " + (q["title"] if len(q["title"]) <= 42 else q["title"][:40] + "…") for q in qs[:6]]
+        if len(qs) > 6:
+            names.append("… and %d more" % (len(qs) - 6))
+        self.m_names.setText("\n".join(names))
+
+        cats = {q["category"] for q in qs}
+        self.m_cat.clear()
+        if len(cats) > 1:
+            self.m_cat.addItem("Category: mixed", "__mixed__")
+        self.m_cat.addItem("No category", "")
+        for c in self.store.categories:
+            self.m_cat.addItem(swatch(c["color"]), c["name"], c["name"])
+        self.m_cat.addItem("+ New category...", "__new__")
+        self.m_cat.setCurrentIndex(0 if len(cats) > 1 else max(0, self.m_cat.findData(cats.pop())))
+
+        levels = {q["importance"] for q in qs}
+        self.m_imp.clear()
+        if len(levels) > 1:
+            self.m_imp.addItem("Mixed", None)
+        for i, name in enumerate(IMPORTANCE):
+            self.m_imp.addItem(name, i)
+        self.m_imp.setCurrentIndex(0 if len(levels) > 1 else self.m_imp.findData(levels.pop()))
+
+        dues = {(q["due"], q["due_time"]) for q in qs}
+        if len(dues) > 1:
+            self.m_due.setText("Deadlines: mixed")
+            self.m_due.setStyleSheet("color:%s;" % MUTED)
+        else:
+            self.refresh_due_button(qs[0], self.m_due)
+
+        for box, key in ((self.m_wait, "waiting"), (self.m_jira, "jira")):
+            n = sum(1 for q in qs if q[key])
+            box.setTristate(0 < n < len(qs))
+            box.setCheckState(Qt.CheckState.PartiallyChecked if 0 < n < len(qs) else
+                              Qt.CheckState.Checked if n else Qt.CheckState.Unchecked)
+        self.m_complete.setText("Reopen all" if all(q["done"] for q in qs) else "Complete all")
+        self._loading = False
+
+    def on_multi_category(self, index):
+        val = self.m_cat.itemData(index)
+        if val == "__mixed__" or self._loading:
+            return
+        if val == "__new__":
+            val = self.ask("New category", "Category name:")
+            if not val:
+                self.refresh_panel()
+                return
+            val = self.store.add_category(val)
+        self.set_all(lambda i: self.store.quests[i].__setitem__("category", val or ""))
+
+    def on_multi_importance(self, index):
+        level = self.m_imp.itemData(index)
+        if level is not None and not self._loading:
+            self.set_all(lambda i: self.store.set_importance(i, level))
+
+    def select_all(self):
+        """Ctrl+A on the map: every quest in this chapter."""
+        self.scene.blockSignals(True)
+        for n in self.nodes.values():
+            n.setSelected(True)
+        self.scene.blockSignals(False)
+        self.on_selection()
+
+    def align_selected(self, how, ids=None):
+        ids = ids if ids is not None else self.sel_ids()
+        cards = {i: (self.store.quests[i]["x"], self.store.quests[i]["y"]) for i in ids}
+        fn = {"row": align_row, "column": align_column, "even": space_evenly}[how]
+        for qid, (x, y) in fn(cards).items():
+            self.store.quests[qid]["x"], self.store.quests[qid]["y"] = x, y
+        self.schedule_refresh()
+
+    def move_many(self, ids, cid):
+        self.store.move_many(ids, cid)
+        self.selected, self.sel_set = None, []
+        self.schedule_refresh()
+        ch = self.store.chapter(cid)
+        self.statusBar().showMessage('Moved %d quests to "%s".' % (len(ids), ch["name"] if ch else ""), 5000)
+
+    # ---- copy, cut, paste, duplicate
+    def with_side_quests(self, ids):
+        """The quests plus the side quests hanging under them (they belong together)."""
+        out = list(ids)
+        for qid in ids:
+            out += [s for s in sorted(self.store.side_tree(qid)) if s not in out]
+        return out
+
+    def copy_selected(self, ids=None):
+        ids = self.with_side_quests(ids if ids is not None else self.sel_ids())
+        if not ids:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return False
+        self.clip = self.store.copy_quests(ids)
+        self.clip_text = "\n".join(q["title"] for q in self.clip)
+        QGuiApplication.clipboard().setText(self.clip_text)     # titles, for an email or Jira
+        self.statusBar().showMessage("Copied %d quest%s.  Ctrl+V pastes (in any chapter)."
+                                     % (len(ids), "" if len(ids) == 1 else "s"), 4000)
+        return True
+
+    def cut_selected(self, ids=None):
+        ids = self.with_side_quests(ids if ids is not None else self.sel_ids())
+        if not self.copy_selected(ids):
+            return
+        for qid in ids:
+            self.store.delete_quest(qid)
+        self.selected, self.sel_set = None, []
+        self.schedule_refresh()
+        self.statusBar().showMessage("Cut %d quest%s.  Ctrl+V pastes them, Ctrl+Z undoes."
+                                     % (len(ids), "" if len(ids) == 1 else "s"), 5000)
+
+    def paste_pos(self):
+        """Where pasted quests go: the mouse position on the map, else the middle of the view."""
+        vp = self.view.viewport()
+        pt = vp.mapFromGlobal(QCursor.pos())
+        if not vp.rect().contains(pt):
+            pt = vp.rect().center()
+        sp = self.view.mapToScene(pt)
+        return round(sp.x() / GRID) * GRID, round(sp.y() / GRID) * GRID
+
+    def paste(self, at=None):
+        """Ctrl+V on the map: quests copied here, or one new quest per line of text copied
+        somewhere else (an email, a list)."""
+        text = QGuiApplication.clipboard().text().replace("\r\n", "\n")
+        x, y = at if at is not None else self.paste_pos()
+        if self.clip and (not text.strip() or text == self.clip_text):
+            new = self.store.paste_quests(self.cur, self.clip, x, y)
+            what = "quests" if len(new) > 1 else "quest"
+        else:
+            titles = text_to_titles(text)
+            if not titles:
+                self.statusBar().showMessage("Nothing to paste: copy quests or some lines of text first.", 4000)
+                return
+            if len(titles) > 15 and QMessageBox.question(
+                    self, "Paste", "Make %d new quests, one per line?" % len(titles))                     != QMessageBox.StandardButton.Yes:
+                return
+            new = [self.store.add_quest(self.cur, t, x, y + i * (NODE_H + 30))
+                   for i, t in enumerate(titles)]
+            what = "quests from the text" if len(new) > 1 else "quest from the text"
+        self.selected = new[0] if len(new) == 1 else None
+        self.sel_set = new
+        self.schedule_refresh()
+        self.statusBar().showMessage("Pasted %d %s.  (Ctrl+Z to undo)" % (len(new), what), 5000)
+
+    def duplicate_selected(self, ids=None):
+        """Ctrl+D: copies of the selected quests right below them (the clipboard is untouched)."""
+        ids = self.with_side_quests(ids if ids is not None else self.sel_ids())
+        if not ids:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return
+        items = self.store.copy_quests(ids)
+        x = min(q["x"] for q in items)
+        y = max(q["y"] for q in items) + NODE_H + 30
+        new = self.store.paste_quests(self.cur, items, x, y)
+        self.selected = new[0] if len(new) == 1 else None
+        self.sel_set = new
+        self.schedule_refresh()
+        self.statusBar().showMessage("Duplicated %d quest%s.  (Ctrl+Z to undo)"
+                                     % (len(new), "" if len(new) == 1 else "s"), 4000)
 
     def on_title_edited(self):
         q = self.store.quests.get(self.panel_qid)
@@ -1210,9 +1636,3 @@ class MainWindow(QMainWindow):
         if menu.exec(self.sub_list.mapToGlobal(pos)) is a:
             del q["subtasks"][self.sub_list.row(item)]
             self.schedule_refresh()
-
-    def on_move_chosen(self, index):
-        cid = self.move_combo.itemData(index)
-        q = self.current_quest()
-        if cid and q:
-            self.move(q["id"], cid)

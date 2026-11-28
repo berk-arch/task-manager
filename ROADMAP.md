@@ -174,7 +174,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | --- | --- | --- | --- |
 | 5 | Long titles fit on the cards (done) | Top | v0.7 |
 | 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
-| 7 | Tidier panel, then faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
+| 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders | Medium | v0.10 |
 | 9 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.11 |
 | 10 | Calendar view | Low | v0.12 |
@@ -297,7 +297,24 @@ the "| J" tag and the glow are part of the title fitting, so they never push tex
 (toggle, display suffix, plain title in the panel, link check, Ctrl+click opening the right address
 (checked without starting a real browser), filter, undo, migration from v4).
 
-## Phase 7: Faster editing (v0.9)
+## Done: v0.9, Phase 7: Tidier panel and faster editing
+
+Built as planned below, with these details:
+- Panel: the waiting-name box and the Jira link row only show while their box is ticked.
+  The Jira link is kept when the tick is removed; the waiting name is cleared as before
+  (unticking means "input received"). "Move to chapter" left the panel (right-click has it).
+- Complete + a square red trash button share the bottom row (the trash icon is drawn in code).
+- Copy / cut / duplicate take the **side quests** of the copied quests along, since they hang
+  under them; cut would otherwise delete them.
+- Several selected: a separate panel ("N QUESTS SELECTED") shows mixed values as
+  "mixed" / a half-ticked box; one click makes them all the same. Every bulk change is one undo step.
+  Complete all works in dependency order, so a selected chain completes in one go; quests
+  still locked by unselected ones are reported in the bottom bar.
+- Alt-snap reaches 30 px per axis; Alt-snapped positions are kept exactly (no grid rounding).
+- New `questline/layout.py` (snap, align, text-to-titles; no Qt) and `questline/icons.py`.
+- Tests: `tests/test_editing.py` (27 tests, real mouse/keyboard events offscreen).
+
+(Original plan:)
 
 **First: a tidier quest panel (right side)** - low priority request, done first because the
 multi-select panel below reuses the same layout:
