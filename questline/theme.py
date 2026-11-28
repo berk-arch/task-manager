@@ -73,6 +73,7 @@ QLabel {{ background:transparent; }}
 QPushButton {{ background:transparent; border:1px solid #3a4656; border-radius:8px; padding:8px 14px; }}
 QPushButton:hover {{ background:{CARD}; }}
 QPushButton:disabled {{ color:#5a6676; border-color:{BORDER}; }}
+QPushButton:checked {{ background:{CARD}; border-color:{BLUE}; color:{BLUE}; }}
 QPushButton#primary {{ background:{AMBER}; color:#1a1405; border:0; font-weight:700; min-height:28px; }}
 QPushButton#primary:hover {{ background:#f7c06a; }}
 QPushButton#primary:disabled {{ background:#3a4656; color:#8d98a6; }}

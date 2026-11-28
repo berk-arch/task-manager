@@ -29,6 +29,8 @@ SHORTCUTS = [
     ("Map", [
         ("Drag empty space", "Pan the map"),
         ("Mouse wheel", "Zoom in / out"),
+        ("“Calm” button (top bar)", "Turns off the card animations (breathing outline, hover "
+                                    "easing). Use it if the map feels slow on this PC"),
         ("Drag a quest", "Move it (snaps to the grid)"),
         ("Click a quest", "Select it and show its details on the right"),
         ("Right-click", "Actions for a quest, a line, or empty space"),

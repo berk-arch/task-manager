@@ -169,16 +169,20 @@ class QuestNode(QGraphicsItem):
         return self.mapToScene(PORT_POS[port])
 
     def pulses(self):
-        return self.status == "available" and self.kind == "main" and not self.waiting
+        """Available main quests 'breathe' slowly (never in Calm mode)."""
+        return (self.status == "available" and self.kind == "main" and not self.waiting
+                and not self.ctl.calm)
 
     def hoverEnterEvent(self, ev):
         self.hover_on = True
+        self.ctl.wake_anim()
         self.setZValue(10)              # draw the highlighted quest above its neighbours
         self.set_hover_port(self.port_at(ev.pos()))
         super().hoverEnterEvent(ev)
 
     def hoverLeaveEvent(self, ev):
         self.hover_on = False
+        self.ctl.wake_anim()
         self.set_hover_port(None)
         self.set_jira_hot(False)
         super().hoverLeaveEvent(ev)
@@ -222,16 +226,18 @@ class QuestNode(QGraphicsItem):
         super().mouseMoveEvent(ev)
 
     def animate(self):
-        """Called ~60 times a second: ease the hover effect in / out."""
+        """Called ~60 times a second while anything moves: ease the hover effect in / out
+        (in Calm mode it switches at once). Returns True while it is still changing."""
         target = 1.0 if self.hover_on else 0.0
         if self.hover_t == target:
-            return
+            return False
         self.hover_t += (target - self.hover_t) * 0.22
-        if abs(target - self.hover_t) < 0.01:
+        if self.ctl.calm or abs(target - self.hover_t) < 0.01:
             self.hover_t = target
         if self.hover_t == 0.0:
             self.setZValue(0)
         self.update()
+        return self.hover_t != target
 
     def paint(self, p, option, widget=None):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)

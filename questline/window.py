@@ -32,6 +32,7 @@ class MainWindow(QMainWindow):
         self.resize(1280, 780)
         self.store = Store(data_file)
         self.settings = Settings(os.path.join(os.path.dirname(os.path.abspath(data_file)), SETTINGS_FILE))
+        self.calm = self.settings.get("calm_mode")     # card animations off
         self.mini = None
         self.cur = next((c["id"] for c in self.store.user_chapters_in_order() if not c.get("special")), INBOX)
         self.selected = None
@@ -211,6 +212,11 @@ class MainWindow(QMainWindow):
         b_mini = QPushButton("Mini")
         b_mini.setToolTip("Always-on-top list of your next quests  (Ctrl+M)")
         b_mini.clicked.connect(self.toggle_mini)
+        self.btn_calm = QPushButton("Calm")
+        self.btn_calm.setCheckable(True)
+        self.btn_calm.setChecked(self.calm)
+        self.btn_calm.setToolTip("Calm mode: turn off card animations (smoother on slow PCs)")
+        self.btn_calm.toggled.connect(self.set_calm)
         b_help = QPushButton("?")
         b_help.setToolTip("Shortcuts & controls  (F1)")
         b_help.setFixedWidth(40)
@@ -219,7 +225,7 @@ class MainWindow(QMainWindow):
             tl.addWidget(w)
         tl.addStretch(1)
         for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, b_mini, b_help):
+                  self.overall_bar, b_quick, b_new, b_mini, self.btn_calm, b_help):
             tl.addWidget(w)
         root.addWidget(top)
 
@@ -536,6 +542,7 @@ class MainWindow(QMainWindow):
             self.nodes[self.selected].setSelected(True)
         self.apply_filter()
         self.scene.blockSignals(False)
+        self.wake_anim()                    # new cards may pulse
 
     def refresh_panel(self):
         q = self.store.quests.get(self.selected)
@@ -626,15 +633,42 @@ class MainWindow(QMainWindow):
         self.mini.refresh()                 # badges/order follow the clock there too
 
     def tick(self):
-        """~60 times a second: hover easing. The slow pulse of available cards only needs
-        ~30 frames a second, so it is redrawn every other tick."""
+        """~60 times a second while something moves: hover easing. The slow pulse of available
+        cards only needs ~30 frames a second, so it is redrawn every other tick.
+        When nothing is moving the timer stops, so an idle map costs no CPU at all;
+        hovering a card or rebuilding the map starts it again (wake_anim)."""
         self._frame = getattr(self, "_frame", 0) + 1
         slow = self._frame % 2 == 0
+        busy = False
         for n in self.nodes.values():
-            n.animate()
-            if slow and n.pulses():
-                n.pulse += 0.07
-                n.update()
+            if n.animate():
+                busy = True
+            if n.pulses():
+                busy = True
+                if slow:
+                    n.pulse += 0.07
+                    n.update()
+        if not busy:
+            self.timer.stop()
+
+    def wake_anim(self):
+        """Something may need animating: make sure the frame timer runs."""
+        t = getattr(self, "timer", None)
+        if t is not None and not t.isActive():
+            t.start(16)
+
+    def set_calm(self, on):
+        """Calm mode: no breathing outlines, hover switches at once. For slow PCs."""
+        self.calm = bool(on)
+        self.settings.set("calm_mode", self.calm)
+        self.settings.save()
+        if self.btn_calm.isChecked() != self.calm:
+            self.btn_calm.setChecked(self.calm)
+        for n in self.nodes.values():
+            n.update()
+        self.wake_anim()
+        self.statusBar().showMessage("Calm mode on: card animations are off." if self.calm
+                                     else "Calm mode off.", 3000)
 
     def center_view(self):
         if self.nodes:
