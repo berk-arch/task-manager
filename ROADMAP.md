@@ -174,9 +174,9 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | --- | --- | --- | --- |
 | 5 | Long titles fit on the cards (done) | Top | v0.7 |
 | 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
-| 7 | Faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
+| 7 | Tidier panel, then faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
 | 8 | Reminders | Medium | v0.10 |
-| 9 | Comfort (search, shortcuts, tidy-ups) | Medium | v0.11 |
+| 9 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.11 |
 | 10 | Calendar view | Low | v0.12 |
 | 11 | Standalone .exe (final) | Optional | v1.0 |
 
@@ -185,6 +185,20 @@ Why this order:
 - **Phase 6 builds on Phase 5:** the new title layout has to leave room for the "| J" tag.
 - **Phase 7 is independent of both,** but it's easier to test once cards look final.
 - **The calendar comes late,** because it reuses the deadline colours from Phase 6.
+- **New low-priority requests (2026-11-28) were placed where they cost least:**
+  - the panel tidy-up goes at the **start of Phase 7**, because Phase 7 rebuilds that panel
+    for multi-select anyway, so the layout is done once;
+  - the fold-away chapter list goes into **Phase 9** (Comfort), it is independent of the rest.
+
+## Done after v0.8: speed fixes
+
+- **Title glow removed.** It made every zoom step 7-10x slower. Zoom, hover and idle are
+  back to v0.7 speed or a bit better.
+- **Calm mode** ("Calm" button in the top bar, remembered in settings.json): no breathing
+  outline on available cards, hover switches at once. About half the drawing work per frame.
+- **The frame timer stops when nothing moves.** With Calm mode on (or no available cards on
+  screen) an idle map uses no CPU at all; hovering or changing the map starts it again.
+- Tests: `tests/test_calm.py`.
 
 ## Done: v0.7, Phase 5: Long titles fit on the cards
 
@@ -253,7 +267,7 @@ the "| J" tag and the glow are part of the title fitting, so they never push tex
 - Locked quests with a deadline keep the tint, slightly dimmed.
 - The badge stays, for the exact date and time.
 
-**Importance makes the title glow:**
+**Importance makes the title glow** (built, then removed for speed, see above):
 - Critical: a strong red glow around the title, with an optional gentle pulse.
 - High: a soft orange glow.
 - Normal: plain.
@@ -285,7 +299,22 @@ the "| J" tag and the glow are part of the title fitting, so they never push tex
 
 ## Phase 7: Faster editing (v0.9)
 
-Three features, all on the map, each undoable in one step.
+**First: a tidier quest panel (right side)** - low priority request, done first because the
+multi-select panel below reuses the same layout:
+- **Fields only when needed:** the "Waiting on (name / team)" box only shows while
+  **Needs input from someone else** is ticked, and the Jira link box (with its Open button)
+  only while **Jira task** is ticked. Ticking brings them back with what was typed before.
+- **"Move to chapter" is removed from the panel.** The right-click menu already has it.
+- **Complete and Delete side by side** at the bottom:
+  - **Complete** on the left, about three times wider;
+  - **Delete** on the right as a square button with only a **trash-can icon** (drawn with
+    QPainter, so no image files or emoji font are needed), tooltip "Delete quest (Del)";
+  - Delete uses the theme's red (`#ff6b6b`, the same red as overdue / Critical): red icon and
+    border on the dark panel, filled red with a dark icon on hover.
+- **Tests:** the boxes hide and show with their ticks, typed text survives hiding, Complete is
+  left of and wider than Delete, Delete still asks before deleting and can be undone.
+
+Then three features, all on the map, each undoable in one step.
 
 **Copy, cut and paste quests (Ctrl+C / Ctrl+X / Ctrl+V, plus Ctrl+D to duplicate)**
 - **What's copied:** the selected quest(s) with everything on them:
@@ -311,7 +340,7 @@ Three features, all on the map, each undoable in one step.
 - **Panel:** when several are selected, it switches to **"N quests selected"**, which can:
   - set the category, deadline (or clear it), importance, Jira flag or waiting flag;
   - complete or reopen them;
-  - move them to a chapter;
+  - (moving them to a chapter is in the right-click menu, like for one quest);
   - delete them.
 - **Shortcuts:** right-click on any selected quest applies the menu choice to all of them,
   Space completes them all, and the D and 1–4 keys work on all of them.
@@ -354,6 +383,10 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
 - Redraw only what changed instead of rebuilding the whole map on every change.
   This matters more once chapters get big.
 - A one-click "Export backup" (a dated copy of quests.json).
+- **Fold away the chapter list** (low priority request): a small button at the top of the
+  CHAPTERS column (`«`) folds it to a thin strip so the map gets the width; the same button
+  (`»`) on the strip brings it back. Also Ctrl+B. The state is remembered in settings.json.
+  While folded, the current chapter's name stays visible in the top bar.
 
 ## Phase 10: Calendar view (v0.12) - low priority
 
