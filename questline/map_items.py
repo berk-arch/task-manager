@@ -3,10 +3,11 @@ import math
 
 from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
-                           QPolygonF, QFont, QFontMetrics, QTextOption)
+                           QPolygonF, QFont, QFontMetrics)
 from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
 
 from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE
+from .textfit import fit
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE)
 
@@ -14,6 +15,23 @@ PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2)
             "top": QPointF(NODE_W / 2, 0), "bottom": QPointF(NODE_W / 2, NODE_H)}
 PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward direction
             "top": QPointF(0, -1), "bottom": QPointF(0, 1)}
+
+
+# Card layout (card units). Title: up to 3 lines; bottom row: status / category / task count.
+TITLE_BOX = QRectF(14, 6, NODE_W - 22, 41)      # left of 14 leaves room for the category stripe
+BOTTOM_Y, BOTTOM_H = 47, 14
+TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows a third line
+
+_fit_cache = {}
+
+
+def fit_card_title(title):
+    """(font, lines, line_height, complete) for a card title; cached per title text."""
+    if title not in _fit_cache:
+        if len(_fit_cache) > 2000:
+            _fit_cache.clear()
+        _fit_cache[title] = fit(title, "Segoe UI", TITLE_SIZES, TITLE_BOX.width(), TITLE_BOX.height())
+    return _fit_cache[title]
 
 
 def port_curve(a, dir_a, b, dir_b):
@@ -58,6 +76,7 @@ class QuestNode(QGraphicsItem):
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
         self.importance = q["importance"]
+        self.title_fit = fit_card_title(self.title)
         self.setPos(q["x"], q["y"])
         self.refresh_due()
 
@@ -202,52 +221,55 @@ class QuestNode(QGraphicsItem):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(r, 10, 10)
 
-        if self.waiting:                    # small clock badge, top right
-            c = QPointF(NODE_W - 14, 14)
-            p.setPen(QPen(QColor(BLUE), 1.6))
-            p.setBrush(QColor(WAIT_FILL))
-            p.drawEllipse(c, 6.5, 6.5)
-            p.drawLine(c, c + QPointF(0, -4))
-            p.drawLine(c, c + QPointF(3.5, 1.5))
-
-        f = QFont("Segoe UI")
-        f.setPointSizeF(9.5)
-        f.setBold(True)
-        p.setFont(f)
+        # ---- title: up to 3 lines, font shrinks to fit (layout computed once in __init__)
+        font, lines, lh, _complete = self.title_fit
+        p.setFont(font)
         p.setPen(QColor("#8d98a6") if self.status == "locked" else QColor(TEXT))
-        opt = QTextOption(Qt.AlignmentFlag.AlignVCenter)
-        opt.setWrapMode(QTextOption.WrapMode.WordWrap)
-        tw = NODE_W - 24 - (16 if self.waiting else 0)
-        p.drawText(QRectF(14, 5, tw, 36), self.title, opt)
+        y = TITLE_BOX.top() + (TITLE_BOX.height() - lh * len(lines)) / 2     # centred vertically
+        for line in lines:
+            p.drawText(QRectF(TITLE_BOX.left(), y, TITLE_BOX.width(), lh),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, line)
+            y += lh
 
+        # ---- bottom row: [!!] [clock] status · category ......... 2/3
         f2 = QFont("Segoe UI")
-        f2.setPointSizeF(8)
+        f2.setPointSizeF(7.5)
         p.setFont(f2)
         fm = QFontMetrics(f2)
-        p.setPen(QColor(MUTED))
+        row = QRectF(TITLE_BOX.left(), BOTTOM_Y, TITLE_BOX.width(), BOTTOM_H)
+        mid = row.center().y()
         counter = "%d/%d" % self.sub if self.sub[1] else ""
         cw = fm.horizontalAdvance(counter) + 6 if counter else 0
-        x0 = 14.0
+        x0 = row.left()
         mark, mark_col = IMPORTANCE_STYLE.get(self.importance, ("", MUTED))
         if mark and not (self.status == "done" and self.importance == 0):
             fb = QFont(f2)
             fb.setBold(True)
             p.setFont(fb)
             p.setPen(QColor(mark_col))
-            p.drawText(QRectF(x0, 44, 40, 16), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, mark)
-            x0 += QFontMetrics(fb).horizontalAdvance(mark) + 5
+            p.drawText(QRectF(x0, row.top(), 40, row.height()),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, mark)
+            x0 += QFontMetrics(fb).horizontalAdvance(mark) + 4
             p.setFont(f2)
-            p.setPen(QColor(MUTED))
+        if self.waiting:                    # small clock: waiting on someone else
+            c = QPointF(x0 + 4.5, mid)
+            p.setPen(QPen(QColor(BLUE), 1.2))
+            p.setBrush(QColor(WAIT_FILL))
+            p.drawEllipse(c, 4.5, 4.5)
+            p.drawLine(c, c + QPointF(0, -3))
+            p.drawLine(c, c + QPointF(2.5, 1))
+            x0 += 13
+        p.setPen(QColor(BLUE) if self.waiting else QColor(MUTED))
         text = ("Side · " if self.kind == "side" else "") + label
         if self.cat_name:
-            text += "  ·  " + self.cat_name
-        avail = NODE_W - 10 - x0 - cw
+            text += " · " + self.cat_name
+        avail = row.right() - x0 - cw
         text = fm.elidedText(text, Qt.TextElideMode.ElideRight, int(avail))
-        p.drawText(QRectF(x0, 44, avail, 16),
+        p.drawText(QRectF(x0, row.top(), avail, row.height()),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
         if counter:
-            p.drawText(QRectF(14, 44, NODE_W - 24, 16),
-                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, counter)
+            p.setPen(QColor(MUTED))
+            p.drawText(row, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, counter)
 
         if self.due_label:
             self.paint_due_badge(p, r)

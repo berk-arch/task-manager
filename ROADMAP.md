@@ -186,7 +186,19 @@ Why this order:
 - **Phase 7 is independent of both,** but it's easier to test once cards look final.
 - **The calendar comes late,** because it reuses the deadline colours from Phase 6.
 
-## Phase 5: Long titles fit on the cards (v0.7) - PRIORITY
+## Done: v0.7, Phase 5: Long titles fit on the cards
+
+Built as planned below, with these results, measured with the real Segoe UI font:
+- Short titles stay at 9.5 pt; the font steps 9.5 → 8.5 → 7.5 pt (3 lines) only when needed.
+- Every realistic title up to 60 characters tested fits completely, including part numbers
+  and Turkish characters. Longer ones end in "…" and the full text stays in the tooltip.
+- Part numbers like `BRK-2024-00017-REV-B` break after a dash instead of being cut.
+- The "waiting" clock moved from the title corner into the bottom row, so titles get the full width.
+- Mini window titles wrap onto 2 lines, and the row grows to fit.
+- New `questline/textfit.py` holds the wrapping, so Phase 6's "| J" tag can use the same fitting.
+- Tests: `tests/test_textfit.py` (wrapping, shrinking, ellipsis, all template titles, mini rows).
+
+(Original plan:)
 
 **Goal:** a title of up to about 60 characters is fully readable on its card, without opening the panel.
 

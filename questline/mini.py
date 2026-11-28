@@ -2,13 +2,15 @@
 
 It shares the main window's Store and undo history, so every change made here
 is saved, undoable (Ctrl+Z) and shows up on the map at once."""
-from PySide6.QtCore import Qt, QTimer, QPoint
-from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics
+from PySide6.QtCore import Qt, QTimer, QPoint, QRectF
+from PySide6.QtGui import (QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics,
+                           QFontMetricsF)
 from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy)
 
 from .config import INBOX, IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
 from .settings import fit_on_screen
+from .textfit import wrap
 from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE
 
 DEFAULT_SIZE = (330, 420)
@@ -16,23 +18,52 @@ DONE_SHOWN = 5          # newest "done today" rows shown before "+ N earlier"
 
 
 class ElideLabel(QLabel):
-    """Single-line label that shortens its text with '...' instead of growing."""
+    """Label that wraps onto at most `max_lines` lines and ends with "..." instead of growing.
+    Long words (part numbers) are broken rather than cut off. Uses the same rules as map cards."""
 
-    def __init__(self, text="", parent=None):
+    def __init__(self, text="", parent=None, max_lines=1):
         super().__init__(parent)
         self.full = text
+        self.max_lines = max_lines
         self.setToolTip(text)
         self.setMinimumWidth(20)
+        if max_lines > 1:
+            sp = self.sizePolicy()
+            sp.setHeightForWidth(True)
+            self.setSizePolicy(sp)
+
+    def lines_for(self, width):
+        fm = QFontMetricsF(self.font())
+        lines, _ = wrap(self.full, fm, max(10, width), self.max_lines)
+        return lines or [""], fm.lineSpacing()
+
+    def hasHeightForWidth(self):
+        return self.max_lines > 1
+
+    def heightForWidth(self, w):
+        lines, lh = self.lines_for(w)
+        return int(lh * len(lines)) + 2
 
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setFont(self.font())
         p.setPen(self.palette().color(self.foregroundRole()))
-        text = QFontMetrics(self.font()).elidedText(self.full, Qt.TextElideMode.ElideRight, self.width())
-        p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), text)
+        lines, lh = self.lines_for(self.width())
+        y = (self.height() - lh * len(lines)) / 2
+        for line in lines:
+            p.drawText(QRectF(0, y, self.width(), lh),
+                       int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), line)
+            y += lh
 
     def sizeHint(self):
         sh = super().sizeHint()
+        sh.setHeight(self.heightForWidth(max(self.width(), 200)) if self.max_lines > 1
+                     else QFontMetrics(self.font()).height() + 2)
+        return sh
+
+    def minimumSizeHint(self):
+        sh = super().minimumSizeHint()
+        sh.setWidth(20)
         sh.setHeight(QFontMetrics(self.font()).height() + 2)
         return sh
 
@@ -56,7 +87,7 @@ class MiniRow(QFrame):
 
         mid = QVBoxLayout()
         mid.setSpacing(1)
-        self.title = ElideLabel(q["title"])
+        self.title = ElideLabel(q["title"], max_lines=2)     # long names wrap to a 2nd line
         self.title.setStyleSheet("font-weight:600;")
         mid.addWidget(self.title)
         ch = st.chapter(q["chapter"])

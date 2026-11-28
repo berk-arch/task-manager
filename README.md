@@ -33,6 +33,7 @@ python -m unittest discover -s tests
 | `questline/window.py` | Main window |
 | `questline/map_items.py` | Quest cards, links, map view |
 | `questline/dialogs.py` | Deadline picker |
+| `questline/textfit.py` | Fitting long titles (wrap, shrink, "…") |
 | `questline/templates.py` | Ready-made questlines (+ Chapter → From a template) |
 | `questline/mini.py` | Always-on-top mini window (Ctrl+M) |
 | `questline/settings.py` | Window positions & options (`settings.json`) |
