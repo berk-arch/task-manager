@@ -24,7 +24,15 @@ def main(data_file):
     except NewerFormatError as e:
         QMessageBox.critical(None, "Questline", "%s\n\nThe file was not changed." % e)
         return 1
-    _window.show()
+    s = _window.settings
+    if s.get("start_in_mini"):
+        _window.showMinimized()             # main window waits in the taskbar
+        if not _window.mini.isVisible():
+            _window.toggle_mini()
+    else:
+        _window.show()
+        if s.get("mini_visible"):           # it was open last time
+            _window.toggle_mini()
     if _window.store.load_warning:
         QTimer.singleShot(0, lambda: QMessageBox.warning(_window, "Questline", _window.store.load_warning))
     return app.exec()

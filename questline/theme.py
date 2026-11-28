@@ -85,4 +85,13 @@ QCalendarWidget #qt_calendar_navigationbar {{ background:{PANEL}; }}
 QTimeEdit {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; padding:5px; }}
 QTimeEdit:disabled {{ color:#5a6676; }}
 QStatusBar {{ background:{PANEL}; color:{MUTED}; border-top:1px solid {BORDER}; }}
+#mini {{ background:{PANEL}; border:1px solid #3a4656; }}
+#miniHead {{ background:{CARD}; border-bottom:1px solid {BORDER}; }}
+#miniHead QLabel {{ background:transparent; }}
+QPushButton#miniBtn {{ padding:2px 8px; border-radius:6px; }}
+#miniRow {{ background:{CARD}; border:1px solid transparent; border-radius:8px; }}
+#miniRow:hover {{ border-color:#3a4656; }}
+#miniRow QLabel, #miniRow QCheckBox {{ background:transparent; }}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background:transparent; }}
+QCheckBox::indicator:hover {{ border-color:{TEAL}; }}
 """

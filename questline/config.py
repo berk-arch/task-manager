@@ -1,6 +1,6 @@
 """Constants shared by the data layer and the UI (no Qt imports here)."""
 
-VERSION = "0.4"
+VERSION = "0.5"
 SCHEMA_VERSION = 4          # bump when the layout of quests.json changes (see store.migrate)
 
 # Importance levels (index is what is stored in quests.json)
@@ -8,6 +8,11 @@ IMPORTANCE = ["Low", "Normal", "High", "Critical"]
 DEFAULT_IMPORTANCE = 1
 DUE_SOON_DAYS = 2           # "soon" = due tomorrow or the day after
 DUE_WEEK_DAYS = 7           # "Due this week" filter window
+
+# Mini window (always on top)
+MINI_ROW_CHOICES = (5, 7, 10, 15)
+MINI_OPACITY_CHOICES = (100, 90, 80, 70, 60)
+SETTINGS_FILE = "settings.json"     # window positions & options; never quest data
 
 NODE_W, NODE_H = 150, 64
 GRID = 10

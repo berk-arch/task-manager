@@ -12,6 +12,7 @@ SHORTCUTS = [
         ("D", "Set / change the deadline of the selected quest"),
         ("1  2  3  4", "Importance of the selected quest: Low / Normal / High / Critical"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
+        ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
         ("Esc", "Cancel a link you are dragging"),
@@ -31,6 +32,15 @@ SHORTCUTS = [
         ("!! / !!! on the card", "High / Critical importance (“low” for Low; Normal shows nothing)"),
         ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, categories"),
         ("Right-click a quest", "Deadline → Today / Tomorrow / Friday / Next Monday / Pick..., Importance"),
+    ]),
+    ("Mini window (Ctrl+M or the “Mini” button)", [
+        ("What it shows", "Every quest you can do right now (not locked, not done), most urgent first"),
+        ("Tick the box", "Complete the quest  (Ctrl+Z undoes it, in either window)"),
+        ("Double-click a quest", "Open it on the map in the main window"),
+        ("Type + Enter at the top", "Quick add to the Inbox"),
+        ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),
+        ("Right-click", "Rows shown, opacity, “Start in mini mode”, show main window"),
+        ("Remembered", "Position, size, opacity and whether it was open (settings.json)"),
     ]),
     ("Connecting quests (drag the dots)", [
         ("Right dot  →  left dot",

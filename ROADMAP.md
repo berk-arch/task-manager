@@ -86,7 +86,31 @@ New quest fields: `due` (`"YYYY-MM-DD"` or `""`), `due_time` (`"HH:MM"` or `""`)
 - **Open question:** should a locked quest with a deadline warn earlier,
   for example "blocked and due in 2 days"? I suggest yes, shown as a "blocked" hint on the badge.
 
-## Phase 3: Always-on-top mini window
+## Done: v0.5, Phase 3: Always-on-top mini window
+
+- **Opening it:** Ctrl+M or the **Mini** button. It's a small frameless window that stays on top
+  of other windows and doesn't appear in the taskbar.
+- **What it lists:** every quest you can do now (not done, not locked) from all chapters,
+  Inbox included, most urgent first (`Store.next_quests`).
+  - Each row shows the deadline in colour, importance, the chapter, and "waiting on …".
+  - The header shows "N to do · M overdue", and the footer shows "+ N more".
+- **Using it:**
+  - Tick a box to complete a quest. A short message confirms it, and Ctrl+Z undoes it from either window.
+  - Double-click a row to open that quest on the map.
+  - The box at the top adds a quest straight to the Inbox.
+- **Moving it:** drag the header to move it (using Windows' own window moving, so snapping and
+  multiple monitors work), and drag the corner to resize it.
+- **Right-click menu:** rows shown (5/7/10/15), opacity (100–60%), "Start in mini mode",
+  show the main window.
+- **Remembered in `settings.json`** (separate from quest data and git-ignored):
+  position, size, opacity, the number of rows, and whether it was open.
+  If a monitor disappears, it moves back onto a visible screen (`fit_on_screen`).
+- **Safety:** Alt+F4 on the mini window only hides it. Hiding it while the main window is
+  minimised brings the main window back, so you're never left with no window.
+- **Tests:** `tests/test_mini.py` uses real clicks and keys, plus unit tests for
+  `next_quests`, settings and screen fitting.
+
+(The original Phase 3 notes are below.)
 
 A small, frameless window with `Qt.WindowStaysOnTopHint | Qt.Tool`. It runs in the same process
 and shares the same Store and History, so undo works across both windows.

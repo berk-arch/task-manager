@@ -33,6 +33,8 @@ python -m unittest discover -s tests
 | `questline/window.py` | Main window |
 | `questline/map_items.py` | Quest cards, links, map view |
 | `questline/dialogs.py` | Deadline picker |
+| `questline/mini.py` | Always-on-top mini window (Ctrl+M) |
+| `questline/settings.py` | Window positions & options (`settings.json`) |
 | `questline/help.py` | Shortcuts window (F1) |
 | `tests/` | Unit and UI tests |
 | `archive/` | Earlier single-file versions |

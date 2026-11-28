@@ -1,6 +1,7 @@
 """The main Questline window: top bar, chapter list, quest map and detail panel."""
 import json
 
+import os
 import math
 
 from PySide6.QtCore import Qt, QTimer, QSize
@@ -12,8 +13,10 @@ from PySide6.QtWidgets import (
     QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem)
 
 from .config import (VERSION, GRID, INBOX, DESC_SAVE_DELAY_MS, PORT_MATCH, PORT_SNAP,
-                     IMPORTANCE, DUE_WEEK_DAYS)
+                     IMPORTANCE, DUE_WEEK_DAYS, SETTINGS_FILE)
 from .store import Store, History
+from .settings import Settings
+from .mini import MiniWindow
 from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT_COLOR,
                     IMPORTANCE_STYLE, swatch)
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
@@ -27,6 +30,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Questline %s" % VERSION)
         self.resize(1280, 780)
         self.store = Store(data_file)
+        self.settings = Settings(os.path.join(os.path.dirname(os.path.abspath(data_file)), SETTINGS_FILE))
+        self.mini = None
         self.cur = next((c["id"] for c in self.store.user_chapters_in_order() if not c.get("special")), INBOX)
         self.selected = None
         self.panel_qid = None           # quest whose fields are currently shown in the panel
@@ -44,6 +49,7 @@ class MainWindow(QMainWindow):
         self.save_retry.setInterval(3000)
         self.save_retry.timeout.connect(self.save)
         self.build_ui()
+        self.mini = MiniWindow(self)    # always-on-top "next quests" window (hidden until asked)
         self.save()                     # writes the file in the current format right away
         self.update_undo_buttons()
         self.refresh_all()
@@ -153,6 +159,10 @@ class MainWindow(QMainWindow):
                 return
         self.timer.stop()
         self.save_retry.stop()
+        self.clock.stop()
+        self.settings.set("mini_visible", self.mini.isVisible())
+        self.settings.save()
+        self.mini.close_for_quit()
         super().closeEvent(ev)
 
     # ---- UI construction
@@ -192,6 +202,9 @@ class MainWindow(QMainWindow):
         b_quick.clicked.connect(self.quick_add)
         b_new = QPushButton("+ New quest")
         b_new.clicked.connect(self.new_quest_here)
+        b_mini = QPushButton("Mini")
+        b_mini.setToolTip("Always-on-top list of your next quests  (Ctrl+M)")
+        b_mini.clicked.connect(self.toggle_mini)
         b_help = QPushButton("?")
         b_help.setToolTip("Shortcuts & controls  (F1)")
         b_help.setFixedWidth(40)
@@ -200,7 +213,7 @@ class MainWindow(QMainWindow):
             tl.addWidget(w)
         tl.addStretch(1)
         for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, b_help):
+                  self.overall_bar, b_quick, b_new, b_mini, b_help):
             tl.addWidget(w)
         root.addWidget(top)
 
@@ -259,7 +272,7 @@ class MainWindow(QMainWindow):
         act.triggered.connect(self.quick_add)
         self.addAction(act)
         for seq, fn in (("Ctrl+Z", self.undo), ("Ctrl+Y", self.redo), ("Ctrl+Shift+Z", self.redo),
-                        ("F1", lambda: show_help(self))):
+                        ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini)):
             sc2 = QShortcut(QKeySequence(seq), self)
             sc2.activated.connect(fn)
 
@@ -346,6 +359,42 @@ class MainWindow(QMainWindow):
         self.overall_label.setText("Overall %d%%" % (100 * done / total if total else 0))
         ch = self.store.chapter(self.cur)
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
+        if self.mini is not None:
+            self.mini.refresh()
+
+    # ---- mini window
+    def toggle_mini(self):
+        self.flush_panel_edits()
+        show = not self.mini.isVisible()
+        if show:
+            self.mini.place()               # back on screen if monitors changed
+            self.mini.show()
+            self.mini.raise_()
+        else:
+            self.mini.hide()
+            if self.isMinimized() or not self.isVisible():
+                self.bring_to_front()       # never leave the user with no window at all
+        self.settings.set("mini_visible", show)
+        self.settings.save()
+
+    def bring_to_front(self):
+        if self.isMinimized() or not self.isVisible():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def open_quest(self, qid):
+        """Show a quest on the map (used by double-click in the mini window)."""
+        q = self.store.quests.get(qid)
+        if q is None:
+            return
+        self.flush_panel_edits()
+        self.cur, self.selected = q["chapter"], qid
+        self.refresh_all()
+        self.bring_to_front()
+        node = self.nodes.get(qid)
+        if node is not None:
+            self.view.centerOn(node)
 
     def overdue_ids(self):
         return frozenset(qid for qid in self.store.quests if self.store.due_state(qid) == "overdue")
@@ -536,6 +585,7 @@ class MainWindow(QMainWindow):
         q = self.current_quest()
         if q is not None and not self._loading:
             self.refresh_due_button(q)
+        self.mini.refresh()                 # badges/order follow the clock there too
 
     def tick(self):
         for n in self.nodes.values():

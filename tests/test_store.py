@@ -371,6 +371,60 @@ class TestDeadlines(TempDirCase):
         self.assertTrue(os.path.exists(self.path + ".v3.bak"))
 
 
+class TestNextQuests(TempDirCase):
+    NOW = datetime.datetime(2026, 11, 26, 15, 0)
+
+    def test_only_available_and_most_urgent_first(self):
+        s = self.empty_store()
+        a = s.add_quest(self.ch, "A no due", 0, 0)
+        b = s.add_next(a, "B locked, due today")
+        s.set_due(b, "2026-11-26")
+        c = s.add_quest(self.ch, "C overdue", 0, 200)
+        s.set_due(c, "2026-11-20")
+        d = s.add_quest(self.ch, "D done", 0, 300)
+        s.set_done(d, True)
+        e = s.add_to_inbox("E inbox, critical")
+        s.set_importance(e, 3)
+        side = s.add_side(c, "S side of C")
+        self.assertEqual(s.next_quests(self.NOW), [c, e, a, side])     # b locked, d done
+        s.set_done(a, True)                                             # unlocks B
+        self.assertEqual(s.next_quests(self.NOW)[:2], [c, b])
+
+
+class TestSettings(TempDirCase):
+    def test_defaults_roundtrip_and_bad_values(self):
+        from questline.settings import Settings
+        p = os.path.join(self.dir, "settings.json")
+        st = Settings(p)
+        self.assertEqual(st.get("mini_rows"), 7)
+        st.set("mini_rows", 10)
+        st.set("mini_geometry", [10, 20, 300, 400])
+        self.assertTrue(st.save())
+        self.assertEqual(Settings(p).get("mini_rows"), 10)
+        self.assertEqual(Settings(p).get("mini_geometry"), [10, 20, 300, 400])
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"mini_rows": 999, "mini_opacity": "x", "mini_geometry": [1, 2, -5, 3]}, f)
+        st = Settings(p)
+        self.assertEqual((st.get("mini_rows"), st.get("mini_opacity"), st.get("mini_geometry")),
+                         (7, 100, None))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("{ broken")
+        self.assertEqual(Settings(p).get("mini_rows"), 7)          # broken file -> defaults
+
+    def test_fit_on_screen(self):
+        from questline.settings import fit_on_screen
+        screens = [(0, 0, 1920, 1040)]
+        self.assertEqual(fit_on_screen((100, 100, 300, 400), screens), (100, 100, 300, 400))
+        # was on a second monitor that is gone now -> brought back to the main screen
+        moved = fit_on_screen((2500, 100, 300, 400), screens)
+        self.assertEqual(moved, (1920 - 300 - 20, 60, 300, 400))
+        # title bar above the screen top is not reachable either
+        self.assertNotEqual(fit_on_screen((100, -300, 300, 400), screens), (100, -300, 300, 400))
+        # two monitors side by side: a window on the second one stays
+        two = [(0, 0, 1920, 1040), (1920, 0, 1920, 1040)]
+        self.assertEqual(fit_on_screen((2500, 100, 300, 400), two), (2500, 100, 300, 400))
+
+
 class TestHistory(unittest.TestCase):
     def test_undo_redo(self):
         h = History("s0")

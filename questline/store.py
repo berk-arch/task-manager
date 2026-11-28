@@ -564,6 +564,13 @@ class Store:
         t = parse_time(q["due_time"]) or datetime.time.max
         return (order[self.due_state(qid, now)], d, t, -q["importance"], q["title"].lower())
 
+    def next_quests(self, now=None):
+        """What to do next, for the mini window: every quest that is not done and not
+        locked (all chapters, Inbox included), most urgent first."""
+        ids = [qid for qid, q in self.quests.items()
+               if not q["done"] and self.status(qid) != "locked"]
+        return sorted(ids, key=lambda qid: self.urgency_key(qid, now))
+
     def set_done(self, qid, done):
         q = self.quests[qid]
         q["done"] = bool(done)
