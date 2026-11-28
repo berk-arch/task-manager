@@ -112,16 +112,112 @@ class MiniCase(unittest.TestCase):
         self.assertEqual(self.w.cur, self.w.store.quests[self.c]["chapter"])
         self.assertEqual(self.w.title_edit.text(), "Gamma overdue")
 
-    def test_rows_limit_and_more(self):
+    def test_pages_arrows_keys_wheel(self):
         for i in range(10):
             self.w.store.add_to_inbox("idea %d" % i)
         self.w.schedule_refresh()
         self.w.toggle_mini()
         spin()
-        self.w.mini.set_option("mini_rows", 5)
+        m = self.w.mini
+        m.set_option("mini_rows", 5)
         spin()
+        seen = set(self.titles())
         self.assertEqual(len(self.rows()), 5)
-        self.assertEqual(self.w.mini.more.text(), "+ 7 more")
+        self.assertTrue(m.pager.isVisible())
+        self.assertEqual(m.page_label.text(), "1 / 3")                    # 12 quests, 5 per page
+        self.assertFalse(m.btn_prev.isEnabled())
+        QTest.mouseClick(m.btn_next, Qt.MouseButton.LeftButton)
+        spin()
+        self.assertEqual(m.page_label.text(), "2 / 3")
+        seen |= set(self.titles())
+        QTest.keyClick(m, Qt.Key.Key_PageDown)
+        spin()
+        self.assertEqual(m.page_label.text(), "3 / 3")
+        self.assertEqual(len(self.rows()), 2)
+        self.assertFalse(m.btn_next.isEnabled())
+        seen |= set(self.titles())
+        self.assertEqual(len(seen), 12)                                   # every quest reachable
+        # wheel up over the list goes back a page
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtCore import QPointF, QPoint as QP
+        ev = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QP(0, 0), QP(0, 120),
+                         Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                         Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(m.todo_box, ev)
+        spin()
+        self.assertEqual(m.page_label.text(), "2 / 3")
+        # completing everything on the last page moves back instead of showing an empty page
+        QTest.keyClick(m, Qt.Key.Key_PageDown)
+        spin()
+        for r in list(self.rows()):
+            self.w.store.set_done(r.qid, True)
+        self.w.schedule_refresh()
+        spin(5)
+        self.assertEqual(m.page_label.text(), "2 / 2")
+        self.assertEqual(len(self.rows()), 5)
+
+    def test_long_texts_never_make_rows_wider_than_window(self):
+        s = self.w.store
+        ch = s.add_chapter("A very long chapter name for the production drawing package review " * 3)
+        q = s.add_quest(ch, "A quest with an extremely long title that would never fit " * 3, 0, 0)
+        s.quests[q]["waiting"], s.quests[q]["waiting_on"] = True, "Purchasing department " * 5
+        self.w.schedule_refresh()
+        self.w.toggle_mini()
+        spin()
+        m = self.w.mini
+        m.resize(260, 400)
+        spin()
+        self.assertLessEqual(m.list_host.width(), m.area.viewport().width())
+
+    def test_pager_hidden_when_everything_fits(self):
+        self.w.toggle_mini()
+        spin()
+        self.assertFalse(self.w.mini.pager.isVisible())
+
+    def done_rows(self):
+        from questline.mini import DoneRow
+        return [r for r in self.w.mini.rows if isinstance(r, DoneRow)]
+
+    def test_done_today_section(self):
+        self.w.toggle_mini()
+        spin()
+        m = self.w.mini
+        self.assertIn("Done today (0)", m.done_head.text())
+        row = [r for r in self.rows() if r.qid == self.a][0]
+        QTest.mouseClick(row.check, Qt.MouseButton.LeftButton)          # complete Alpha
+        spin(5)
+        self.assertIn("Done today (1)", m.done_head.text())
+        self.assertEqual([r.qid for r in self.done_rows()], [self.a])
+        # untick in the done section -> reopened, back in the to-do list
+        QTest.mouseClick(self.done_rows()[0].check, Qt.MouseButton.LeftButton)
+        spin(5)
+        self.assertFalse(self.w.store.quests[self.a]["done"])
+        self.assertIn("Alpha", self.titles())
+        self.assertEqual(self.done_rows(), [])
+
+    def test_done_today_fold_limit_and_option(self):
+        s = self.w.store
+        for i in range(7):
+            q = s.add_to_inbox("finished %d" % i)
+            s.set_done(q, True)
+        self.w.schedule_refresh()
+        self.w.toggle_mini()
+        spin()
+        m = self.w.mini
+        self.assertEqual(len(self.done_rows()), 5)                        # 5 newest + "+ 2 earlier"
+        more = [r for r in m.rows if getattr(r, "text", lambda: "")() == "+ 2 earlier"]
+        self.assertEqual(len(more), 1)
+        QTest.mouseClick(more[0], Qt.MouseButton.LeftButton)
+        spin()
+        self.assertEqual(len(self.done_rows()), 7)
+        QTest.mouseClick(m.done_head, Qt.MouseButton.LeftButton)          # fold
+        spin()
+        self.assertFalse(m.done_box.isVisible())
+        self.assertTrue(self.w.settings.get("mini_done_folded"))
+        m.set_option("mini_show_done", False)                             # right-click option off
+        spin()
+        self.assertFalse(m.done_head.isVisible())
+        self.assertEqual(self.done_rows(), [])
 
     def test_settings_remembered_across_restart(self):
         self.w.toggle_mini()

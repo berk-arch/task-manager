@@ -391,6 +391,29 @@ class TestNextQuests(TempDirCase):
         self.assertEqual(s.next_quests(self.NOW)[:2], [c, b])
 
 
+class TestDoneToday(TempDirCase):
+    def test_only_today_newest_first(self):
+        s = self.empty_store()
+        a = s.add_quest(self.ch, "A", 0, 0)
+        b = s.add_quest(self.ch, "B", 0, 100)
+        c = s.add_quest(self.ch, "C yesterday", 0, 200)
+        d = s.add_quest(self.ch, "D open", 0, 300)
+        old = s.add_quest(self.ch, "E done long ago, no time", 0, 400)
+        for qid in (a, b, c, old):
+            s.set_done(qid, True)
+        s.quests[a]["done_at"] = "2026-11-28T09:15:00"
+        s.quests[b]["done_at"] = "2026-11-28T14:32:00"
+        s.quests[c]["done_at"] = "2026-11-27T23:59:00"
+        s.quests[old]["done_at"] = ""              # completed before v0.3 recorded times
+        now = datetime.datetime(2026, 11, 28, 18, 0)
+        self.assertEqual(s.done_today(now), [b, a])
+        # just after midnight the list starts empty again
+        self.assertEqual(s.done_today(datetime.datetime(2026, 11, 29, 0, 1)), [])
+        s.set_done(b, False)                       # reopened -> gone
+        self.assertEqual(s.done_today(now), [a])
+        self.assertNotIn(d, s.done_today(now))
+
+
 class TestSettings(TempDirCase):
     def test_defaults_roundtrip_and_bad_values(self):
         from questline.settings import Settings

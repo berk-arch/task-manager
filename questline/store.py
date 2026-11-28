@@ -571,6 +571,22 @@ class Store:
                if not q["done"] and self.status(qid) != "locked"]
         return sorted(ids, key=lambda qid: self.urgency_key(qid, now))
 
+    def done_today(self, now=None):
+        """Quests completed today (by their done_at time), newest first."""
+        now = now or datetime.datetime.now()
+        out = []
+        for qid, q in self.quests.items():
+            if not q["done"] or not q["done_at"]:
+                continue
+            try:
+                t = datetime.datetime.fromisoformat(q["done_at"])
+            except ValueError:
+                continue
+            if t.date() == now.date():
+                out.append((t, qid))
+        out.sort(reverse=True)
+        return [qid for _, qid in out]
+
     def set_done(self, qid, done):
         q = self.quests[qid]
         q["done"] = bool(done)

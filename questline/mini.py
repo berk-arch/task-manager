@@ -5,13 +5,14 @@ is saved, undoable (Ctrl+Z) and shows up on the map at once."""
 from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics
 from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                               QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea)
+                               QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy)
 
 from .config import INBOX, IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
 from .settings import fit_on_screen
-from .theme import MUTED, BLUE, RED, DUE_TEXT_COLOR, IMPORTANCE_STYLE
+from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE
 
-DEFAULT_SIZE = (330, 380)
+DEFAULT_SIZE = (330, 420)
+DONE_SHOWN = 5          # newest "done today" rows shown before "+ N earlier"
 
 
 class ElideLabel(QLabel):
@@ -72,6 +73,9 @@ class MiniRow(QFrame):
         sub = QLabel("  ·  ".join(b for b in bits if b))
         sub.setObjectName("muted")
         sub.setStyleSheet("font-size:11px;")
+        # never let a long chapter name make the row wider than the window: clip instead
+        sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sub.setMinimumWidth(1)
         mid.addWidget(sub)
         h.addLayout(mid, 1)
 
@@ -97,6 +101,40 @@ class MiniRow(QFrame):
         self.mini.main.open_quest(self.qid)
 
 
+class DoneRow(QFrame):
+    """A quest completed today: ticked box (untick = reopen), title, time completed."""
+
+    def __init__(self, mini, qid):
+        super().__init__()
+        self.mini, self.qid = mini, qid
+        q = mini.store.quests[qid]
+        self.setObjectName("doneRow")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(8, 3, 8, 3)
+        h.setSpacing(8)
+        self.check = QCheckBox()
+        self.check.setChecked(True)
+        self.check.setToolTip("Untick to reopen this quest")
+        self.check.clicked.connect(self.on_check)
+        h.addWidget(self.check)
+        self.title = ElideLabel(q["title"])
+        self.title.setStyleSheet("color:%s;" % TEAL)
+        h.addWidget(self.title, 1)
+        when = QLabel(q["done_at"][11:16])         # "YYYY-MM-DDTHH:MM:SS" -> "HH:MM"
+        when.setObjectName("muted")
+        when.setStyleSheet("font-size:11px;")
+        h.addWidget(when)
+        self.setToolTip('Completed at %s.  Untick to reopen.  Double-click to open on the map.'
+                        % q["done_at"][11:16])
+
+    def on_check(self, checked):
+        if not checked:
+            QTimer.singleShot(0, lambda: self.mini.reopen(self.qid))
+
+    def mouseDoubleClickEvent(self, ev):
+        self.mini.main.open_quest(self.qid)
+
+
 class MiniWindow(QWidget):
     def __init__(self, main):
         # No parent on purpose: a child window would vanish when the main window is minimised.
@@ -109,6 +147,11 @@ class MiniWindow(QWidget):
         self.setMinimumSize(240, 150)
         self._drag = None
         self._quitting = False
+        self._wheel = 0                 # accumulated wheel delta (touchpads send small steps)
+        self.page = 0                   # current page of the to-do list (0-based)
+        self.pages = 1
+        self.show_all_done = False      # "+ N earlier" clicked
+        self.todo_box = None            # eventFilter can run while build() is still creating widgets
         self.rows = []
         self.build()
         self.save_timer = QTimer(self)      # position/size are saved shortly after moving
@@ -165,33 +208,73 @@ class MiniWindow(QWidget):
         body.addWidget(self.quick)
 
         self.list_host = QWidget()
-        self.list_layout = QVBoxLayout(self.list_host)
+        lh = QVBoxLayout(self.list_host)
+        lh.setContentsMargins(0, 0, 0, 0)
+        lh.setSpacing(3)
+        self.todo_box = QWidget()               # one page of quests to do
+        self.list_layout = QVBoxLayout(self.todo_box)
         self.list_layout.setContentsMargins(0, 0, 0, 0)
         self.list_layout.setSpacing(3)
-        self.list_layout.addStretch(1)
-        area = QScrollArea()
-        area.setWidgetResizable(True)
-        area.setFrameShape(QFrame.Shape.NoFrame)
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        area.setWidget(self.list_host)
-        body.addWidget(area, 1)
+        self.todo_box.installEventFilter(self)  # mouse wheel here flips pages
+        lh.addWidget(self.todo_box)
+
+        pager = QHBoxLayout()                   # ‹  2 / 3  ›
+        pager.setContentsMargins(0, 2, 0, 2)
+        self.btn_prev = QPushButton("‹")
+        self.btn_next = QPushButton("›")
+        for b, tip in ((self.btn_prev, "Previous page  (PgUp / wheel up)"),
+                       (self.btn_next, "Next page  (PgDn / wheel down)")):
+            b.setObjectName("pageBtn")
+            b.setToolTip(tip)
+            b.setFixedWidth(34)
+        self.btn_prev.clicked.connect(lambda: self.go_page(self.page - 1))
+        self.btn_next.clicked.connect(lambda: self.go_page(self.page + 1))
+        self.page_label = QLabel("")
+        self.page_label.setObjectName("muted")
+        self.page_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.page_label.setStyleSheet("font-size:11px;")
+        pager.addStretch(1)
+        pager.addWidget(self.btn_prev)
+        pager.addWidget(self.page_label)
+        pager.addWidget(self.btn_next)
+        pager.addStretch(1)
+        self.pager = QWidget()
+        self.pager.setLayout(pager)
+        lh.addWidget(self.pager)
+
+        self.done_head = QPushButton("")        # "Done today (3)" - click to fold
+        self.done_head.setObjectName("doneHead")
+        self.done_head.setToolTip("Click to fold / unfold.  Right-click the window to hide this section.")
+        self.done_head.clicked.connect(self.toggle_done_fold)
+        lh.addWidget(self.done_head)
+        self.done_box = QWidget()
+        self.done_layout = QVBoxLayout(self.done_box)
+        self.done_layout.setContentsMargins(0, 0, 0, 0)
+        self.done_layout.setSpacing(2)
+        lh.addWidget(self.done_box)
+        lh.addStretch(1)
+
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setWidget(self.list_host)
+        body.addWidget(self.area, 1)
         v.addLayout(body, 1)
 
         foot = QHBoxLayout()
         foot.setContentsMargins(12, 0, 2, 2)
-        self.more = QLabel("")
-        self.more.setObjectName("muted")
-        self.more.setStyleSheet("font-size:11px;")
         self.toast = QLabel("")
         self.toast.setStyleSheet("font-size:11px; color:%s;" % MUTED)
-        foot.addWidget(self.more)
         foot.addWidget(self.toast, 1)
         foot.addWidget(QSizeGrip(self), 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
         v.addLayout(foot)
 
         for seq, fn in (("Ctrl+Z", self.main.undo), ("Ctrl+Y", self.main.redo),
                         ("Ctrl+Shift+Z", self.main.redo), ("Ctrl+M", self.main.toggle_mini),
-                        ("Ctrl+N", self.quick.setFocus)):
+                        ("Ctrl+N", self.quick.setFocus),
+                        ("PgDown", lambda: self.go_page(self.page + 1)),
+                        ("PgUp", lambda: self.go_page(self.page - 1))):
             QShortcut(QKeySequence(seq), self).activated.connect(fn)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.options_menu(self.mapToGlobal(pos)))
@@ -205,22 +288,73 @@ class MiniWindow(QWidget):
             r.deleteLater()
         self.rows = []
         ids = self.store.next_quests()
-        limit = self.settings.get("mini_rows")
+        size = self.settings.get("mini_rows")
         late = sum(1 for qid in ids if self.store.due_state(qid) == "overdue")
         self.count.setText("%d to do" % len(ids) + (
             "  <span style='color:%s'>· %d overdue</span>" % (RED, late) if late else ""))
+
+        # --- one page of quests to do
+        self.pages = max(1, (len(ids) + size - 1) // size)
+        self.page = min(max(self.page, 0), self.pages - 1)     # keep the page, but never past the end
         if not ids:
             empty = QLabel("All clear - nothing is available right now.")
             empty.setObjectName("muted")
+            empty.setWordWrap(True)
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.rows.append(empty)
-            self.list_layout.insertWidget(0, empty)
-        for i, qid in enumerate(ids[:limit]):
-            row = MiniRow(self, qid)
-            self.rows.append(row)
-            self.list_layout.insertWidget(i, row)
-        rest = len(ids) - limit
-        self.more.setText("+ %d more" % rest if rest > 0 else "")
+            self.add_row(self.list_layout, empty)
+        for qid in ids[self.page * size:(self.page + 1) * size]:
+            self.add_row(self.list_layout, MiniRow(self, qid))
+        self.pager.setVisible(self.pages > 1)
+        self.page_label.setText("%d / %d" % (self.page + 1, self.pages))
+        self.btn_prev.setEnabled(self.page > 0)
+        self.btn_next.setEnabled(self.page < self.pages - 1)
+
+        # --- done today
+        show_done = self.settings.get("mini_show_done")
+        done = self.store.done_today() if show_done else []
+        folded = self.settings.get("mini_done_folded")
+        self.done_head.setVisible(show_done)
+        self.done_head.setText("%s  Done today (%d)" % ("▸" if folded else "▾", len(done)))
+        self.done_box.setVisible(show_done and not folded)
+        if show_done and not folded:
+            limit = len(done) if self.show_all_done else DONE_SHOWN
+            if not done:
+                none = QLabel("Nothing completed yet today.")
+                none.setObjectName("muted")
+                none.setWordWrap(True)
+                none.setStyleSheet("font-size:11px; padding:2px 8px;")
+                self.add_row(self.done_layout, none)
+            for qid in done[:limit]:
+                self.add_row(self.done_layout, DoneRow(self, qid))
+            if len(done) > limit:
+                more = QPushButton("+ %d earlier" % (len(done) - limit))
+                more.setObjectName("linkBtn")
+                more.clicked.connect(self.expand_done)
+                self.add_row(self.done_layout, more)
+
+    def add_row(self, layout, widget):
+        layout.addWidget(widget)
+        self.rows.append(widget)
+
+    def go_page(self, page):
+        if 0 <= page < self.pages and page != self.page:
+            self.page = page
+            self.refresh()
+
+    def toggle_done_fold(self):
+        self.set_option("mini_done_folded", not self.settings.get("mini_done_folded"))
+
+    def expand_done(self):
+        self.show_all_done = True
+        self.refresh()
+
+    def reopen(self, qid):
+        q = self.store.quests.get(qid)
+        if q is None or not q["done"]:
+            self.refresh()
+            return
+        self.main.set_done(qid, False)
+        self.show_toast('Reopened: "%s"' % q["title"])
 
     def complete(self, qid):
         q = self.store.quests.get(qid)
@@ -259,6 +393,10 @@ class MiniWindow(QWidget):
             a.setCheckable(True)
             a.setChecked(n == self.settings.get("mini_opacity"))
             a.triggered.connect(lambda _=False, n=n: self.set_option("mini_opacity", n))
+        a = m.addAction('Show "Done today"')
+        a.setCheckable(True)
+        a.setChecked(self.settings.get("mini_show_done"))
+        a.triggered.connect(lambda checked: self.set_option("mini_show_done", checked))
         a = m.addAction("Start in mini mode")
         a.setCheckable(True)
         a.setChecked(self.settings.get("start_in_mini"))
@@ -274,7 +412,7 @@ class MiniWindow(QWidget):
         self.settings.save()
         if key == "mini_opacity":
             self.setWindowOpacity(value / 100.0)
-        elif key == "mini_rows":
+        else:
             self.refresh()
 
     # ---- position / size
@@ -326,6 +464,14 @@ class MiniWindow(QWidget):
     # ---- dragging the frameless window by its header
     def eventFilter(self, obj, ev):
         t = ev.type()
+        if obj is self.todo_box:
+            if t == ev.Type.Wheel and self.pages > 1:       # wheel over the to-do list = pages
+                self._wheel += ev.angleDelta().y()
+                if abs(self._wheel) >= 120:
+                    self.go_page(self.page + (1 if self._wheel < 0 else -1))
+                    self._wheel = 0
+                return True
+            return False
         if t == ev.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
             handle = self.windowHandle()
             if handle is not None and handle.startSystemMove():    # native move (snaps, multi-monitor)

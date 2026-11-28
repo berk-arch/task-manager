@@ -39,7 +39,12 @@ SHORTCUTS = [
         ("Double-click a quest", "Open it on the map in the main window"),
         ("Type + Enter at the top", "Quick add to the Inbox"),
         ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),
-        ("Right-click", "Rows shown, opacity, “Start in mini mode”, show main window"),
+        ("‹  2 / 3  ›", "More quests than fit: click the arrows, scroll the wheel over the list, "
+                                  "or press PgUp / PgDn"),
+        ("Done today", "Quests you completed today, newest first, with the time.  Untick to reopen; "
+                       "click the header to fold"),
+        ("Right-click", "Rows per page, opacity, Show “Done today”, "
+                        "“Start in mini mode”, show main window"),
         ("Remembered", "Position, size, opacity and whether it was open (settings.json)"),
     ]),
     ("Connecting quests (drag the dots)", [

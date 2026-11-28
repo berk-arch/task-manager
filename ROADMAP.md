@@ -126,7 +126,79 @@ and shares the same Store and History, so undo works across both windows.
 - If the screen layout changes (docking or undocking a laptop) and the saved position is
   off-screen, it moves back onto the screen.
 
-## Phase 4: Reminders
+## Done: v0.6, Phase 4: Mini window, "Done today" and pages
+
+Built as planned below. Also fixed: long chapter names or "waiting on" text, and the
+"Nothing completed yet" message, could make the mini window's rows wider than the window,
+cutting off deadlines and arrows. A test now guards against that.
+
+No change to the data file. It uses the `done_at` time every quest already records.
+
+**Done today (optional)**
+- A divider at the bottom of the mini window: "Done today (3)". Under it are the quests completed
+  today, newest first, each with a ticked box, the title in teal, and the time it was completed (e.g. "14:32").
+- Unticking a row reopens that quest (undo also works).
+- Click the divider to fold or unfold the section. When it's long, it shows the 5 newest plus "+ N earlier".
+- The section empties itself at midnight through the minute clock. Nothing is deleted;
+  the quests just stay done on the map.
+- Right-click menu: **Show "Done today"** (on/off, remembered in settings.json). Default: on.
+
+**Pages instead of a hidden "+ N more"**
+- "Rows shown" becomes the page size. The footer shows **‹  2 / 3  ›**: click the arrows,
+  scroll the mouse wheel over the list, or press PgUp/PgDn.
+- The header keeps "N to do · M overdue".
+- The current page is kept while things change. If the last page empties, it moves back one page.
+
+**Tests:** done-today filtering by date (a fixed clock across midnight), untick to reopen,
+the setting being remembered, and page arrows, wheel and keys moving through all quests.
+
+## Phase 5: Deadline colours, importance glow, Jira flag (v0.7, format v5)
+
+**Deadline colours the whole card, not only the small badge** (on the map and in mini rows):
+
+| Deadline | Card |
+| --- | --- |
+| Overdue | Red-tinted fill |
+| Today | Amber-tinted fill |
+| Within 2 days | Light gold tint |
+| Later / none | Unchanged |
+
+- Status stays readable on the border: dashed = locked, teal = done.
+  Done cards are always teal (the deadline colour is dropped).
+- Locked quests with a deadline keep the tint, slightly dimmed.
+- The badge stays, for the exact date and time.
+
+**Importance makes the title glow:**
+- Critical: a strong red glow around the title, with an optional gentle pulse.
+- High: a soft orange glow.
+- Normal: plain.
+- Low: slightly dimmed title.
+- The small `!!` / `!!!` marks stay. They also help where colours are hard to tell apart.
+
+**Jira flag and link:**
+- New fields: `jira` (true/false) and `jira_url` (the task's web address, optional).
+  The data file moves to format v5, and old files are upgraded automatically.
+- A Jira quest shows **"Title | J"** on its card and in the mini window.
+  The suffix is only displayed and never saved into the title, so switching the flag off removes it cleanly.
+  **In the panel, the title box shows the plain name**; the Jira state lives in its own controls there.
+- **Panel:** a **Jira task** checkbox with a **Jira link** field under it.
+  The field is checked for a web address (http/https) and has an **Open** button.
+- **Ctrl+click on "| J"** (on the map card or in the mini window) opens the link in your web browser.
+  - If no link is set yet, it tells you so and lets you paste one.
+  - The cursor turns into a pointing hand while Ctrl is held over "| J".
+- **Setting it:**
+  - the panel checkbox;
+  - **Jira task** in the right-click menu (plus "Open Jira link" when a link is set);
+  - the **J** key on the map.
+- The filter box gets a **Jira tasks** filter.
+- **Offline note:** the link opens in the work PC's normal browser, so it works as long as
+  that PC can reach your Jira server. Questline itself never goes online.
+
+**Tests:** card colour per deadline state, glow per importance level, the Jira flag and link
+(toggle, display suffix, plain title in the panel, link check, Ctrl+click opening the right address
+(checked without starting a real browser), filter, undo, migration from v4).
+
+## Phase 6: Reminders
 
 Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notifications) plus a `QTimer`.
 
@@ -141,7 +213,7 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
   if the work PC's IT policy allows it.
 - **Settings:** working hours (no reminders outside them), and a daily summary time.
 
-## Phase 5: Comfort (when the above is done)
+## Phase 7: Comfort (when the above is done)
 
 - "Zoom to fit", search (Ctrl+F),
   and more keyboard shortcuts (Enter = next quest, F2 = rename).

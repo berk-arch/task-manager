@@ -13,6 +13,8 @@ DEFAULTS = {
     "mini_rows": 7,
     "mini_opacity": 100,        # percent
     "start_in_mini": False,     # open only the mini window (main window minimised)
+    "mini_show_done": True,     # "Done today" section at the bottom of the mini window
+    "mini_done_folded": False,  # that section collapsed to its header
 }
 
 
@@ -45,7 +47,7 @@ class Settings:
             v["mini_rows"] = DEFAULTS["mini_rows"]
         if v["mini_opacity"] not in MINI_OPACITY_CHOICES:
             v["mini_opacity"] = DEFAULTS["mini_opacity"]
-        for k in ("mini_visible", "start_in_mini"):
+        for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded"):
             v[k] = bool(v[k])
 
     def get(self, key):

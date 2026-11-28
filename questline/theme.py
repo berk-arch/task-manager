@@ -93,5 +93,15 @@ QPushButton#miniBtn {{ padding:2px 8px; border-radius:6px; }}
 #miniRow:hover {{ border-color:#3a4656; }}
 #miniRow QLabel, #miniRow QCheckBox {{ background:transparent; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background:transparent; }}
+QPushButton#pageBtn {{ padding:0px 4px; font-size:16px; border-radius:6px; }}
+QPushButton#doneHead {{ text-align:left; border:0; border-top:1px solid {BORDER}; border-radius:0;
+    padding:8px 2px 4px 2px; color:{TEAL}; font-weight:700; font-size:12px; }}
+QPushButton#doneHead:hover {{ background:transparent; color:#7fe0c4; }}
+#doneRow {{ background:transparent; border-radius:6px; }}
+#doneRow:hover {{ background:{CARD}; }}
+#doneRow QLabel, #doneRow QCheckBox {{ background:transparent; }}
+#doneRow QCheckBox::indicator:checked {{ background:{TEAL}; border-color:{TEAL}; }}
+QPushButton#linkBtn {{ border:0; color:{MUTED}; text-align:left; padding:2px 8px; font-size:11px; }}
+QPushButton#linkBtn:hover {{ color:{TEXT}; background:transparent; }}
 QCheckBox::indicator:hover {{ border-color:{TEAL}; }}
 """
