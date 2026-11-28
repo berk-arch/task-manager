@@ -625,6 +625,39 @@ class Store:
         self.chapters.insert(idx, {"id": cid, "name": name, "special": False})
         return cid
 
+    def add_template(self, tpl, name=None, today=None):
+        """Insert a ready-made questline (see templates.py) as a new chapter. Returns its id."""
+        from .templates import COL_W, ROW_H, SIDE_DY
+        today = today or datetime.date.today()
+        cid = self.add_chapter(name or tpl["name"])
+        ids, pos = {}, {}
+        for t in tpl["quests"]:            # listed in dependency order
+            if "side_of" in t:
+                px, py = pos[t["side_of"]]
+                x, y, deps, kind = px, py + SIDE_DY, [ids[t["side_of"]]], "side"
+            else:
+                x, y = int(t["col"] * COL_W), int(t["row"] * ROW_H)
+                deps, kind = [ids[k] for k in t.get("deps", [])], "main"
+            cat = t.get("category", "")
+            if cat:
+                cat = self.add_category(cat)        # re-created if the user deleted it
+            # exact placement: templates are laid out on a grid that never overlaps
+            qid = new_id()
+            while qid in self.quests:
+                qid = new_id()
+            q = json.loads(json.dumps(QUEST_DEFAULTS))
+            q.update({"id": qid, "chapter": cid, "title": t["title"], "kind": kind, "x": x, "y": y,
+                      "deps": deps, "category": cat, "created": now_iso(),
+                      "desc": t.get("desc", ""), "importance": t.get("importance", DEFAULT_IMPORTANCE),
+                      "subtasks": [{"text": s, "done": False} for s in t.get("tasks", [])]})
+            if "due_in" in t:
+                q["due"] = (today + datetime.timedelta(days=t["due_in"])).isoformat()
+            if t.get("waiting_on"):
+                q["waiting"], q["waiting_on"] = True, t["waiting_on"]
+            self.quests[qid] = q
+            ids[t["key"]], pos[t["key"]] = qid, (x, y)
+        return cid
+
     def delete_chapter(self, cid):
         gone = {q["id"] for q in self.chapter_quests(cid)}
         for qid in gone:

@@ -153,6 +153,20 @@ No change to the data file. It uses the `done_at` time every quest already recor
 **Tests:** done-today filtering by date (a fixed clock across midnight), untick to reopen,
 the setting being remembered, and page arrows, wheel and keys moving through all quests.
 
+**Added after v0.6: questline templates.** Choose **+ Chapter → From a template** to insert a
+ready-made questline as a new chapter, which Ctrl+Z removes in one step. The window zooms to show all of it.
+- **Engineering design project:** a worked example, from kick-off through requirements,
+  concept 3D, analysis, detail design, GD&T drawings and review to release.
+  It includes a parallel supplier quote with a waiting flag and optional side quests.
+- **Project skeleton:** a blank structure of goal → plan → work → review → deliver.
+- **House style**, documented at the top of `questline/templates.py`:
+  - the title is a verb plus an object;
+  - the notes give a "Goal:" and a "Done when:";
+  - the tasks are the concrete steps;
+  - the main line runs left to right, parallel work goes above it, and optional extras go below.
+- Dates are set relative to the day you insert the template, and a fresh copy never starts out overdue or "at risk".
+- The panel's task list now wraps long task names instead of scrolling sideways.
+
 ## Phase 5: Deadline colours, importance glow, Jira flag (v0.7, format v5)
 
 **Deadline colours the whole card, not only the small badge** (on the map and in mini rows):

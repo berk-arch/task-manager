@@ -4,7 +4,7 @@ import json
 import os
 import math
 
-from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtCore import Qt, QTimer, QSize, QPoint
 from PySide6.QtGui import QColor, QPen, QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
@@ -22,6 +22,7 @@ from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
 from .help import show_help
 from .dialogs import ask_deadline, quick_dates
+from .templates import TEMPLATES
 
 
 class MainWindow(QMainWindow):
@@ -232,9 +233,10 @@ class MainWindow(QMainWindow):
         self.chap_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.chap_list.customContextMenuRequested.connect(self.chapter_menu)
         sl.addWidget(self.chap_list, 1)
-        b_chap = QPushButton("+ Chapter")
-        b_chap.clicked.connect(self.add_chapter)
-        sl.addWidget(b_chap)
+        self.b_chap = QPushButton("+ Chapter")
+        self.b_chap.setToolTip("New empty chapter, or a ready-made questline from a template")
+        self.b_chap.clicked.connect(self.chapter_add_menu)
+        sl.addWidget(self.b_chap)
         body.addWidget(side)
 
         self.scene = QGraphicsScene(self)
@@ -315,6 +317,8 @@ class MainWindow(QMainWindow):
         self.req_label.setObjectName("muted")
         self.req_label.setWordWrap(True)
         self.sub_list = QListWidget()
+        self.sub_list.setWordWrap(True)     # long task names wrap instead of scrolling sideways
+        self.sub_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.sub_list.itemChanged.connect(self.on_subtask_changed)
         self.sub_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.sub_list.customContextMenuRequested.connect(self.subtask_menu)
@@ -600,6 +604,18 @@ class MainWindow(QMainWindow):
         else:
             self.view.centerOn(0, 0)
 
+    def zoom_to_fit(self, max_scale=1.0, min_scale=0.45):
+        """Show the whole chapter, never zooming in past 100% or out past min_scale."""
+        if not self.nodes:
+            return
+        rect = self.scene.itemsBoundingRect().adjusted(-40, -40, 40, 40)
+        vp = self.view.viewport().rect()
+        s = min(vp.width() / rect.width(), vp.height() / rect.height())
+        s = max(min_scale, min(max_scale, s))
+        self.view.resetTransform()
+        self.view.scale(s, s)
+        self.view.centerOn(rect.center())
+
     # ---- events from the map and sidebar
     def on_selection(self):
         if self.flush_panel_edits():
@@ -739,6 +755,31 @@ class MainWindow(QMainWindow):
             self.cur = self.store.add_chapter(name.strip())
             self.selected = None
             self.schedule_refresh()
+
+    def chapter_add_menu(self):
+        m = QMenu(self)
+        m.setToolTipsVisible(True)
+        m.addAction("Empty chapter...", self.add_chapter)
+        m.addSeparator()
+        head = m.addAction("From a template:")
+        head.setEnabled(False)
+        for tpl in TEMPLATES:
+            a = m.addAction("   " + tpl["name"], lambda tpl=tpl: self.add_from_template(tpl))
+            a.setToolTip(tpl["description"])
+        m.exec(self.b_chap.mapToGlobal(self.b_chap.rect().topLeft()) - QPoint(0, m.sizeHint().height()))
+
+    def add_from_template(self, tpl):
+        name = self.ask("New chapter from template", "Chapter name:", text=tpl["name"])
+        if not name:
+            return
+        self.flush_panel_edits()
+        self.cur = self.store.add_template(tpl, name)
+        self.selected = None
+        self.commit()                       # one undo step removes the whole questline
+        self.refresh_all()
+        self.zoom_to_fit()
+        self.statusBar().showMessage('Added "%s" from a template: %d quests.  Ctrl+Z removes it.'
+                                     % (name, len(self.store.chapter_quests(self.cur))), 8000)
 
     # ---- context menus on the map
     def ask(self, title, label="Title:", text=""):

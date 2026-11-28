@@ -18,6 +18,13 @@ SHORTCUTS = [
         ("Esc", "Cancel a link you are dragging"),
         ("F1", "Show this window"),
     ]),
+    ("Templates", [
+        ("+ Chapter → From a template",
+         "Insert a ready-made questline: “Engineering design project” (worked example) or "
+         "“Project skeleton” (blank 5 steps). Rename and adapt; Ctrl+Z removes it"),
+        ("Writing good quests", "Title = verb + object.  Notes = Goal / Done when.  "
+                                "Tasks = concrete steps.  Optional extras = side quests below"),
+    ]),
     ("Map", [
         ("Drag empty space", "Pan the map"),
         ("Mouse wheel", "Zoom in / out"),
