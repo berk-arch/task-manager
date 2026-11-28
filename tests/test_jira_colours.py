@@ -272,8 +272,30 @@ class TestJiraWindow(WindowCase):
         pump()
         before = self.node().glow_phase
         self.w.tick()
+        self.w.tick()                       # slow pulses advance every other tick
         self.assertGreater(self.node().glow_phase, before)      # Critical glow pulses
         self.w.view.grab()
+
+    def test_glow_is_drawn_once_per_zoom(self):
+        # The glow used to be re-stroked on every frame (most of the frame time, worse when
+        # zoomed in). It is now an image made once per zoom level and reused.
+        self.w.store.set_importance(self.q, 3)
+        self.w.schedule_refresh()
+        pump()
+        n = self.node()
+        self.w.view.resetTransform()
+        self.w.view.centerOn(n)
+        self.w.view.grab()
+        img, key = n._glow_img, n._glow_key
+        for _ in range(4):
+            self.w.tick()
+            self.w.view.grab()
+        self.assertIs(n._glow_img, img)                         # reused while pulsing
+        self.w.view.scale(2.0, 2.0)
+        self.w.view.centerOn(n)
+        self.w.view.grab()
+        self.assertNotEqual(n._glow_key, key)                   # sharp again after zooming
+        self.assertGreater(n._glow_img.width(), img.width())
 
 
 class TestJiraMini(WindowCase):

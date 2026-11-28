@@ -3,7 +3,7 @@ import math
 
 from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
 from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
-                           QPolygonF, QFont, QFontMetrics, QFontMetricsF)
+                           QPolygonF, QFont, QFontMetrics, QFontMetricsF, QImage)
 from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
 
 from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
@@ -21,6 +21,7 @@ PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward dire
 TITLE_BOX = QRectF(14, 6, NODE_W - 22, 41)      # left of 14 leaves room for the category stripe
 BOTTOM_Y, BOTTOM_H = 47, 14
 TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows a third line
+GLOW_RECT = TITLE_BOX.adjusted(-7, -7, 7, 7)    # area repainted when only the glow pulses
 
 _fit_cache = {}
 
@@ -299,11 +300,7 @@ class QuestNode(QGraphicsItem):
             col, strength = glow
             if self.importance == 3:        # Critical: gentle pulse
                 strength *= 0.75 + 0.25 * math.sin(self.glow_phase)
-            for width, alpha in ((8.0, 35), (5.0, 60), (2.4, 75)):
-                c = QColor(col)
-                c.setAlpha(int(alpha * strength))
-                p.strokePath(self.title_path, QPen(c, width, Qt.PenStyle.SolidLine,
-                                                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            self.paint_glow(p, col, strength)
         p.setFont(font)
         if self.status == "locked":
             p.setPen(QColor("#8d98a6"))
@@ -364,6 +361,34 @@ class QuestNode(QGraphicsItem):
         if self.due_label:
             self.paint_due_badge(p, r)
         self.paint_ports(p, border)
+
+    def paint_glow(self, p, col, strength):
+        """Soft glow around the title. Stroking the text outline is slow (it was most of every
+        frame), so it is drawn once into an image at the current zoom and then reused; the
+        pulse only changes the image's opacity."""
+        scale = p.worldTransform().m11() * (p.device().devicePixelRatioF() if p.device() else 1.0)
+        scale = max(0.25, min(scale, 6.0))
+        key = (col, round(scale, 3))
+        if getattr(self, "_glow_key", None) != key:
+            area = TITLE_BOX.adjusted(-6, -6, 6, 6)
+            img = QImage(max(1, math.ceil(area.width() * scale)), max(1, math.ceil(area.height() * scale)),
+                         QImage.Format.Format_ARGB32_Premultiplied)
+            img.fill(Qt.GlobalColor.transparent)
+            ip = QPainter(img)
+            ip.setRenderHint(QPainter.RenderHint.Antialiasing)
+            ip.scale(scale, scale)
+            ip.translate(-area.left(), -area.top())
+            for width, alpha in ((8.0, 35), (5.0, 60), (2.4, 75)):
+                c = QColor(col)
+                c.setAlpha(alpha)
+                ip.strokePath(self.title_path, QPen(c, width, Qt.PenStyle.SolidLine,
+                                                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            ip.end()
+            self._glow_key, self._glow_img, self._glow_area = key, img, area
+        p.save()
+        p.setOpacity(p.opacity() * strength)
+        p.drawImage(self._glow_area, self._glow_img)
+        p.restore()
 
     def paint_due_badge(self, p, r):
         """Deadline pill sitting on the top edge, right side."""
