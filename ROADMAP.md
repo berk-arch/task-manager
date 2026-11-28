@@ -3,7 +3,8 @@
 **Hard rule:** the program must run on an **offline work PC** that has Spyder,
 Python and PySide6, and nothing else. So:
 
-- Use only the standard library and PySide6. No pip installs, no network, no exe packaging.
+- Use only the standard library and PySide6. No pip installs, no network.
+  (An optional .exe build, made on the personal PC, is the final phase. Running from Spyder stays supported.)
 - Write code that runs on Python 3.8 and later.
 - Tests use `unittest` (built in), so they also run on the work PC.
 - Development happens on the personal PC. To deploy, copy the folder.
@@ -220,6 +221,31 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
 - Rename and reorder tasks, and reorder chapters.
 - Redraw only what changed instead of rebuilding the whole map on every change.
 - A one-click "Export backup" (a dated copy of quests.json).
+
+## Phase 8 (final): Standalone .exe
+
+Lets the work PC run Questline by double-clicking, **without Spyder or Python installed**.
+It's an extra way to start the app: the same code keeps running from Spyder as before.
+
+- **Built on the personal PC** with PyInstaller, a one-time `pip install pyinstaller` there.
+  The work PC needs nothing installed.
+- **One-folder build (recommended):** `Questline\Questline.exe` plus support files, about 100–150 MB.
+  It starts fast.
+  A one-file `Questline.exe` (about 50–70 MB) is possible too, but it starts slower and antivirus
+  flags it more often.
+- **Data-location fix (required):** when running as an exe, `quests.json` and `settings.json`
+  are kept **next to the .exe**, not in PyInstaller's temporary unpack folder (which is deleted on exit).
+  The `.py` / Spyder way keeps saving next to `quest_tracker.py` as now.
+- `--windowed`, so no black console window appears, plus an app icon and version info in the file properties.
+- **`build_exe.ps1`:** one command that cleans, runs the tests, builds, and puts a ZIP
+  `Questline-vX.Y-win.zip` in `dist/`. The `build/` and `dist/` folders are git-ignored.
+- **Updating the work PC:** replace the program files with the new build; your `quests.json`
+  and `settings.json` next to it stay untouched. A version tag on GitHub (`vX.Y`) matches each build.
+- **Tests:** the built exe starts, creates its data next to itself, reopens it on the next start,
+  and works when copied to another folder.
+- **Check first (on the work PC):** company IT/antivirus may block unsigned .exe files.
+  Try a small test build early. If it's blocked, the Spyder way remains the fallback.
+- Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
 ## Deploying to the work PC
 
