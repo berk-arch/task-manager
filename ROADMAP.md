@@ -172,8 +172,8 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 
 | Phase | What | Priority | Version |
 | --- | --- | --- | --- |
-| 5 | **Long titles fit on the cards** | **Top** | v0.7 |
-| 6 | Deadline colours, importance glow, Jira flag + link | High | v0.8 |
+| 5 | Long titles fit on the cards (done) | Top | v0.7 |
+| 6 | Deadline colours, importance glow, Jira flag + link (done) | High | v0.8 |
 | 7 | Faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
 | 8 | Reminders | Medium | v0.10 |
 | 9 | Comfort (search, shortcuts, tidy-ups) | Medium | v0.11 |
@@ -217,7 +217,23 @@ Built as planned below, with these results, measured with the real Segoe UI font
   is measured with the real font metrics. Up to about 60 characters must fit without "…",
   longer ones must show "…" and keep the full text in the tooltip.
 
-## Phase 6: Deadline colours, importance glow, Jira flag (v0.8, format v5)
+## Done: v0.8, Phase 6: Deadline colours, importance glow, Jira flag (format v5)
+
+Built as planned below, with these details:
+- Card tints: overdue = dark red, today = amber-orange, within 2 days = olive gold. They are tuned
+  so today and tomorrow are easy to tell apart. A waiting quest keeps its blue border and takes the deadline tint.
+- Glow: three soft strokes around the title text (no extra libraries); Critical pulses slowly,
+  locked quests glow at half strength, done quests don't glow.
+- "| J" is drawn in Jira blue after the last title line. The title fitting keeps room for it
+  (`textfit.wrap(..., suffix=)`), so it is never cut off; with Ctrl held it underlines.
+- Ctrl+click on "| J" (map or mini window) opens the link; with no link it asks for one.
+  Right-click → **Jira task** / **Open Jira link**, the **J** key, and a **Jira tasks** filter.
+- Link check: only `http://` / `https://` addresses are accepted; the link box turns red otherwise.
+- Bug found and fixed while testing: the panel's link box could overwrite a link set from the
+  right-click menu. It now only saves what you actually typed.
+- Tests: `tests/test_jira_colours.py` (15 tests).
+
+(Original plan:)
 
 (Content unchanged from the earlier plan. It now builds on the Phase 5 title layout:
 the "| J" tag and the glow are part of the title fitting, so they never push text off the card.)

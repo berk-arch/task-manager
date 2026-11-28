@@ -8,6 +8,7 @@ import time
 import uuid
 import shutil
 import datetime
+from urllib.parse import urlsplit
 
 from .config import (SCHEMA_VERSION, NODE_W, NODE_H, INBOX, LOOSE, UNDO_LIMIT,
                      UNDO_MERGE_SECONDS, DEFAULT_CATEGORIES, EXTRA_COLORS,
@@ -50,6 +51,15 @@ def nice_date(d, today):
     return s if d.year == today.year else s + " %d" % d.year
 
 
+def valid_url(s):
+    """True for a web address Questline may hand to the browser: http(s)://host..."""
+    try:
+        u = urlsplit(s.strip())
+    except (ValueError, AttributeError):
+        return False
+    return u.scheme.lower() in ("http", "https") and bool(u.netloc) and " " not in s.strip()
+
+
 def new_id():
     return uuid.uuid4().hex[:8]
 
@@ -79,6 +89,8 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "due": "",                  # "YYYY-MM-DD" or ""          (format v4)
     "due_time": "",             # "HH:MM" or ""               (format v4)
     "importance": DEFAULT_IMPORTANCE,   # index into IMPORTANCE   (format v4)
+    "jira": False,              # this quest is also a Jira task           (format v5)
+    "jira_url": "",             # its web address (http/https) or ""       (format v5)
 }
 
 
@@ -101,7 +113,8 @@ def migrate(data):
         raise NewerFormatError("quests.json was written by a newer Questline (format %d, this is %d)"
                          % (ver, SCHEMA_VERSION))
     # v1 -> v2: categories + waiting flags.   v2 -> v3: created / done_at timestamps.
-    # v3 -> v4: due / due_time / importance.  All handled by filling in defaults below.
+    # v3 -> v4: due / due_time / importance.  v4 -> v5: jira / jira_url.
+    # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
 
@@ -134,6 +147,9 @@ def migrate(data):
             q["importance"] = min(max(int(q["importance"]), 0), len(IMPORTANCE) - 1)
         except (TypeError, ValueError):
             q["importance"] = DEFAULT_IMPORTANCE
+        q["jira"] = bool(q["jira"])
+        url = q["jira_url"].strip() if isinstance(q["jira_url"], str) else ""
+        q["jira_url"] = url if valid_url(url) else ""
         quests[q["id"]] = q
     for q in quests.values():           # drop links to quests that no longer exist
         deps = []
@@ -488,6 +504,20 @@ class Store:
 
     def set_importance(self, qid, level):
         self.quests[qid]["importance"] = min(max(int(level), 0), len(IMPORTANCE) - 1)
+
+    def set_jira(self, qid, flag):
+        self.quests[qid]["jira"] = bool(flag)
+
+    def set_jira_url(self, qid, url):
+        """Set or clear ('') the Jira link. A bad address raises ValueError.
+        Setting a link also marks the quest as a Jira task."""
+        url = (url or "").strip()
+        if url and not valid_url(url):
+            raise ValueError("not a web address: %r" % url)
+        q = self.quests[qid]
+        q["jira_url"] = url
+        if url:
+            q["jira"] = True
 
     def days_left(self, qid, now=None):
         """Whole days until the deadline (negative = late), or None without one."""

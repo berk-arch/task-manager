@@ -4,8 +4,8 @@ import json
 import os
 import math
 
-from PySide6.QtCore import Qt, QTimer, QSize, QPoint
-from PySide6.QtGui import QColor, QPen, QAction, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QTimer, QSize, QPoint, QUrl
+from PySide6.QtGui import QColor, QPen, QAction, QKeySequence, QShortcut, QDesktopServices
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QLineEdit, QPlainTextEdit, QListWidget, QListWidgetItem, QComboBox,
@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from .config import (VERSION, GRID, INBOX, DESC_SAVE_DELAY_MS, PORT_MATCH, PORT_SNAP,
                      IMPORTANCE, DUE_WEEK_DAYS, SETTINGS_FILE)
-from .store import Store, History
+from .store import Store, History, valid_url
 from .settings import Settings
 from .mini import MiniWindow
 from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT_COLOR,
@@ -115,6 +115,11 @@ class MainWindow(QMainWindow):
         w = self.wait_edit.text().strip()
         if q["waiting"] and w != q["waiting_on"]:
             q["waiting_on"] = w
+            redraw = True
+        u = self.jira_edit.text().strip()       # only if typed here: a link set from the menu,
+        if (self._jira_typed and u != q["jira_url"]          # mini window or undo must survive
+                and (not u or valid_url(u))):
+            self.store.set_jira_url(q["id"], u)
             redraw = True
         if redraw:
             self.commit()
@@ -245,7 +250,8 @@ class MainWindow(QMainWindow):
         map_keys = [(Qt.Key.Key_Delete, self.delete_selected),            # only while the map
                     (Qt.Key.Key_Space, self.toggle_selected_done),        # has focus, so typing
                     (Qt.Key.Key_Escape, self.cancel_link),                # in fields is safe
-                    (Qt.Key.Key_D, lambda: self.pick_deadline(self.selected))]
+                    (Qt.Key.Key_D, lambda: self.pick_deadline(self.selected)),
+                    (Qt.Key.Key_J, self.jira_key)]
         for i, key in enumerate((Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)):
             map_keys.append((key, lambda i=i: self.importance_key(i)))
         for key, fn in map_keys:
@@ -309,6 +315,22 @@ class MainWindow(QMainWindow):
         self.wait_edit = QLineEdit()
         self.wait_edit.setPlaceholderText("Waiting on (name / team), optional")
         self.wait_edit.editingFinished.connect(self.on_wait_edited)
+        self.jira_check = QCheckBox("Jira task   (shows “| J” after the title)")
+        self.jira_check.setToolTip("Mark this quest as a Jira task  (J on the map)")
+        self.jira_check.clicked.connect(self.on_jira_clicked)
+        self.jira_edit = QLineEdit()
+        self.jira_edit.setPlaceholderText("Jira link: https://...")
+        self.jira_edit.setToolTip("Web address of the Jira task. Ctrl+click “| J” on the card to open it")
+        self.jira_edit.editingFinished.connect(self.on_jira_edited)
+        self.jira_edit.textEdited.connect(self.on_jira_typed)
+        self._jira_typed = False
+        self.jira_open = QPushButton("Open")
+        self.jira_open.setToolTip("Open the Jira link in your web browser")
+        self.jira_open.clicked.connect(lambda: self.open_jira(self.selected))
+        jira_row = QHBoxLayout()
+        jira_row.setSpacing(8)
+        jira_row.addWidget(self.jira_edit, 1)
+        jira_row.addWidget(self.jira_open)
         self.desc_edit = QPlainTextEdit()
         self.desc_edit.setPlaceholderText("Notes / description")
         self.desc_edit.setFixedHeight(72)
@@ -336,7 +358,10 @@ class MainWindow(QMainWindow):
         for wdg in (self.tag, self.title_edit):
             v.addWidget(wdg)
         v.addLayout(due_row)
-        for wdg in (self.cat_combo, self.wait_check, self.wait_edit, self.desc_edit, self.req_label):
+        for wdg in (self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
+            v.addWidget(wdg)
+        v.addLayout(jira_row)
+        for wdg in (self.desc_edit, self.req_label):
             v.addWidget(wdg)
         hh = QLabel("TASKS")
         hh.setObjectName("h")
@@ -450,6 +475,7 @@ class MainWindow(QMainWindow):
         cb.addItem("Due this week", "__week__")
         cb.addItem("High & critical", "__high__")
         cb.addItem("Waiting on others", "__waiting__")
+        cb.addItem("Jira tasks", "__jira__")
         cb.insertSeparator(cb.count())
         for c in self.store.categories:
             cb.addItem(swatch(c["color"]), c["name"], c["name"])
@@ -469,6 +495,8 @@ class MainWindow(QMainWindow):
                 match = True
             elif f == "__waiting__":
                 match = n.waiting
+            elif f == "__jira__":
+                match = n.jira
             elif f == "__overdue__":
                 match = n.due_state == "overdue"
             elif f == "__week__":
@@ -544,6 +572,12 @@ class MainWindow(QMainWindow):
         self.wait_check.setChecked(q["waiting"])
         self.wait_edit.setText(q["waiting_on"])
         self.wait_edit.setEnabled(q["waiting"])
+        self.jira_check.setChecked(q["jira"])
+        self.jira_edit.setText(q["jira_url"])
+        self._jira_typed = False
+        self.jira_edit.setEnabled(q["jira"])
+        self.jira_open.setEnabled(bool(q["jira_url"]))
+        self.check_jira_text(q["jira_url"])
 
         if q["kind"] == "side":
             p = self.store.quests.get(q["deps"][0]) if q["deps"] else None
@@ -596,6 +630,9 @@ class MainWindow(QMainWindow):
             n.animate()
             if n.pulses():
                 n.pulse += 0.035
+                n.update()
+            if n.importance == 3 and n.status != "done":     # Critical: title glow pulses
+                n.glow_phase += 0.05
                 n.update()
 
     def center_view(self):
@@ -827,6 +864,12 @@ class MainWindow(QMainWindow):
                 a = add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_importance(qid, i), sub)
                 a.setCheckable(True)
                 a.setChecked(i == q["importance"])
+            a = add("Jira task  (J)", lambda: self.set_jira(qid, not q["jira"]))
+            a.setCheckable(True)
+            a.setChecked(q["jira"])
+            if q["jira"]:
+                add("Open Jira link" if q["jira_url"] else "Add Jira link...",
+                    lambda: self.open_jira(qid))
             menu.addSeparator()
             if q["kind"] == "main":
                 add("Add next quest  →", lambda: self.add_with_title(st.add_next, qid, "Next quest"))
@@ -948,6 +991,77 @@ class MainWindow(QMainWindow):
             if t != q["waiting_on"]:
                 q["waiting_on"] = t
                 self.schedule_refresh()
+
+    # ---- Jira flag and link
+    def set_jira(self, qid, flag):
+        if qid in self.store.quests:
+            self.store.set_jira(qid, flag)
+            self.schedule_refresh()
+
+    def jira_key(self):
+        """J on the map: switch the Jira flag of the selected quest."""
+        q = self.current_quest()
+        if q is None:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return
+        self.set_jira(q["id"], not q["jira"])
+        self.statusBar().showMessage('"%s" is %s a Jira task' % (q["title"], "now" if q["jira"] else "no longer"), 3000)
+
+    def on_jira_clicked(self, checked):
+        q = self.current_quest()
+        if q:
+            self.set_jira(q["id"], checked)
+
+    def on_jira_typed(self, text):
+        self._jira_typed = True
+        self.check_jira_text(text)
+
+    def check_jira_text(self, text):
+        """Red outline while the link box holds something that is not a web address."""
+        bad = bool(text.strip()) and not valid_url(text)
+        self.jira_edit.setStyleSheet("border:1px solid %s;" % RED if bad else "")
+        self.jira_edit.setToolTip("Not a web address. It must start with http:// or https://" if bad else
+                                  "Web address of the Jira task. Ctrl+click “| J” on the card to open it")
+
+    def on_jira_edited(self):
+        q = self.store.quests.get(self.panel_qid)
+        if q is None or self._loading:
+            return
+        u = self.jira_edit.text().strip()
+        if u == q["jira_url"]:
+            return
+        if u and not valid_url(u):
+            self.statusBar().showMessage("Jira link not saved: it must start with http:// or https://", 5000)
+            return
+        self.store.set_jira_url(q["id"], u)
+        self._jira_typed = False
+        self.schedule_refresh()
+
+    def open_jira(self, qid):
+        """Open the quest's Jira link in the web browser; without a link, ask for one first."""
+        q = self.store.quests.get(qid)
+        if q is None:
+            return
+        url = q["jira_url"]
+        if not url:
+            while True:
+                text, ok = QInputDialog.getText(self, "Jira link", '"%s" has no Jira link yet.\n'
+                                                "Paste the address of the Jira task:" % q["title"])
+                if not ok or not text.strip():
+                    return
+                if valid_url(text):
+                    break
+                QMessageBox.warning(self, "Jira link", "That is not a web address.\n"
+                                    "It must start with http:// or https://")
+            url = text.strip()
+            self.store.set_jira_url(qid, url)
+            self.schedule_refresh()
+        self.statusBar().showMessage("Opening " + url, 4000)
+        if not self.open_url(QUrl(url)):
+            QMessageBox.warning(self, "Jira link", "Windows could not open:\n" + url)
+
+    def open_url(self, qurl):           # replaced in tests so no real browser starts
+        return QDesktopServices.openUrl(qurl)
 
     # ---- detail panel actions
     def current_quest(self):

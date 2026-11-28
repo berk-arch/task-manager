@@ -2,16 +2,16 @@
 
 It shares the main window's Store and undo history, so every change made here
 is saved, undoable (Ctrl+Z) and shows up on the map at once."""
-from PySide6.QtCore import Qt, QTimer, QPoint, QRectF
+from PySide6.QtCore import Qt, QTimer, QPoint, QPointF, QRectF
 from PySide6.QtGui import (QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics,
-                           QFontMetricsF)
+                           QFontMetricsF, QColor)
 from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy)
 
-from .config import INBOX, IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
+from .config import INBOX, IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
 from .settings import fit_on_screen
-from .textfit import wrap
-from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE
+from .textfit import wrap, suffix_x
+from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE, DUE_TINT, JIRA
 
 DEFAULT_SIZE = (330, 420)
 DONE_SHOWN = 5          # newest "done today" rows shown before "+ N earlier"
@@ -21,12 +21,17 @@ class ElideLabel(QLabel):
     """Label that wraps onto at most `max_lines` lines and ends with "..." instead of growing.
     Long words (part numbers) are broken rather than cut off. Uses the same rules as map cards."""
 
-    def __init__(self, text="", parent=None, max_lines=1):
+    def __init__(self, text="", parent=None, max_lines=1, suffix="", on_suffix=None):
         super().__init__(parent)
         self.full = text
         self.max_lines = max_lines
+        self.suffix = suffix            # e.g. "| J", drawn after the text in the Jira colour
+        self.on_suffix = on_suffix      # called on Ctrl+click on the suffix
+        self.suffix_hot = False
         self.setToolTip(text)
         self.setMinimumWidth(20)
+        if suffix:
+            self.setMouseTracking(True)
         if max_lines > 1:
             sp = self.sizePolicy()
             sp.setHeightForWidth(True)
@@ -34,8 +39,37 @@ class ElideLabel(QLabel):
 
     def lines_for(self, width):
         fm = QFontMetricsF(self.font())
-        lines, _ = wrap(self.full, fm, max(10, width), self.max_lines)
+        lines, _ = wrap(self.full, fm, max(10, width), self.max_lines, self.suffix)
         return lines or [""], fm.lineSpacing()
+
+    def over_suffix(self, pos):
+        area = self.suffix_area()
+        return area is not None and area.contains(QPointF(pos))
+
+    def mouseMoveEvent(self, ev):
+        if self.suffix:
+            hot = bool(ev.modifiers() & Qt.KeyboardModifier.ControlModifier) and self.over_suffix(ev.position())
+            if hot != self.suffix_hot:
+                self.suffix_hot = hot
+                self.setCursor(Qt.CursorShape.PointingHandCursor if hot else Qt.CursorShape.ArrowCursor)
+                self.update()
+        super().mouseMoveEvent(ev)
+
+    def leaveEvent(self, ev):
+        if self.suffix_hot:
+            self.suffix_hot = False
+            self.unsetCursor()
+            self.update()
+        super().leaveEvent(ev)
+
+    def mousePressEvent(self, ev):
+        if (self.on_suffix and ev.button() == Qt.MouseButton.LeftButton
+                and ev.modifiers() & Qt.KeyboardModifier.ControlModifier
+                and self.over_suffix(ev.position())):
+            ev.accept()
+            QTimer.singleShot(0, self.on_suffix)
+            return
+        super().mousePressEvent(ev)
 
     def hasHeightForWidth(self):
         return self.max_lines > 1
@@ -54,6 +88,23 @@ class ElideLabel(QLabel):
             p.drawText(QRectF(0, y, self.width(), lh),
                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), line)
             y += lh
+        if self.suffix:                     # "| J" right after the last line
+            f = self.font()
+            f.setUnderline(self.suffix_hot)
+            p.setFont(f)
+            p.setPen(QColor(JIRA))
+            p.drawText(self.suffix_area().adjusted(3, 0, 0, 0),
+                       int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.suffix)
+
+    def suffix_area(self):
+        """Where "| J" is drawn (and can be Ctrl+clicked), in label coordinates."""
+        if not self.suffix:
+            return None
+        lines, lh = self.lines_for(self.width())
+        fm = QFontMetricsF(self.font())
+        top = (self.height() - lh * len(lines)) / 2 + lh * (len(lines) - 1)
+        x = suffix_x(fm, lines[-1])
+        return QRectF(x - 3, top, fm.horizontalAdvance(self.suffix) + 6, lh)
 
     def sizeHint(self):
         sh = super().sizeHint()
@@ -87,7 +138,12 @@ class MiniRow(QFrame):
 
         mid = QVBoxLayout()
         mid.setSpacing(1)
-        self.title = ElideLabel(q["title"], max_lines=2)     # long names wrap to a 2nd line
+        self.title = ElideLabel(q["title"], max_lines=2,     # long names wrap to a 2nd line
+                                suffix=JIRA_SUFFIX if q["jira"] else "",
+                                on_suffix=lambda: mini.main.open_jira(qid))
+        tint = DUE_TINT.get(st.due_state(qid))
+        if tint:                                # deadline colours the whole row, like map cards
+            self.setStyleSheet("#miniRow { background:%s; }" % tint)
         self.title.setStyleSheet("font-weight:600;")
         mid.addWidget(self.title)
         ch = st.chapter(q["chapter"])
@@ -117,6 +173,9 @@ class MiniRow(QFrame):
 
         tip = [q["title"], st.due_long(qid), "Importance: " + IMPORTANCE[q["importance"]],
                "Chapter: " + (ch["name"] if ch else "-")]
+        if q["jira"]:
+            tip.append(("Jira: " + q["jira_url"] + "   (Ctrl+click | J to open)") if q["jira_url"]
+                       else "Jira task, no link yet (Ctrl+click | J to add one)")
         if q["desc"].strip():
             tip.append("")
             tip.append(q["desc"].strip()[:300])

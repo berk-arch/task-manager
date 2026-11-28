@@ -1,13 +1,14 @@
 """Constants shared by the data layer and the UI (no Qt imports here)."""
 
-VERSION = "0.7"
-SCHEMA_VERSION = 4          # bump when the layout of quests.json changes (see store.migrate)
+VERSION = "0.8"
+SCHEMA_VERSION = 5          # bump when the layout of quests.json changes (see store.migrate)
 
 # Importance levels (index is what is stored in quests.json)
 IMPORTANCE = ["Low", "Normal", "High", "Critical"]
 DEFAULT_IMPORTANCE = 1
 DUE_SOON_DAYS = 2           # "soon" = due tomorrow or the day after
 DUE_WEEK_DAYS = 7           # "Due this week" filter window
+JIRA_SUFFIX = "| J"          # shown after the title of a Jira quest (never saved in the title)
 
 # Mini window (always on top)
 MINI_ROW_CHOICES = (5, 7, 10, 15)

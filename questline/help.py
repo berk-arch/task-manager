@@ -11,6 +11,7 @@ SHORTCUTS = [
         ("Delete", "Delete the selected quest"),
         ("D", "Set / change the deadline of the selected quest"),
         ("1  2  3  4", "Importance of the selected quest: Low / Normal / High / Critical"),
+        ("J", "Mark / unmark the selected quest as a Jira task"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+Z", "Undo"),
@@ -33,11 +34,22 @@ SHORTCUTS = [
         ("Right-click", "Actions for a quest, a line, or empty space"),
     ]),
     ("Deadlines & importance", [
+        ("Card colour",
+         "Red tint = overdue, amber = due today, gold = within 2 days (also in the mini window). "
+         "Done cards stay teal; locked ones get a dimmer tint"),
         ("Badge on the top edge",
-         "Deadline: red = overdue, amber = today, gold = within 2 days, grey = later"),
+         "Exact deadline: red = overdue, amber = today, gold = within 2 days, grey = later"),
+        ("Glowing title", "Red glow (pulsing) = Critical, orange glow = High, dimmed title = Low"),
         ("Dashed red badge", "Due soon but still locked by unfinished required quests"),
         ("!! / !!! on the card", "High / Critical importance (“low” for Low; Normal shows nothing)"),
-        ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, categories"),
+        ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, "
+                                 "Jira tasks, categories"),
+    ]),
+    ("Jira tasks", [
+        ("Title | J", "This quest is also a Jira task (the tag is not part of the title)"),
+        ("Set it", "Panel: “Jira task” box and link field.  Right-click → Jira task.  Or press J"),
+        ("Ctrl+click on | J", "Open the Jira link in your web browser (on the map or in the mini "
+                              "window). Without a link it asks you to paste one"),
         ("Right-click a quest", "Deadline → Today / Tomorrow / Friday / Next Monday / Pick..., Importance"),
     ]),
     ("Mini window (Ctrl+M or the “Mini” button)", [

@@ -1,15 +1,15 @@
 """Things drawn on the quest map: quest cards, dependency arrows and the zoomable view."""
 import math
 
-from PySide6.QtCore import Qt, QRectF, QPointF
+from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
 from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
-                           QPolygonF, QFont, QFontMetrics)
+                           QPolygonF, QFont, QFontMetrics, QFontMetricsF)
 from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
 
-from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE
-from .textfit import fit
+from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
+from .textfit import fit, suffix_x
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
-                    DUE_STYLE, IMPORTANCE_STYLE)
+                    DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, GLOW, LOW_TITLE, JIRA, blend)
 
 PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
             "top": QPointF(NODE_W / 2, 0), "bottom": QPointF(NODE_W / 2, NODE_H)}
@@ -25,13 +25,36 @@ TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows 
 _fit_cache = {}
 
 
-def fit_card_title(title):
-    """(font, lines, line_height, complete) for a card title; cached per title text."""
-    if title not in _fit_cache:
+def fit_card_title(title, jira=False):
+    """(font, lines, line_height, complete) for a card title; cached per title text.
+    With jira=True room is kept on the last line for the "| J" tag."""
+    key = (title, bool(jira))
+    if key not in _fit_cache:
         if len(_fit_cache) > 2000:
             _fit_cache.clear()
-        _fit_cache[title] = fit(title, "Segoe UI", TITLE_SIZES, TITLE_BOX.width(), TITLE_BOX.height())
-    return _fit_cache[title]
+        _fit_cache[key] = fit(title, "Segoe UI", TITLE_SIZES, TITLE_BOX.width(), TITLE_BOX.height(),
+                              suffix=JIRA_SUFFIX if jira else "")
+    return _fit_cache[key]
+
+
+def card_fill(status, waiting, due_state):
+    """Card background: status colour, tinted by the deadline. Done cards are never tinted;
+    locked ones get a dimmed tint."""
+    fill = WAIT_FILL if waiting else STATUS_STYLE[status][0]
+    tint = DUE_TINT.get(due_state)
+    if status == "done" or tint is None:
+        return fill
+    return blend(STATUS_STYLE["locked"][0], tint, 0.55) if status == "locked" else tint
+
+
+def title_glow(importance, status):
+    """(colour, strength 0..1) of the title glow, or None. Critical also pulses gently."""
+    if status == "done" or importance not in GLOW:
+        return None
+    strength = 1.0 if importance == 3 else 0.6
+    if status == "locked":
+        strength *= 0.5
+    return GLOW[importance], strength
 
 
 def port_curve(a, dir_a, b, dir_b):
@@ -76,9 +99,40 @@ class QuestNode(QGraphicsItem):
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
         self.importance = q["importance"]
-        self.title_fit = fit_card_title(self.title)
+        self.jira, self.jira_url = bool(q.get("jira")), q.get("jira_url", "")
+        self.jira_hot = False       # Ctrl held while the cursor is over "| J"
+        self.glow_phase = 0.0
+        self.title_fit = fit_card_title(self.title, self.jira)
+        self.layout_title()
         self.setPos(q["x"], q["y"])
         self.refresh_due()
+
+    def layout_title(self):
+        """Baseline of each title line, the text outline used for the glow,
+        and the clickable "| J" area."""
+        font, lines, lh, _complete = self.title_fit
+        fm = QFontMetricsF(font)
+        lines = lines or [""]
+        y = TITLE_BOX.top() + (TITLE_BOX.height() - lh * len(lines)) / 2     # centred vertically
+        off = (lh - fm.height()) / 2 + fm.ascent()
+        self.title_lines = []
+        self.title_path = QPainterPath()
+        for line in lines:
+            pt = QPointF(TITLE_BOX.left(), y + off)
+            self.title_lines.append((pt, line))
+            if line:
+                self.title_path.addText(pt, font, line)
+            y += lh
+        self.jira_rect = self.jira_pos = None
+        if self.jira:
+            pt, last = self.title_lines[-1]
+            x = pt.x() + suffix_x(fm, last)
+            self.jira_pos = QPointF(x, pt.y())
+            self.jira_rect = QRectF(x - 3, pt.y() - fm.ascent() - 2,
+                                    fm.horizontalAdvance(JIRA_SUFFIX) + 6, fm.height() + 4)
+
+    def over_jira(self, pos):
+        return self.jira_rect is not None and self.jira_rect.contains(pos)
 
     def refresh_due(self, now=None):
         """Recompute everything that depends on the clock (called on build and every minute).
@@ -100,6 +154,9 @@ class QuestNode(QGraphicsItem):
             tip.append("Category: " + self.cat_name)
         if self.waiting:
             tip.append("Needs input from: " + (self.waiting_on or "someone else"))
+        if self.jira:
+            tip.append(("Jira: " + self.jira_url + "   (Ctrl+click | J to open)") if self.jira_url
+                       else "Jira task, no link yet (Ctrl+click | J to add one)")
         self.setToolTip("\n".join(tip))
         changed = old != (self.due_state, self.due_label)
         if changed:
@@ -139,11 +196,19 @@ class QuestNode(QGraphicsItem):
     def hoverLeaveEvent(self, ev):
         self.hover_on = False
         self.set_hover_port(None)
+        self.set_jira_hot(False)
         super().hoverLeaveEvent(ev)
 
     def hoverMoveEvent(self, ev):
         self.set_hover_port(self.port_at(ev.pos()))
+        self.set_jira_hot(bool(ev.modifiers() & Qt.KeyboardModifier.ControlModifier)
+                          and self.over_jira(ev.pos()))
         super().hoverMoveEvent(ev)
+
+    def set_jira_hot(self, hot):
+        if hot != self.jira_hot:
+            self.jira_hot = hot
+            self.update()
 
     def set_hover_port(self, port):
         if port != self.hover_port:
@@ -152,7 +217,13 @@ class QuestNode(QGraphicsItem):
             self.update()
 
     def mousePressEvent(self, ev):
-        port = self.port_at(ev.pos()) if ev.button() == Qt.MouseButton.LeftButton else None
+        if (ev.button() == Qt.MouseButton.LeftButton and self.over_jira(ev.pos())
+                and ev.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            ev.accept()                 # Ctrl+click on "| J": open the Jira link (after the click,
+            qid, ctl = self.qid, self.ctl       # since it may show a dialog or rebuild the map)
+            QTimer.singleShot(0, lambda: ctl.open_jira(qid))
+            return
+        port =self.port_at(ev.pos()) if ev.button() == Qt.MouseButton.LeftButton else None
         if port:                        # start dragging a new link instead of moving the card
             self.linking = True
             ev.accept()
@@ -201,7 +272,7 @@ class QuestNode(QGraphicsItem):
             p.drawRoundedRect(r, 10, 10)
 
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(fill).lighter(100 + int(20 * t)))
+        p.setBrush(QColor(card_fill(self.status, self.waiting, self.due_state)).lighter(100 + int(20 * t)))
         p.drawRoundedRect(r, 10, 10)
 
         if self.cat_color:                  # coloured category stripe on the left edge
@@ -222,14 +293,33 @@ class QuestNode(QGraphicsItem):
         p.drawRoundedRect(r, 10, 10)
 
         # ---- title: up to 3 lines, font shrinks to fit (layout computed once in __init__)
-        font, lines, lh, _complete = self.title_fit
+        font = self.title_fit[0]
+        glow = title_glow(self.importance, self.status)
+        if glow:
+            col, strength = glow
+            if self.importance == 3:        # Critical: gentle pulse
+                strength *= 0.75 + 0.25 * math.sin(self.glow_phase)
+            for width, alpha in ((8.0, 35), (5.0, 60), (2.4, 75)):
+                c = QColor(col)
+                c.setAlpha(int(alpha * strength))
+                p.strokePath(self.title_path, QPen(c, width, Qt.PenStyle.SolidLine,
+                                                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setFont(font)
-        p.setPen(QColor("#8d98a6") if self.status == "locked" else QColor(TEXT))
-        y = TITLE_BOX.top() + (TITLE_BOX.height() - lh * len(lines)) / 2     # centred vertically
-        for line in lines:
-            p.drawText(QRectF(TITLE_BOX.left(), y, TITLE_BOX.width(), lh),
-                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, line)
-            y += lh
+        if self.status == "locked":
+            p.setPen(QColor("#8d98a6"))
+        else:
+            p.setPen(QColor(LOW_TITLE if self.importance == 0 and self.status != "done" else TEXT))
+        for pt, line in self.title_lines:
+            p.drawText(pt, line)
+        if self.jira:
+            jf = QFont(font)
+            jf.setUnderline(self.jira_hot)
+            p.setFont(jf)
+            jc = QColor(JIRA)
+            if self.status == "locked":
+                jc.setAlpha(150)
+            p.setPen(jc)
+            p.drawText(self.jira_pos, JIRA_SUFFIX)
 
         # ---- bottom row: [!!] [clock] status · category ......... 2/3
         f2 = QFont("Segoe UI")

@@ -33,8 +33,11 @@ def _split_long_word(fm, word, width):
     return pieces
 
 
-def wrap(text, fm, width, max_lines):
+def wrap(text, fm, width, max_lines, suffix=""):
     """Wrap text into at most max_lines lines no wider than width.
+
+    `suffix` (e.g. the "| J" Jira tag) is drawn by the caller after the last line, one space
+    after it; room is reserved for it so it is never cut off or pushed out of the box.
 
     Returns (lines, complete): complete is False when the text had to be cut,
     in which case the last line ends with an ellipsis."""
@@ -53,17 +56,27 @@ def wrap(text, fm, width, max_lines):
         cur = pieces[-1] if pieces else ""
     if cur:
         lines.append(cur)
+    tail = (" " + suffix) if suffix else ""
     if len(lines) <= max_lines:
-        return lines, True
+        if not suffix or not lines or _width(fm, lines[-1] + tail) <= width:
+            return lines, True
+        if len(lines) < max_lines:          # the tag goes alone on the next line
+            return lines + [""], True
     head = lines[:max_lines - 1]
     rest = " ".join(lines[max_lines - 1:])
-    last = fm.elidedText(rest, Qt.TextElideMode.ElideRight, width)
+    room = width - (_width(fm, tail) if suffix else 0)
+    last = fm.elidedText(rest, Qt.TextElideMode.ElideRight, room)
     if not last.endswith(ELLIPSIS):        # elidedText can return the text unchanged when it barely fits
-        last = fm.elidedText(rest + " " + ELLIPSIS * 3, Qt.TextElideMode.ElideRight, width)
+        last = fm.elidedText(rest + " " + ELLIPSIS * 3, Qt.TextElideMode.ElideRight, room)
     return head + [last], False
 
 
-def fit(text, family, sizes, width, height, bold=True):
+def suffix_x(fm, last_line):
+    """Where the suffix starts on the last line (0 when the line is empty)."""
+    return _width(fm, last_line + " ") if last_line else 0
+
+
+def fit(text, family, sizes, width, height, bold=True, suffix=""):
     """Largest font size (from `sizes`, biggest first) at which `text` fits completely into
     width x height. Falls back to the smallest size with an ellipsis.
 
@@ -76,7 +89,7 @@ def fit(text, family, sizes, width, height, bold=True):
         fm = QFontMetricsF(f)
         lh = fm.lineSpacing()
         max_lines = max(1, int(height // lh))
-        lines, complete = wrap(text, fm, width, max_lines)
+        lines, complete = wrap(text, fm, width, max_lines, suffix)
         best = (f, lines, lh, complete)
         if complete:
             return best

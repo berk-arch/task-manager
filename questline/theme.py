@@ -23,6 +23,24 @@ DUE_STYLE = {               # deadline badge: fill, border, text
     "later": (CARD, "#3a4656", MUTED),
 }
 DUE_TEXT_COLOR = {"overdue": RED, "today": AMBER, "soon": "#e8c27a", "later": MUTED, "none": MUTED}
+DUE_TINT = {                # whole-card fill by deadline (map cards and mini rows)
+    "overdue": "#4a1c22",
+    "today": "#5a3a0c",
+    "soon": "#3c3b1c",
+}
+GLOW = {3: RED, 2: ORANGE}  # title glow by importance: Critical (pulses gently), High
+LOW_TITLE = "#aab3bf"       # Low importance: slightly dimmed title
+JIRA = "#4c9aff"            # the "| J" tag
+
+
+def blend(a, b, t):
+    """Colour between a (t=0) and b (t=1), as '#rrggbb'."""
+    ca, cb = QColor(a), QColor(b)
+    return QColor(round(ca.red() + (cb.red() - ca.red()) * t),
+                  round(ca.green() + (cb.green() - ca.green()) * t),
+                  round(ca.blue() + (cb.blue() - ca.blue()) * t)).name()
+
+
 IMPORTANCE_STYLE = {        # level: (marker on the card, colour); Normal shows nothing
     0: ("low", "#6f7b8b"),
     1: ("", MUTED),
