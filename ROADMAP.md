@@ -5,7 +5,8 @@ Python and PySide6, and nothing else. So:
 
 - Use only the standard library and PySide6. No pip installs, no network.
   (An optional .exe build, made on the personal PC, is the final phase. Running from Spyder stays supported.)
-- Write code that runs on Python 3.8 and later.
+- Write code that runs on **Python 3.10** and later (the work PC has 3.10 with PySide6
+  Essentials + Addons; confirmed working on v0.6).
 - Tests use `unittest` (built in), so they also run on the work PC.
 - Development happens on the personal PC. To deploy, copy the folder.
 
@@ -167,7 +168,47 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 - Dates are set relative to the day you insert the template, and a fresh copy never starts out overdue or "at risk".
 - The panel's task list now wraps long task names instead of scrolling sideways.
 
-## Phase 5: Deadline colours, importance glow, Jira flag (v0.7, format v5)
+## Order of the remaining phases (revised 2026-11)
+
+| Phase | What | Priority | Version |
+| --- | --- | --- | --- |
+| 5 | **Long titles fit on the cards** | **Top** | v0.7 |
+| 6 | Deadline colours, importance glow, Jira flag + link | High | v0.8 |
+| 7 | Faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
+| 8 | Reminders | Medium | v0.10 |
+| 9 | Comfort (search, shortcuts, tidy-ups) | Medium | v0.11 |
+| 10 | Calendar view | Low | v0.12 |
+| 11 | Standalone .exe (final) | Optional | v1.0 |
+
+Why this order:
+- **Phase 5 comes first** because it's the most visible problem.
+- **Phase 6 builds on Phase 5:** the new title layout has to leave room for the "| J" tag and the glow.
+- **Phase 7 is independent of both,** but it's easier to test once cards look final.
+- **The calendar comes late,** because it reuses the deadline colours from Phase 6.
+
+## Phase 5: Long titles fit on the cards (v0.7) - PRIORITY
+
+**Goal:** a title of up to about 60 characters is fully readable on its card, without opening the panel.
+
+- **Title gets up to 3 lines** instead of 2. The bottom line (status · category · task count)
+  is made more compact to make room. The category colour stripe on the left stays.
+- **Auto-fit font:** if the title doesn't fit at normal size, the font steps down
+  (9.5 → 8.5 → 7.5 pt) until it does. Only very long titles end in "…".
+- **Smarter line breaks:** words are kept together; a single very long word
+  (e.g. a part number) breaks instead of being cut off.
+- **The full title is always available:** in the tooltip on hover, in the panel, and in the mini window.
+- **Mini window:** titles can use 2 lines instead of one shortened line.
+- **The card size stays the same,** so your existing maps, dots and arrows don't move.
+  - If that still isn't enough in practice, a follow-up option is a "Wide cards" setting.
+  - That would need a one-time automatic re-spacing of every map, so it's only worth doing if the auto-fit isn't enough.
+- **Tests:** a set of realistic long titles (engineering names, part numbers, Turkish characters)
+  is measured with the real font metrics. Up to about 60 characters must fit without "…",
+  longer ones must show "…" and keep the full text in the tooltip.
+
+## Phase 6: Deadline colours, importance glow, Jira flag (v0.8, format v5)
+
+(Content unchanged from the earlier plan. It now builds on the Phase 5 title layout:
+the "| J" tag and the glow are part of the title fitting, so they never push text off the card.)
 
 **Deadline colours the whole card, not only the small badge** (on the map and in mini rows):
 
@@ -213,7 +254,55 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 (toggle, display suffix, plain title in the panel, link check, Ctrl+click opening the right address
 (checked without starting a real browser), filter, undo, migration from v4).
 
-## Phase 6: Reminders
+## Phase 7: Faster editing (v0.9)
+
+Three features, all on the map, each undoable in one step.
+
+**Copy, cut and paste quests (Ctrl+C / Ctrl+X / Ctrl+V, plus Ctrl+D to duplicate)**
+- **What's copied:** the selected quest(s) with everything on them:
+  - notes, tasks, category, deadline, importance and Jira data;
+  - **links between the copied quests** (copying a chain gives a chain).
+- **Pasting:**
+  - Pastes go into the chapter you're looking at, at the mouse position, keeping the quests'
+    layout relative to each other. Paste works across chapters.
+  - Pasted copies start as **not done**, with their tasks unticked.
+  - Links to quests that weren't copied are left out.
+  - A side quest copied without its parent becomes a normal quest.
+- **Windows clipboard:** Ctrl+C also puts the titles on the normal clipboard as text, so you
+  can paste them into an email or Jira.
+- **Pasting from outside:** text copied from elsewhere (e.g. a list of lines from an email)
+  becomes one new quest per line.
+- Not done while you're typing in a text box: Ctrl+C / Ctrl+V there keep working as normal text copy and paste.
+
+**Select several quests and edit them together**
+- **Selecting:**
+  - **Ctrl+click** adds or removes a quest from the selection.
+  - **Ctrl+drag on empty space** draws a selection box. A plain drag still pans the map.
+  - **Ctrl+A** selects every quest in the chapter.
+- **Panel:** when several are selected, it switches to **"N quests selected"**, which can:
+  - set the category, deadline (or clear it), importance, Jira flag or waiting flag;
+  - complete or reopen them;
+  - move them to a chapter;
+  - delete them.
+- **Shortcuts:** right-click on any selected quest applies the menu choice to all of them,
+  Space completes them all, and the D and 1–4 keys work on all of them.
+- **Moving:** dragging one selected quest moves them all together.
+
+**Alt-snap alignment while dragging**
+- **Hold Alt while dragging** a quest to snap it to its nearest neighbours:
+  - it lines up exactly with the closest card's column (vertical axis) and/or row
+    (horizontal axis), if one is within about 30 px;
+  - thin guide lines show which card it's lining up with.
+- Without Alt it snaps to the normal 10 px grid, as now. It also works when dragging several selected quests.
+- **Extra for selections** (right-click): **Align in a row**, **Align in a column** and
+  **Space evenly**, for tidying a messy branch in one go.
+
+**Tests:** copy/paste keeps internal links and drops outside ones, pasted quests are not done,
+plain-text paste creates one quest per line, Ctrl+C in a text box doesn't copy quests,
+bulk edits apply to all selected quests and undo in one step, selection box picks the right cards,
+Alt-snap lands exactly on the neighbour's row/column within the threshold and not outside it.
+
+## Phase 8: Reminders (v0.10)
 
 Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notifications) plus a `QTimer`.
 
@@ -228,18 +317,32 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
   if the work PC's IT policy allows it.
 - **Settings:** working hours (no reminders outside them), and a daily summary time.
 
-## Phase 7: Comfort (when the above is done)
+## Phase 9: Comfort (v0.11)
 
-- "Zoom to fit", search (Ctrl+F),
-  and more keyboard shortcuts (Enter = next quest, F2 = rename).
+- A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
+- More keyboard shortcuts (Enter = next quest, F2 = rename).
 - Rename and reorder tasks, and reorder chapters.
 - Redraw only what changed instead of rebuilding the whole map on every change.
+  This matters more once chapters get big.
 - A one-click "Export backup" (a dated copy of quests.json).
 
-## Phase 8 (final): Standalone .exe
+## Phase 10: Calendar view (v0.12) - low priority
 
-Lets the work PC run Questline by double-clicking, **without Spyder or Python installed**.
-It's an extra way to start the app: the same code keeps running from Spyder as before.
+A second way to look at the same quests, by date instead of by dependency.
+
+- **Opening it:** a **Map | Calendar** switch in the top bar (and a shortcut).
+- **Month view and week view.** Each day shows its quests as small chips, coloured by deadline
+  state and marked by importance, like the cards.
+- **Drag a chip to another day** to move its deadline. Ctrl+Z undoes it, like everything else.
+- **Click a chip** to select it and show its details in the panel. Double-click jumps to it on the map.
+- **Today** is highlighted. A side list shows **quests without a deadline**, which you can drag onto a day to give them one.
+- **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
+- No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
+
+## Phase 11 (final): Standalone .exe (v1.0)
+
+Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
+This would add double-click start **without Spyder**.
 
 - **Built on the personal PC** with PyInstaller, a one-time `pip install pyinstaller` there.
   The work PC needs nothing installed.
@@ -266,6 +369,6 @@ It's an extra way to start the app: the same code keeps running from Spyder as b
 1. Copy the folder: `quest_tracker.py`, `questline/` and optionally `tests/`.
    Don't copy your personal `quests.json` unless you mean to.
 2. In Spyder, open `quest_tracker.py` and press F5.
-3. The first time, check the versions in the Spyder console:
-   `import sys, PySide6; print(sys.version, PySide6.__version__)`.
+3. Work PC (checked): Python 3.10 with PySide6 Essentials + Addons. To re-check:
+   `import sys, PySide6; print(sys.version, PySide6.__version__)` in the Spyder console.
 4. Optional: run `python -m unittest discover -s tests` from the folder.

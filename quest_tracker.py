@@ -3,7 +3,7 @@ Questline - an offline, quest-style task tracker (PySide6)
 
 Run:   in Spyder: open this file and press F5 (Run file)
        or in a terminal:  python quest_tracker.py
-Needs: Python 3.8+ and PySide6. Nothing else; no internet.
+Needs: Python 3.10+ and PySide6. Nothing else; no internet.
 Copy the whole folder (this file + the "questline" folder). Your data is
 quests.json next to this file (a backup is kept in quests.json.bak).
 
