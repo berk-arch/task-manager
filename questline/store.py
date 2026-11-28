@@ -1,0 +1,655 @@
+"""Quest data, the rules that act on it, file I/O and undo history.
+
+Pure Python (no Qt), so it can be tested without a display.
+"""
+import os
+import json
+import time
+import uuid
+import shutil
+import datetime
+
+from .config import (SCHEMA_VERSION, NODE_W, NODE_H, INBOX, LOOSE, UNDO_LIMIT,
+                     UNDO_MERGE_SECONDS, DEFAULT_CATEGORIES, EXTRA_COLORS,
+                     PORT_MATCH, MAIN_PORTS, SIDE_PORTS,
+                     IMPORTANCE, DEFAULT_IMPORTANCE, DUE_SOON_DAYS)
+
+# Fixed English names so labels don't depend on the work PC's locale settings.
+DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def parse_date(s):
+    """'YYYY-MM-DD' -> date, anything else -> None."""
+    try:
+        return datetime.datetime.strptime(s, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_time(s):
+    """'HH:MM' -> time, anything else -> None."""
+    try:
+        return datetime.datetime.strptime(s, "%H:%M").time()
+    except (TypeError, ValueError):
+        return None
+
+
+def nice_date(d, today):
+    """Short human date: 'Today', 'Tomorrow', 'Fri', '5 Dec', '5 Dec 2027'."""
+    delta = (d - today).days
+    if delta == 0:
+        return "Today"
+    if delta == 1:
+        return "Tomorrow"
+    if delta == -1:
+        return "Yesterday"
+    if 1 < delta < 7:
+        return DAY_ABBR[d.weekday()]
+    s = "%d %s" % (d.day, MONTH_ABBR[d.month - 1])
+    return s if d.year == today.year else s + " %d" % d.year
+
+
+def new_id():
+    return uuid.uuid4().hex[:8]
+
+
+def now_iso():
+    return datetime.datetime.now().replace(microsecond=0).isoformat()
+
+
+def default_categories():
+    return [{"name": n, "color": c} for n, c in DEFAULT_CATEGORIES]
+
+
+QUEST_DEFAULTS = {          # every quest has these fields; older files get them filled in
+    "title": "Untitled quest",
+    "desc": "",
+    "kind": "main",
+    "done": False,
+    "x": 0,
+    "y": 0,
+    "deps": [],
+    "subtasks": [],
+    "category": "",
+    "waiting": False,
+    "waiting_on": "",
+    "created": "",
+    "done_at": "",
+    "due": "",                  # "YYYY-MM-DD" or ""          (format v4)
+    "due_time": "",             # "HH:MM" or ""               (format v4)
+    "importance": DEFAULT_IMPORTANCE,   # index into IMPORTANCE   (format v4)
+}
+
+
+class NewerFormatError(Exception):
+    """The file comes from a newer Questline. We refuse to touch it."""
+
+
+def detect_version(data):
+    if "version" in data:
+        return int(data["version"])
+    return 2 if "categories" in data else 1
+
+
+def migrate(data):
+    """Bring a loaded file (any older layout) up to SCHEMA_VERSION and repair
+    anything inconsistent. Returns a new dict; never modifies the input."""
+    data = json.loads(json.dumps(data))
+    ver = detect_version(data)
+    if ver > SCHEMA_VERSION:
+        raise NewerFormatError("quests.json was written by a newer Questline (format %d, this is %d)"
+                         % (ver, SCHEMA_VERSION))
+    # v1 -> v2: categories + waiting flags.   v2 -> v3: created / done_at timestamps.
+    # v3 -> v4: due / due_time / importance.  All handled by filling in defaults below.
+    if not data.get("categories"):
+        data["categories"] = default_categories()
+
+    chapters, seen = [], set()
+    for c in data.get("chapters", []):
+        if isinstance(c, dict) and c.get("id") and c["id"] not in seen:
+            seen.add(c["id"])
+            c.setdefault("name", "Chapter")
+            c["special"] = c["id"] in (INBOX, LOOSE)
+            chapters.append(c)
+    data["chapters"] = chapters
+    chapter_ids = seen | {INBOX, LOOSE}
+
+    quests = {}
+    for q in data.get("quests", []):
+        if not isinstance(q, dict) or not q.get("id") or q["id"] in quests:
+            continue
+        for k, v in QUEST_DEFAULTS.items():
+            if k not in q:
+                q[k] = list(v) if isinstance(v, list) else v
+        if q.get("chapter") not in chapter_ids:
+            q["chapter"] = LOOSE
+        if q["kind"] not in ("main", "side"):
+            q["kind"] = "main"
+        if parse_date(q["due"]) is None:
+            q["due"] = ""
+        if not q["due"] or parse_time(q["due_time"]) is None:
+            q["due_time"] = ""
+        try:
+            q["importance"] = min(max(int(q["importance"]), 0), len(IMPORTANCE) - 1)
+        except (TypeError, ValueError):
+            q["importance"] = DEFAULT_IMPORTANCE
+        quests[q["id"]] = q
+    for q in quests.values():           # drop links to quests that no longer exist
+        deps = []
+        for d in q["deps"]:
+            if d in quests and d != q["id"] and d not in deps:
+                deps.append(d)
+        q["deps"] = deps
+        if q["kind"] == "side" and len(q["deps"]) > 1:
+            q["deps"] = q["deps"][:1]
+    data["quests"] = list(quests.values())
+    data["version"] = SCHEMA_VERSION
+    return data
+
+
+class Store:
+    """All quest data + the rules (dependencies, unlocking, inserting, moving)."""
+
+    def __init__(self, path):
+        self.path = path
+        self.chapters = []
+        self.quests = {}
+        self.categories = []
+        self.load_warning = ""      # shown to the user once after start-up
+        self.load()
+
+    # ---- file handling
+    def load(self):
+        data = None
+        if os.path.exists(self.path):
+            try:
+                with open(self.path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                data = migrate(raw)
+                if detect_version(raw) != SCHEMA_VERSION:   # keep the original before upgrading
+                    shutil.copyfile(self.path, self.path + ".v%d.bak" % detect_version(raw))
+                shutil.copyfile(self.path, self.path + ".bak")
+            except NewerFormatError:
+                raise                   # leave the file alone; the app refuses to start
+            except Exception as e:      # unreadable: set it aside, never overwrite it
+                broken = self.path + ".broken-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                try:
+                    os.replace(self.path, broken)
+                    self.load_warning = ("Your quests file could not be read (%s).\n"
+                                         "It was kept as:\n%s\n\nA backup may also be in quests.json.bak."
+                                         % (e, broken))
+                except OSError:
+                    self.load_warning = "Your quests file could not be read (%s)." % e
+                data = None
+        if data is None:
+            self.make_sample()
+        else:
+            self.load_state(data)
+
+    def load_state(self, data):
+        data = migrate(data)
+        self.chapters = data["chapters"]
+        self.quests = {q["id"]: q for q in data["quests"]}
+        self.categories = [dict(c) for c in data["categories"]]
+        self.ensure_special()
+
+    def to_dict(self):
+        return {"version": SCHEMA_VERSION, "categories": self.categories,
+                "chapters": self.chapters, "quests": list(self.quests.values())}
+
+    def snapshot(self):
+        return json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False)
+
+    # On Windows, antivirus / the search indexer / editors watching the folder can hold the
+    # file open for a moment right after a save. Renaming over it then fails with
+    # WinError 32 (or 5); waiting a little and trying again almost always succeeds.
+    SAVE_RETRY_DELAYS = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3)
+
+    def save(self, _sleep=time.sleep):
+        """Write atomically (temp file + rename), retrying briefly if the file is
+        locked by another program. Raises OSError if it is still locked after ~1 s."""
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        for delay in self.SAVE_RETRY_DELAYS + (None,):
+            try:
+                os.replace(tmp, self.path)
+                return
+            except PermissionError:     # WinError 32 / 5: someone has the file open
+                if delay is None:
+                    raise
+                _sleep(delay)
+
+    def ensure_special(self):
+        ids = {c["id"] for c in self.chapters}
+        if INBOX not in ids:
+            self.chapters.insert(0, {"id": INBOX, "name": "Inbox", "special": True})
+        if LOOSE not in ids:
+            self.chapters.append({"id": LOOSE, "name": "Loose quests", "special": True})
+
+    def make_sample(self):
+        self.categories = default_categories()
+        self.chapters = [{"id": INBOX, "name": "Inbox", "special": True},
+                         {"id": "start", "name": "Getting started", "special": False},
+                         {"id": LOOSE, "name": "Loose quests", "special": True}]
+        self.quests = {}
+        a = self.add_quest("start", "Right-click me", 0, 120)
+        b = self.add_quest("start", "Add a next quest", 200, 40, [a])
+        c = self.add_quest("start", "Try inserting between", 200, 200, [a])
+        d = self.add_quest("start", "Finish the tour", 400, 120, [b, c])
+        self.add_quest("start", "Optional: add a side quest", 200, 320, [c], kind="side")
+        self.quests[a]["desc"] = "Right-click any quest to add next quests, sub-quests or side quests."
+        self.quests[a]["subtasks"] = [{"text": "Open the right-click menu", "done": False}]
+        self.quests[d]["desc"] = "Complete the quests on the left to unlock this one."
+
+    # ---- queries
+    def user_chapters_in_order(self):
+        order = [c for c in self.chapters if c["id"] == INBOX]
+        order += [c for c in self.chapters if not c.get("special")]
+        order += [c for c in self.chapters if c["id"] == LOOSE]
+        return order
+
+    def chapter(self, cid):
+        for c in self.chapters:
+            if c["id"] == cid:
+                return c
+        return None
+
+    def chapter_quests(self, cid):
+        return [q for q in self.quests.values() if q["chapter"] == cid]
+
+    def progress(self, cid):
+        qs = self.chapter_quests(cid)
+        return sum(1 for q in qs if q["done"]), len(qs)
+
+    def overall_progress(self):
+        """(done, total) over every chapter except the Inbox."""
+        done = total = 0
+        for c in self.chapters:
+            if c["id"] != INBOX:
+                d, n = self.progress(c["id"])
+                done, total = done + d, total + n
+        return done, total
+
+    def cat_color(self, name):
+        for c in self.categories:
+            if c["name"] == name:
+                return c["color"]
+        return None
+
+    def status(self, qid, _seen=None):
+        q = self.quests[qid]
+        if q["done"]:
+            return "done"
+        seen = (_seen or set()) | {qid}
+        if q["kind"] == "side":
+            parent = self.quests.get(q["deps"][0]) if q["deps"] else None
+            if parent is None:
+                return "available"
+            if parent["id"] in seen:
+                return "locked"
+            return "locked" if self.status(parent["id"], seen) == "locked" else "available"
+        for d in q["deps"]:
+            dq = self.quests.get(d)
+            if dq and dq["kind"] != "side" and not dq["done"]:
+                return "locked"
+        return "available"
+
+    def depends_on(self, a, b, _seen=None):
+        """True if quest a depends (directly or not) on quest b."""
+        seen = _seen if _seen is not None else set()
+        for d in self.quests[a]["deps"]:
+            if d == b:
+                return True
+            if d in self.quests and d not in seen:
+                seen.add(d)
+                if self.depends_on(d, b, seen):
+                    return True
+        return False
+
+    def dependents(self, qid):
+        return [q["id"] for q in self.quests.values() if qid in q["deps"]]
+
+    def descendants(self, qid):
+        out, stack = set(), [qid]
+        while stack:
+            for c in self.dependents(stack.pop()):
+                if c not in out:
+                    out.add(c)
+                    stack.append(c)
+        return out
+
+    def side_tree(self, qid):
+        """Side quests hanging under qid, directly or under its side quests (not through main quests)."""
+        out, stack = set(), [qid]
+        while stack:
+            for c in self.dependents(stack.pop()):
+                if self.quests[c]["kind"] == "side" and c not in out:
+                    out.add(c)
+                    stack.append(c)
+        return out
+
+    def free_spot(self, cid, x, y, ignore=()):
+        qs = [q for q in self.chapter_quests(cid) if q["id"] not in ignore]
+        for _ in range(300):
+            if not any(abs(q["x"] - x) < NODE_W + 20 and abs(q["y"] - y) < NODE_H + 20 for q in qs):
+                break
+            y += NODE_H + 30
+        return x, y
+
+    def next_free_row(self, cid):
+        qs = self.chapter_quests(cid)
+        return (max(q["y"] for q in qs) + NODE_H + 30) if qs else 0
+
+    # ---- changes
+    def add_quest(self, cid, title, x, y, deps=None, kind="main", category=""):
+        x, y = self.free_spot(cid, x, y)
+        qid = new_id()
+        while qid in self.quests:
+            qid = new_id()
+        q = json.loads(json.dumps(QUEST_DEFAULTS))
+        q.update({"id": qid, "chapter": cid, "title": title, "kind": kind, "x": x, "y": y,
+                  "deps": list(deps or []), "category": category, "created": now_iso()})
+        self.quests[qid] = q
+        return qid
+
+    def add_category(self, name):
+        for c in self.categories:
+            if c["name"].lower() == name.lower():
+                return c["name"]
+        color = EXTRA_COLORS[len(self.categories) % len(EXTRA_COLORS)]
+        self.categories.append({"name": name, "color": color})
+        return name
+
+    def add_to_inbox(self, title):
+        n = len(self.chapter_quests(INBOX))
+        return self.add_quest(INBOX, title, (n % 4) * 190, (n // 4) * 100)
+
+    def add_next(self, src, title):
+        s = self.quests[src]
+        return self.add_quest(s["chapter"], title, s["x"] + 190, s["y"], [src], category=s["category"])
+
+    def add_required(self, target, title):
+        t = self.quests[target]
+        new = self.add_quest(t["chapter"], title, t["x"] - 190, t["y"], category=t["category"])
+        t["deps"].append(new)
+        return new
+
+    def add_side(self, parent, title):
+        p = self.quests[parent]
+        return self.add_quest(p["chapter"], title, p["x"], p["y"] + NODE_H + 36, [parent],
+                              kind="side", category=p["category"])
+
+    def insert_between(self, a, b, title):
+        A, B = self.quests[a], self.quests[b]
+        gap = B["x"] - A["x"]
+        need = 2 * (NODE_W + 40)
+        if gap < need:                      # make room: push B and everything after it to the right
+            shift = need - gap
+            for qid in {b} | self.descendants(b):
+                if self.quests[qid]["chapter"] == B["chapter"]:
+                    self.quests[qid]["x"] += shift
+        new = self.add_quest(A["chapter"], title, (A["x"] + B["x"]) / 2, (A["y"] + B["y"]) / 2, [a],
+                             category=A["category"])
+        B["deps"] = [new if d == a else d for d in B["deps"]]
+        return new
+
+    def can_link(self, qid, dep):
+        """May qid be made to depend on dep without creating a loop?"""
+        return (qid != dep and qid in self.quests and dep in self.quests
+                and dep not in self.quests[qid]["deps"] and not self.depends_on(dep, qid))
+
+    def link(self, qid, dep):
+        if not self.can_link(qid, dep):
+            return False
+        self.quests[qid]["deps"].append(dep)
+        return True
+
+    def unlink(self, dep, qid):
+        q = self.quests[qid]
+        q["deps"] = [d for d in q["deps"] if d != dep]
+
+    # ---- side-quest links and drag-to-connect
+    def can_make_side(self, child, parent):
+        """May child hang under parent as a side quest?"""
+        if child == parent or child not in self.quests or parent not in self.quests:
+            return False
+        c, p = self.quests[child], self.quests[parent]
+        if c["chapter"] != p["chapter"]:
+            return False
+        if c["kind"] == "side" and c["deps"] == [parent]:
+            return False                        # already there
+        return parent not in self.side_tree(child)     # no loops of side quests
+
+    def make_side(self, child, parent):
+        """Turn child into a side quest of parent. Its own main links are dropped
+        (a side quest has exactly one parent and never blocks anything)."""
+        if not self.can_make_side(child, parent):
+            return False
+        for q in self.quests.values():
+            if q["kind"] == "main" and child in q["deps"]:
+                q["deps"] = [d for d in q["deps"] if d != child]
+        c = self.quests[child]
+        c["kind"], c["deps"] = "side", [parent]
+        return True
+
+    def detach_side(self, qid):
+        """Turn a side quest back into an unlinked main quest (its own side quests stay)."""
+        q = self.quests[qid]
+        q["kind"], q["deps"] = "main", []
+
+    def ports(self, qid):
+        return MAIN_PORTS if self.quests[qid]["kind"] == "main" else SIDE_PORTS
+
+    def resolve_connection(self, a, port_a, b, port_b):
+        """What dragging a line from a's port_a onto b's port_b would do.
+        Returns ("main" | "side", child, parent) or None if not allowed."""
+        if a == b or a not in self.quests or b not in self.quests:
+            return None
+        if PORT_MATCH.get(port_a) != port_b:
+            return None
+        if port_a not in self.ports(a) or port_b not in self.ports(b):
+            return None
+        if port_a in ("right", "left"):
+            child, parent = (b, a) if port_a == "right" else (a, b)
+            if self.quests[child]["chapter"] != self.quests[parent]["chapter"]:
+                return None
+            return ("main", child, parent) if self.can_link(child, parent) else None
+        child, parent = (b, a) if port_a == "bottom" else (a, b)
+        return ("side", child, parent) if self.can_make_side(child, parent) else None
+
+    def connect(self, a, port_a, b, port_b):
+        """Apply a drag-to-connect. Returns the resolve_connection result, or None."""
+        r = self.resolve_connection(a, port_a, b, port_b)
+        if r is None:
+            return None
+        kind, child, parent = r
+        if kind == "main":
+            self.link(child, parent)
+        else:
+            self.make_side(child, parent)
+        return r
+
+    # ---- deadlines and importance
+    def set_due(self, qid, date_str, time_str=""):
+        """Set or clear ('' ) a deadline. Invalid values raise ValueError."""
+        q = self.quests[qid]
+        if not date_str:
+            q["due"], q["due_time"] = "", ""
+            return
+        if parse_date(date_str) is None:
+            raise ValueError("bad date: %r" % date_str)
+        if time_str and parse_time(time_str) is None:
+            raise ValueError("bad time: %r" % time_str)
+        q["due"], q["due_time"] = date_str, time_str or ""
+
+    def set_importance(self, qid, level):
+        self.quests[qid]["importance"] = min(max(int(level), 0), len(IMPORTANCE) - 1)
+
+    def days_left(self, qid, now=None):
+        """Whole days until the deadline (negative = late), or None without one."""
+        d = parse_date(self.quests[qid]["due"])
+        if d is None:
+            return None
+        now = now or datetime.datetime.now()
+        return (d - now.date()).days
+
+    def due_state(self, qid, now=None):
+        """'none' (no deadline or done) | 'overdue' | 'today' | 'soon' | 'later'."""
+        q = self.quests[qid]
+        if q["done"]:
+            return "none"
+        now = now or datetime.datetime.now()
+        delta = self.days_left(qid, now)
+        if delta is None:
+            return "none"
+        if delta < 0:
+            return "overdue"
+        if delta == 0:
+            t = parse_time(q["due_time"])
+            return "overdue" if t is not None and now.time() > t else "today"
+        return "soon" if delta <= DUE_SOON_DAYS else "later"
+
+    def due_label(self, qid, now=None):
+        """Short text for the badge on the card ('' without a deadline)."""
+        q = self.quests[qid]
+        d = parse_date(q["due"])
+        if d is None:
+            return ""
+        now = now or datetime.datetime.now()
+        delta = (d - now.date()).days
+        if not q["done"] and delta < 0:
+            return "%d day%s late" % (-delta, "" if delta == -1 else "s")
+        text = nice_date(d, now.date())
+        if q["due_time"]:
+            text += " " + q["due_time"]
+        return text
+
+    def due_long(self, qid, now=None):
+        """Longer text for the detail panel / tooltip."""
+        q = self.quests[qid]
+        d = parse_date(q["due"])
+        if d is None:
+            return "No deadline"
+        now = now or datetime.datetime.now()
+        when = "%s %d %s %d" % (DAY_ABBR[d.weekday()], d.day, MONTH_ABBR[d.month - 1], d.year)
+        if q["due_time"]:
+            when += ", " + q["due_time"]
+        if q["done"]:
+            return "Due " + when
+        state, delta = self.due_state(qid, now), (d - now.date()).days
+        if state == "overdue":
+            rest = "late" if delta == 0 else "%d day%s late" % (-delta, "" if delta == -1 else "s")
+        elif delta == 0:
+            rest = "today"
+        elif delta == 1:
+            rest = "tomorrow"
+        else:
+            rest = "in %d days" % delta
+        return "Due %s  (%s)" % (when, rest)
+
+    def at_risk(self, qid, now=None):
+        """Locked by unfinished requirements while the deadline is close or passed."""
+        return (self.status(qid) == "locked"
+                and self.due_state(qid, now) in ("overdue", "today", "soon"))
+
+    def urgency_key(self, qid, now=None):
+        """Sort key: overdue first, then by deadline, then importance, then title."""
+        q = self.quests[qid]
+        order = {"overdue": 0, "today": 1, "soon": 2, "later": 3, "none": 4}
+        d = parse_date(q["due"]) or datetime.date.max
+        t = parse_time(q["due_time"]) or datetime.time.max
+        return (order[self.due_state(qid, now)], d, t, -q["importance"], q["title"].lower())
+
+    def set_done(self, qid, done):
+        q = self.quests[qid]
+        q["done"] = bool(done)
+        q["done_at"] = now_iso() if done else ""
+
+    def delete_quest(self, qid):
+        if qid not in self.quests:
+            return
+        for c in [c for c in self.dependents(qid) if self.quests[c]["kind"] == "side"]:
+            self.delete_quest(c)
+        q = self.quests[qid]
+        for other in self.quests.values():
+            if qid in other["deps"]:     # reconnect the chain around the deleted quest
+                other["deps"] = [d for d in other["deps"] if d != qid]
+                if q["kind"] != "side":
+                    other["deps"] += [d for d in q["deps"] if d not in other["deps"] and d != other["id"]]
+        del self.quests[qid]
+
+    def move_to_chapter(self, qid, cid):
+        q = self.quests[qid]
+        moved = {qid} | self.side_tree(qid)
+        dx0, dy0 = q["x"], q["y"]
+        for other in self.quests.values():
+            if other["id"] not in moved:
+                other["deps"] = [d for d in other["deps"] if d not in moved]
+        q["deps"], q["kind"] = [], "main"
+        x, y = self.free_spot(cid, 0, self.next_free_row(cid))
+        for m in moved:
+            mq = self.quests[m]
+            mq["x"], mq["y"] = x + (mq["x"] - dx0), y + (mq["y"] - dy0)
+            mq["chapter"] = cid
+
+    def add_chapter(self, name):
+        cid = new_id()
+        idx = max(i for i, c in enumerate(self.chapters) if not c.get("special") or c["id"] == INBOX) + 1
+        self.chapters.insert(idx, {"id": cid, "name": name, "special": False})
+        return cid
+
+    def delete_chapter(self, cid):
+        gone = {q["id"] for q in self.chapter_quests(cid)}
+        for qid in gone:
+            del self.quests[qid]
+        for q in self.quests.values():      # links from other chapters into the deleted one
+            q["deps"] = [d for d in q["deps"] if d not in gone]
+        self.chapters = [c for c in self.chapters if c["id"] != cid]
+
+
+class History:
+    """Undo/redo over whole-state snapshots (JSON strings)."""
+
+    def __init__(self, snapshot, limit=UNDO_LIMIT, merge_seconds=UNDO_MERGE_SECONDS):
+        self.current = snapshot
+        self.undo_stack, self.redo_stack = [], []
+        self.limit, self.merge_seconds = limit, merge_seconds
+        self.last_key, self.last_time = None, 0.0
+
+    def commit(self, snapshot, key=None, now=None):
+        """Record a new state. Same-key changes close together merge into one step.
+        Returns False if nothing changed."""
+        if snapshot == self.current:
+            return False
+        now = time.monotonic() if now is None else now
+        merge = key is not None and key == self.last_key and now - self.last_time < self.merge_seconds
+        if not merge:
+            self.undo_stack.append(self.current)
+            del self.undo_stack[:-self.limit]
+        self.redo_stack.clear()
+        self.current, self.last_key, self.last_time = snapshot, key, now
+        return True
+
+    def can_undo(self):
+        return bool(self.undo_stack)
+
+    def can_redo(self):
+        return bool(self.redo_stack)
+
+    def undo(self):
+        if not self.undo_stack:
+            return None
+        self.redo_stack.append(self.current)
+        self.current, self.last_key = self.undo_stack.pop(), None
+        return self.current
+
+    def redo(self):
+        if not self.redo_stack:
+            return None
+        self.undo_stack.append(self.current)
+        self.current, self.last_key = self.redo_stack.pop(), None
+        return self.current

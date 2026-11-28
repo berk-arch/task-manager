@@ -1,0 +1,978 @@
+"""The main Questline window: top bar, chapter list, quest map and detail panel."""
+import json
+
+import math
+
+from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtGui import QColor, QPen, QAction, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
+    QPushButton, QLineEdit, QPlainTextEdit, QListWidget, QListWidgetItem, QComboBox,
+    QProgressBar, QStackedWidget, QMenu, QInputDialog, QMessageBox, QCheckBox,
+    QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem)
+
+from .config import (VERSION, GRID, INBOX, DESC_SAVE_DELAY_MS, PORT_MATCH, PORT_SNAP,
+                     IMPORTANCE, DUE_WEEK_DAYS)
+from .store import Store, History
+from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT_COLOR,
+                    IMPORTANCE_STYLE, swatch)
+from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
+from .help import show_help
+from .dialogs import ask_deadline, quick_dates
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, data_file):
+        super().__init__()
+        self.setWindowTitle("Questline %s" % VERSION)
+        self.resize(1280, 780)
+        self.store = Store(data_file)
+        self.cur = next((c["id"] for c in self.store.user_chapters_in_order() if not c.get("special")), INBOX)
+        self.selected = None
+        self.panel_qid = None           # quest whose fields are currently shown in the panel
+        self.nodes, self.edges = {}, []
+        self.link_drag = None           # state of a link being dragged between dots
+        self._loading = False
+        self._save_failed = False
+        self.filter_cat = ""
+        self.history = History(self.store.snapshot())
+        self.desc_timer = QTimer(self)  # notes are saved after a short pause in typing
+        self.desc_timer.setSingleShot(True)
+        self.desc_timer.setInterval(DESC_SAVE_DELAY_MS)
+        self.desc_timer.timeout.connect(self.commit_desc)
+        self.save_retry = QTimer(self)  # runs only while saving is failing
+        self.save_retry.setInterval(3000)
+        self.save_retry.timeout.connect(self.save)
+        self.build_ui()
+        self.save()                     # writes the file in the current format right away
+        self.update_undo_buttons()
+        self.refresh_all()
+        self.center_view()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(16)
+        self.clock = QTimer(self)       # deadlines change state as time passes
+        self.clock.timeout.connect(self.refresh_due_states)
+        self.clock.start(60 * 1000)
+
+    # ---- saving / undo / redo
+    def save(self):
+        try:
+            self.store.save()
+        except OSError as e:
+            first = not self._save_failed
+            self._save_failed = True
+            self.save_retry.start()     # keep trying in the background
+            self.statusBar().showMessage("NOT SAVED - retrying every few seconds...", 0)
+            if first:                   # warn once per failure streak
+                QMessageBox.warning(self, "Could not save",
+                                    "Your changes could not be written to\n%s\n\n%s\n\n"
+                                    "Another program is probably holding the file open. Questline will "
+                                    "keep retrying in the background; your changes are kept in memory. "
+                                    "Do not close Questline until the bottom bar says 'Saved'."
+                                    % (self.store.path, e))
+            return False
+        if self._save_failed:
+            self.statusBar().showMessage("Saved.", 4000)
+        self._save_failed = False
+        self.save_retry.stop()
+        return True
+
+    def commit(self, key=None):
+        """Call after every change to the data: records an undo step and saves.
+        Changes with the same key made close together (typing a note) become one step."""
+        if not self.history.commit(self.store.snapshot(), key):
+            return False
+        self.save()
+        self.update_undo_buttons()
+        return True
+
+    def commit_desc(self):
+        if self.panel_qid:
+            self.commit(key="desc:" + self.panel_qid)
+
+    def flush_panel_edits(self):
+        """Apply anything typed in the panel that has not been committed yet.
+        Returns True if the map needs redrawing (title changed)."""
+        if self.desc_timer.isActive():
+            self.desc_timer.stop()
+            self.commit_desc()
+        q = self.store.quests.get(self.panel_qid)
+        if q is None or self._loading:
+            return False
+        redraw = False
+        t = self.title_edit.text().strip()
+        if t and t != q["title"]:
+            q["title"] = t
+            redraw = True
+        w = self.wait_edit.text().strip()
+        if q["waiting"] and w != q["waiting_on"]:
+            q["waiting_on"] = w
+            redraw = True
+        if redraw:
+            self.commit()
+        return redraw
+
+    def undo(self):
+        self.flush_panel_edits()
+        snap = self.history.undo()
+        if snap is not None:
+            self.restore(snap)
+
+    def redo(self):
+        self.flush_panel_edits()
+        snap = self.history.redo()
+        if snap is not None:
+            self.restore(snap)
+
+    def restore(self, snap):
+        self.store.load_state(json.loads(snap))
+        self.save()
+        if self.store.chapter(self.cur) is None:
+            self.cur = INBOX
+        if self.selected not in self.store.quests:
+            self.selected = None
+        else:
+            self.cur = self.store.quests[self.selected]["chapter"]
+        self.refresh_all()
+        self.update_undo_buttons()
+
+    def update_undo_buttons(self):
+        self.btn_undo.setEnabled(self.history.can_undo())
+        self.btn_redo.setEnabled(self.history.can_redo())
+
+    def closeEvent(self, ev):
+        self.flush_panel_edits()
+        if self._save_failed and not self.save():
+            ans = QMessageBox.question(
+                self, "Unsaved changes",
+                "Your latest changes are still NOT saved (the file is locked).\n\n"
+                "Close anyway and lose them?")
+            if ans != QMessageBox.StandardButton.Yes:
+                ev.ignore()
+                return
+        self.timer.stop()
+        self.save_retry.stop()
+        super().closeEvent(ev)
+
+    # ---- UI construction
+    def build_ui(self):
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        top = QFrame()
+        top.setObjectName("top")
+        top.setFixedHeight(56)
+        tl = QHBoxLayout(top)
+        tl.setContentsMargins(20, 0, 20, 0)
+        tl.setSpacing(10)
+        t = QLabel("Questline")
+        t.setObjectName("appTitle")
+        self.chapter_label = QLabel("")
+        self.chapter_label.setObjectName("muted")
+        self.overall_label = QLabel("")
+        self.overall_label.setObjectName("muted")
+        self.overall_bar = QProgressBar()
+        self.overall_bar.setFixedWidth(120)
+        self.overall_bar.setTextVisible(False)
+        self.filter_combo = QComboBox()
+        self.filter_combo.setMinimumWidth(190)
+        self.filter_combo.setToolTip("Highlight matching quests (others fade out)")
+        self.filter_combo.activated.connect(self.on_filter_changed)
+        self.btn_undo = QPushButton("Undo")
+        self.btn_undo.setToolTip("Undo  (Ctrl+Z)")
+        self.btn_undo.clicked.connect(self.undo)
+        self.btn_redo = QPushButton("Redo")
+        self.btn_redo.setToolTip("Redo  (Ctrl+Y)")
+        self.btn_redo.clicked.connect(self.redo)
+        b_quick = QPushButton("Quick add  (Ctrl+N)")
+        b_quick.clicked.connect(self.quick_add)
+        b_new = QPushButton("+ New quest")
+        b_new.clicked.connect(self.new_quest_here)
+        b_help = QPushButton("?")
+        b_help.setToolTip("Shortcuts & controls  (F1)")
+        b_help.setFixedWidth(40)
+        b_help.clicked.connect(lambda: show_help(self))
+        for w in (t, self.chapter_label):
+            tl.addWidget(w)
+        tl.addStretch(1)
+        for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
+                  self.overall_bar, b_quick, b_new, b_help):
+            tl.addWidget(w)
+        root.addWidget(top)
+
+        body = QHBoxLayout()
+        body.setSpacing(0)
+        side = QFrame()
+        side.setObjectName("side")
+        side.setFixedWidth(230)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(12, 16, 12, 12)
+        h = QLabel("CHAPTERS")
+        h.setObjectName("h")
+        sl.addWidget(h)
+        self.chap_list = QListWidget()
+        self.chap_list.currentItemChanged.connect(self.on_chapter_selected)
+        self.chap_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.chap_list.customContextMenuRequested.connect(self.chapter_menu)
+        sl.addWidget(self.chap_list, 1)
+        b_chap = QPushButton("+ Chapter")
+        b_chap.clicked.connect(self.add_chapter)
+        sl.addWidget(b_chap)
+        body.addWidget(side)
+
+        self.scene = QGraphicsScene(self)
+        self.scene.selectionChanged.connect(self.on_selection)
+        self.view = QuestView(self.scene, self.show_context)
+        map_keys = [(Qt.Key.Key_Delete, self.delete_selected),            # only while the map
+                    (Qt.Key.Key_Space, self.toggle_selected_done),        # has focus, so typing
+                    (Qt.Key.Key_Escape, self.cancel_link),                # in fields is safe
+                    (Qt.Key.Key_D, lambda: self.pick_deadline(self.selected))]
+        for i, key in enumerate((Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)):
+            map_keys.append((key, lambda i=i: self.importance_key(i)))
+        for key, fn in map_keys:
+            sc = QShortcut(QKeySequence(key), self.view)
+            sc.setContext(Qt.ShortcutContext.WidgetShortcut)
+            sc.activated.connect(fn)
+        body.addWidget(self.view, 1)
+
+        panel = QFrame()
+        panel.setObjectName("panel")
+        panel.setFixedWidth(290)
+        pl = QVBoxLayout(panel)
+        pl.setContentsMargins(0, 0, 0, 0)
+        self.stack = QStackedWidget()
+        empty = QLabel("Select a quest on the map\nto see its details.")
+        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty.setObjectName("muted")
+        self.stack.addWidget(empty)
+        self.stack.addWidget(self.build_detail())
+        pl.addWidget(self.stack)
+        body.addWidget(panel)
+        root.addLayout(body, 1)
+
+        act = QAction("Quick add", self)
+        act.setShortcut(QKeySequence("Ctrl+N"))
+        act.triggered.connect(self.quick_add)
+        self.addAction(act)
+        for seq, fn in (("Ctrl+Z", self.undo), ("Ctrl+Y", self.redo), ("Ctrl+Shift+Z", self.redo),
+                        ("F1", lambda: show_help(self))):
+            sc2 = QShortcut(QKeySequence(seq), self)
+            sc2.activated.connect(fn)
+
+    def build_detail(self):
+        w = QWidget()
+        w.setObjectName("detail")
+        w.setStyleSheet("#detail{background:%s;}" % PANEL)
+        v = QVBoxLayout(w)
+        v.setContentsMargins(18, 18, 18, 18)
+        v.setSpacing(10)
+        self.tag = QLabel("")
+        self.title_edit = QLineEdit()
+        self.title_edit.setStyleSheet("font-size:16px;font-weight:600;")
+        self.title_edit.editingFinished.connect(self.on_title_edited)
+        self.cat_combo = QComboBox()
+        self.cat_combo.activated.connect(self.on_category_chosen)
+        self.due_btn = QPushButton("No deadline")
+        self.due_btn.setObjectName("dueBtn")
+        self.due_btn.setToolTip("Set or change the deadline  (D)")
+        self.due_btn.clicked.connect(lambda: self.pick_deadline(self.selected))
+        self.imp_combo = QComboBox()
+        self.imp_combo.setToolTip("Importance  (keys 1-4 on the map)")
+        for i, name in enumerate(IMPORTANCE):
+            self.imp_combo.addItem(name, i)
+        self.imp_combo.activated.connect(self.on_importance_chosen)
+        due_row = QHBoxLayout()
+        due_row.setSpacing(8)
+        due_row.addWidget(self.due_btn, 1)
+        due_row.addWidget(self.imp_combo)
+        self.wait_check = QCheckBox("Needs input from someone else")
+        self.wait_check.clicked.connect(self.on_wait_clicked)
+        self.wait_edit = QLineEdit()
+        self.wait_edit.setPlaceholderText("Waiting on (name / team), optional")
+        self.wait_edit.editingFinished.connect(self.on_wait_edited)
+        self.desc_edit = QPlainTextEdit()
+        self.desc_edit.setPlaceholderText("Notes / description")
+        self.desc_edit.setFixedHeight(72)
+        self.desc_edit.textChanged.connect(self.on_desc_changed)
+        self.req_label = QLabel("")
+        self.req_label.setObjectName("muted")
+        self.req_label.setWordWrap(True)
+        self.sub_list = QListWidget()
+        self.sub_list.itemChanged.connect(self.on_subtask_changed)
+        self.sub_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.sub_list.customContextMenuRequested.connect(self.subtask_menu)
+        self.sub_add = QLineEdit()
+        self.sub_add.setPlaceholderText("Add a task and press Enter")
+        self.sub_add.returnPressed.connect(self.add_subtask)
+        self.move_combo = QComboBox()
+        self.move_combo.activated.connect(self.on_move_chosen)
+        self.btn_complete = QPushButton("Complete quest")
+        self.btn_complete.setObjectName("primary")
+        self.btn_complete.clicked.connect(self.toggle_complete)
+        btn_del = QPushButton("Delete quest")
+        btn_del.setObjectName("danger")
+        btn_del.clicked.connect(self.delete_selected)
+        for wdg in (self.tag, self.title_edit):
+            v.addWidget(wdg)
+        v.addLayout(due_row)
+        for wdg in (self.cat_combo, self.wait_check, self.wait_edit, self.desc_edit, self.req_label):
+            v.addWidget(wdg)
+        hh = QLabel("TASKS")
+        hh.setObjectName("h")
+        v.addWidget(hh)
+        v.addWidget(self.sub_list, 1)
+        v.addWidget(self.sub_add)
+        v.addWidget(self.move_combo)
+        v.addWidget(self.btn_complete)
+        v.addWidget(btn_del)
+        return w
+
+    # ---- refreshing
+    def schedule_refresh(self):
+        self.commit()
+        QTimer.singleShot(0, self.refresh_all)
+
+    def refresh_all(self):
+        self.refresh_sidebar()
+        self.refresh_filter()
+        self.refresh_scene()
+        self.refresh_panel()
+        done, total = self.store.overall_progress()
+        self.overall_bar.setValue(int(100 * done / total) if total else 0)
+        self.overall_label.setText("Overall %d%%" % (100 * done / total if total else 0))
+        ch = self.store.chapter(self.cur)
+        self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
+
+    def overdue_ids(self):
+        return frozenset(qid for qid in self.store.quests if self.store.due_state(qid) == "overdue")
+
+    def refresh_sidebar(self):
+        self._late_seen = self.overdue_ids()   # what the overdue counts below are based on
+        self.chap_list.blockSignals(True)
+        self.chap_list.clear()
+        row = 0
+        for i, c in enumerate(self.store.user_chapters_in_order()):
+            done, total = self.store.progress(c["id"])
+            item = QListWidgetItem()
+            item.setData(Qt.ItemDataRole.UserRole, c["id"])
+            item.setSizeHint(QSize(190, 60))
+            self.chap_list.addItem(item)
+            w = QWidget()
+            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            lay = QVBoxLayout(w)
+            lay.setContentsMargins(10, 8, 10, 8)
+            lay.setSpacing(4)
+            name = QLabel(c["name"])
+            name.setStyleSheet("font-weight:600;background:transparent;")
+            bar = QProgressBar()
+            bar.setTextVisible(False)
+            bar.setValue(int(100 * done / total) if total else 0)
+            if c["id"] == INBOX:
+                text = "%d waiting" % (total - done)
+            else:
+                text = "%d of %d done" % (done, total)
+            late = sum(1 for q in self.store.chapter_quests(c["id"])
+                       if self.store.due_state(q["id"]) == "overdue")
+            if late:
+                text += "  <span style='color:%s'>· %d overdue</span>" % (RED, late)
+            info = QLabel(text)
+            info.setObjectName("muted")
+            for x in (name, bar, info):
+                lay.addWidget(x)
+            self.chap_list.setItemWidget(item, w)
+            if c["id"] == self.cur:
+                row = i
+        self.chap_list.setCurrentRow(row)
+        self.chap_list.blockSignals(False)
+
+    def refresh_filter(self):
+        cb = self.filter_combo
+        cb.clear()
+        cb.addItem("All quests", "")
+        cb.addItem("Overdue", "__overdue__")
+        cb.addItem("Due this week", "__week__")
+        cb.addItem("High & critical", "__high__")
+        cb.addItem("Waiting on others", "__waiting__")
+        cb.insertSeparator(cb.count())
+        for c in self.store.categories:
+            cb.addItem(swatch(c["color"]), c["name"], c["name"])
+        idx = cb.findData(self.filter_cat)
+        if idx < 0:
+            self.filter_cat, idx = "", 0
+        cb.setCurrentIndex(idx)
+
+    def on_filter_changed(self, index):
+        self.filter_cat = self.filter_combo.itemData(index) or ""
+        self.apply_filter()
+
+    def apply_filter(self):
+        f = self.filter_cat
+        for n in self.nodes.values():
+            if not f:
+                match = True
+            elif f == "__waiting__":
+                match = n.waiting
+            elif f == "__overdue__":
+                match = n.due_state == "overdue"
+            elif f == "__week__":
+                match = n.due_state != "none" and n.days_left is not None and n.days_left <= DUE_WEEK_DAYS
+            elif f == "__high__":
+                match = n.importance >= 2 and n.status != "done"
+            else:
+                match = n.cat_name == f
+            n.setOpacity(1.0 if match else 0.22)
+
+    def refresh_scene(self):
+        self.cancel_link()
+        self.scene.blockSignals(True)
+        self.scene.clear()
+        self.nodes, self.edges = {}, []
+        qs = self.store.chapter_quests(self.cur)
+        for q in qs:
+            n = QuestNode(q["id"], self.store, self)
+            self.scene.addItem(n)
+            self.nodes[q["id"]] = n
+        for q in qs:
+            for d in q["deps"]:
+                if d not in self.nodes:
+                    continue
+                kind = "side" if q["kind"] == "side" else "main"
+                if kind == "main" and self.store.quests[d]["kind"] == "side":
+                    continue
+                e = Edge(self.nodes[d], self.nodes[q["id"]], kind)
+                self.scene.addItem(e)
+                self.edges.append(e)
+        if not qs:
+            hint = QGraphicsSimpleTextItem("Right-click here to add a quest")
+            hint.setBrush(QColor(MUTED))
+            hint.setPos(-110, -10)
+            self.scene.addItem(hint)
+        if self.selected in self.nodes:
+            self.nodes[self.selected].setSelected(True)
+        self.apply_filter()
+        self.scene.blockSignals(False)
+
+    def refresh_panel(self):
+        q = self.store.quests.get(self.selected)
+        if q is None:
+            self.selected = self.panel_qid = None
+            self.stack.setCurrentIndex(0)
+            return
+        self._loading = True
+        self.panel_qid = q["id"]
+        self.stack.setCurrentIndex(1)
+        st = self.store.status(q["id"])
+        col = STATUS_STYLE[st][1]
+        label = STATUS_STYLE[st][2].upper() + ("  ·  SIDE QUEST" if q["kind"] == "side" else "")
+        if q["waiting"] and not q["done"]:
+            label += "  ·  WAITING"
+            col = BLUE
+        self.tag.setText(label)
+        self.tag.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % col)
+        self.title_edit.setText(q["title"])
+        if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
+            self.desc_edit.setPlainText(q["desc"])
+        self.refresh_due_button(q)
+        self.imp_combo.setCurrentIndex(q["importance"])
+        self.imp_combo.setStyleSheet("color:%s;" % IMPORTANCE_STYLE[q["importance"]][1]
+                                     if q["importance"] != 1 else "")
+
+        self.cat_combo.clear()
+        self.cat_combo.addItem("No category", "")
+        for c in self.store.categories:
+            self.cat_combo.addItem(swatch(c["color"]), c["name"], c["name"])
+        self.cat_combo.addItem("+ New category...", "__new__")
+        idx = self.cat_combo.findData(q["category"])
+        self.cat_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self.wait_check.setChecked(q["waiting"])
+        self.wait_edit.setText(q["waiting_on"])
+        self.wait_edit.setEnabled(q["waiting"])
+
+        if q["kind"] == "side":
+            p = self.store.quests.get(q["deps"][0]) if q["deps"] else None
+            self.req_label.setText("Optional. Hangs under: " + (p["title"] if p else "-"))
+        else:
+            names = [self.store.quests[d]["title"] for d in q["deps"]
+                     if d in self.store.quests and self.store.quests[d]["kind"] != "side"]
+            self.req_label.setText("Requires: " + (", ".join(names) if names else "nothing"))
+        self.sub_list.clear()
+        for s in q["subtasks"]:
+            it = QListWidgetItem(s["text"])
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if s["done"] else Qt.CheckState.Unchecked)
+            self.sub_list.addItem(it)
+        self.move_combo.clear()
+        self.move_combo.addItem("Move to chapter...", None)
+        for c in self.store.user_chapters_in_order():
+            if c["id"] != q["chapter"]:
+                self.move_combo.addItem(c["name"], c["id"])
+        self.btn_complete.setText("Reopen quest" if q["done"] else "Complete quest")
+        self.btn_complete.setEnabled(q["done"] or st != "locked")
+        self._loading = False
+
+    def refresh_due_button(self, q):
+        state = self.store.due_state(q["id"])
+        text = self.store.due_long(q["id"])
+        if self.store.at_risk(q["id"]):
+            text += "  - still locked!"
+        self.due_btn.setText(text)
+        self.due_btn.setStyleSheet("color:%s;" % (DUE_TEXT_COLOR[state] if q["due"] else MUTED))
+
+    def refresh_due_states(self):
+        """Every minute: let badges/filters/panel follow the clock (no full rebuild,
+        so it never interrupts a drag)."""
+        changed = False
+        for n in self.nodes.values():
+            changed = n.refresh_due() or changed
+        if changed:
+            self.apply_filter()
+        # overdue counts in the chapter list cover every chapter, not just the visible one
+        if changed or self.overdue_ids() != self._late_seen:
+            self.refresh_sidebar()
+        q = self.current_quest()
+        if q is not None and not self._loading:
+            self.refresh_due_button(q)
+
+    def tick(self):
+        for n in self.nodes.values():
+            n.animate()
+            if n.pulses():
+                n.pulse += 0.035
+                n.update()
+
+    def center_view(self):
+        if self.nodes:
+            self.view.centerOn(self.scene.itemsBoundingRect().center())
+        else:
+            self.view.centerOn(0, 0)
+
+    # ---- events from the map and sidebar
+    def on_selection(self):
+        if self.flush_panel_edits():
+            QTimer.singleShot(0, self.refresh_all)
+        items = [i for i in self.scene.selectedItems() if isinstance(i, QuestNode)]
+        self.selected = items[0].qid if items else None
+        self.refresh_panel()
+
+    # ---- drag a line from a dot to a dot to connect quests
+    def link_active(self):
+        return self.link_drag is not None
+
+    def link_start(self, node, port):
+        self.cancel_link()
+        want = PORT_MATCH[port]
+        targets = []
+        for n in self.nodes.values():
+            if n is not node and want in n.ports:
+                if self.store.resolve_connection(node.qid, port, n.qid, want):
+                    n.target_port = want
+                    targets.append((n, want))
+            n.update()
+        node.source_port = port
+        node.update()
+        line = QGraphicsPathItem()
+        line.setZValue(20)
+        self.scene.addItem(line)
+        self.link_drag = {"node": node, "port": port, "targets": targets, "line": line, "hit": None}
+        self.link_move(node.port_scene_pos(port))
+        if targets:
+            self.statusBar().showMessage("Drop the line on a green dot to connect.  Esc cancels.", 0)
+        else:
+            self.statusBar().showMessage("No quest in this chapter can be connected from this dot.", 4000)
+
+    def link_move(self, spos):
+        d = self.link_drag
+        if d is None:
+            return
+        a = d["node"].port_scene_pos(d["port"])
+        dir_a = PORT_DIR[d["port"]]
+        best, best_dist = None, PORT_SNAP
+        for n, tp in d["targets"]:
+            pt = n.port_scene_pos(tp)
+            dist = math.hypot(pt.x() - spos.x(), pt.y() - spos.y())
+            if dist <= best_dist:
+                best, best_dist = (n, tp), dist
+        d["hit"] = best
+        if best:
+            b, dir_b = best[0].port_scene_pos(best[1]), PORT_DIR[best[1]]
+            pen = QPen(QColor(TEAL), 2.5)
+        else:
+            b, dir_b = spos, dir_a * -1
+            pen = QPen(QColor(AMBER), 2, Qt.PenStyle.DashLine)
+        d["line"].setPen(pen)
+        d["line"].setPath(port_curve(a, dir_a, b, dir_b))
+
+    def link_drop(self, spos):
+        d = self.link_drag
+        if d is None:
+            return
+        self.link_move(spos)
+        hit, src, port = d["hit"], d["node"].qid, d["port"]
+        self.cancel_link()
+        if hit is None:
+            self.statusBar().showMessage("Not connected - drop the line on a green dot.", 4000)
+            return
+        r = self.store.connect(src, port, hit[0].qid, hit[1])
+        if r is None:
+            return
+        kind, child, parent = r
+        ct, pt = self.store.quests[child]["title"], self.store.quests[parent]["title"]
+        if kind == "main":
+            msg = '"%s" now requires "%s".' % (ct, pt)
+        else:
+            msg = '"%s" is now a side quest of "%s".' % (ct, pt)
+        self.statusBar().showMessage(msg + "  (Ctrl+Z to undo)", 6000)
+        self.schedule_refresh()
+
+    def cancel_link(self):
+        d = self.link_drag
+        if d is None:
+            return
+        self.link_drag = None
+        for n in self.nodes.values():
+            n.target_port = n.source_port = None
+            n.update()
+        if d["line"].scene() is not None:
+            self.scene.removeItem(d["line"])
+        self.statusBar().clearMessage()
+
+    def on_moved(self, qid, x, y):
+        q = self.store.quests.get(qid)
+        if q:
+            q["x"], q["y"] = x, y
+            self.commit()
+
+    def on_chapter_selected(self, item, _prev=None):
+        if item is None:
+            return
+        self.flush_panel_edits()
+        self.cur = item.data(Qt.ItemDataRole.UserRole)
+        self.selected = None
+        self.refresh_scene()
+        self.refresh_panel()
+        self.center_view()
+        ch = self.store.chapter(self.cur)
+        self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
+
+    def chapter_menu(self, pos):
+        item = self.chap_list.itemAt(pos)
+        if item is None:
+            return
+        cid = item.data(Qt.ItemDataRole.UserRole)
+        ch = self.store.chapter(cid)
+        if ch.get("special"):
+            return
+        menu = QMenu(self)
+        a_ren, a_del = menu.addAction("Rename chapter"), menu.addAction("Delete chapter and its quests")
+        chosen = menu.exec(self.chap_list.mapToGlobal(pos))
+        if chosen is a_ren:
+            name, ok = QInputDialog.getText(self, "Rename chapter", "Name:", text=ch["name"])
+            if ok and name.strip():
+                ch["name"] = name.strip()
+                self.schedule_refresh()
+        elif chosen is a_del:
+            if QMessageBox.question(self, "Delete chapter", "Delete '%s' and all its quests?" % ch["name"]) \
+                    == QMessageBox.StandardButton.Yes:
+                self.store.delete_chapter(cid)
+                if self.cur == cid:
+                    self.cur = INBOX
+                    self.selected = None
+                self.schedule_refresh()
+
+    def add_chapter(self):
+        name, ok = QInputDialog.getText(self, "New chapter", "Chapter name:")
+        if ok and name.strip():
+            self.cur = self.store.add_chapter(name.strip())
+            self.selected = None
+            self.schedule_refresh()
+
+    # ---- context menus on the map
+    def ask(self, title, label="Title:", text=""):
+        t, ok = QInputDialog.getText(self, title, label, text=text)
+        return t.strip() if ok and t.strip() else None
+
+    def show_context(self, item, gpos, spos):
+        st = self.store
+        menu = QMenu(self)
+        acts = {}
+
+        def add(text, fn, parent=menu):
+            a = parent.addAction(text)
+            acts[a] = fn
+            return a
+
+        if isinstance(item, QuestNode):
+            qid = item.qid
+            q = st.quests[qid]
+            stat = st.status(qid)
+            if q["done"]:
+                add("Reopen quest", lambda: self.set_done(qid, False))
+            elif stat != "locked":
+                add("Mark complete", lambda: self.set_done(qid, True))
+            if not q["done"]:
+                if q["waiting"]:
+                    add("Input received (clear waiting)", lambda: self.set_waiting(qid, False))
+                else:
+                    add("Needs input from someone else", lambda: self.set_waiting(qid, True))
+            sub = menu.addMenu("Category...")
+            add("No category", lambda: self.set_category(qid, ""), sub)
+            for c in st.categories:
+                a = add(c["name"], lambda n=c["name"]: self.set_category(qid, n), sub)
+                a.setIcon(swatch(c["color"]))
+            sub = menu.addMenu("Deadline..." if not q["due"] else "Deadline: " + st.due_label(qid))
+            for label, d in quick_dates():
+                add("%s  (%s)" % (label, d.strftime("%d.%m")),
+                    lambda d=d: self.set_due(qid, d.isoformat(), q["due_time"]), sub)
+            sub.addSeparator()
+            add("Pick date and time...  (D)", lambda: self.pick_deadline(qid), sub)
+            if q["due"]:
+                add("Remove deadline", lambda: self.set_due(qid, ""), sub)
+            sub = menu.addMenu("Importance: " + IMPORTANCE[q["importance"]])
+            for i, name in enumerate(IMPORTANCE):
+                a = add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_importance(qid, i), sub)
+                a.setCheckable(True)
+                a.setChecked(i == q["importance"])
+            menu.addSeparator()
+            if q["kind"] == "main":
+                add("Add next quest  →", lambda: self.add_with_title(st.add_next, qid, "Next quest"))
+                add("Add required sub-quest  ←", lambda: self.add_with_title(st.add_required, qid, "Required sub-quest"))
+            add("Add side quest  ↓", lambda: self.add_with_title(st.add_side, qid, "Side quest"))
+            if q["kind"] == "main":
+                cand = [o for o in st.chapter_quests(q["chapter"])
+                        if o["kind"] == "main" and st.can_link(qid, o["id"])]
+                if cand:
+                    sub = menu.addMenu("Depends on...")
+                    for o in cand:
+                        add(o["title"], lambda o=o: self.link(qid, o["id"]), sub)
+                have = [d for d in q["deps"] if d in st.quests and st.quests[d]["kind"] != "side"]
+                if have:
+                    sub = menu.addMenu("Remove dependency on...")
+                    for d in have:
+                        add(st.quests[d]["title"], lambda d=d: self.unlink(d, qid), sub)
+            others = [c for c in st.user_chapters_in_order() if c["id"] != q["chapter"]]
+            if others:
+                sub = menu.addMenu("Move to chapter...")
+                for c in others:
+                    add(c["name"], lambda c=c: self.move(qid, c["id"]), sub)
+            menu.addSeparator()
+            add("Delete quest", lambda: self.delete_quest(qid))
+        elif isinstance(item, Edge):
+            a, b = item.src.qid, item.dst.qid
+            if item.kind == "main":
+                add("Insert quest here", lambda: self.insert_here(a, b))
+                add("Remove this link", lambda: self.unlink(a, b))
+            else:
+                add("Detach side quest (make it a main quest)", lambda: self.detach_side(b))
+        else:
+            add("New quest here", lambda: self.new_quest_at(spos.x(), spos.y()))
+            add("Quick add to Inbox", self.quick_add)
+        if acts:
+            chosen = menu.exec(gpos)
+            if chosen in acts:
+                acts[chosen]()
+
+    def add_with_title(self, fn, qid, default):
+        t = self.ask("New quest", text=default)
+        if t:
+            new = fn(qid, t)
+            self.selected = new
+            self.schedule_refresh()
+
+    def insert_here(self, a, b):
+        t = self.ask("Insert quest", text="New quest")
+        if t:
+            self.selected = self.store.insert_between(a, b, t)
+            self.schedule_refresh()
+
+    def link(self, qid, dep):
+        if self.store.link(qid, dep):
+            self.schedule_refresh()
+
+    def unlink(self, dep, qid):
+        self.store.unlink(dep, qid)
+        self.schedule_refresh()
+
+    def move(self, qid, cid):
+        self.store.move_to_chapter(qid, cid)
+        self.selected = None
+        self.schedule_refresh()
+
+    def new_quest_at(self, x, y):
+        t = self.ask("New quest")
+        if t:
+            x, y = round(x / GRID) * GRID, round(y / GRID) * GRID
+            self.selected = self.store.add_quest(self.cur, t, x, y)
+            self.schedule_refresh()
+
+    def new_quest_here(self):
+        t = self.ask("New quest")
+        if t:
+            self.selected = self.store.add_quest(self.cur, t, 0, self.store.next_free_row(self.cur))
+            self.schedule_refresh()
+
+    def quick_add(self):
+        t = self.ask("Quick add", "What popped up? (goes to your Inbox)")
+        if t:
+            self.store.add_to_inbox(t)
+            self.schedule_refresh()
+
+    # ---- category / waiting
+    def set_category(self, qid, name):
+        self.store.quests[qid]["category"] = name
+        self.schedule_refresh()
+
+    def set_waiting(self, qid, flag):
+        q = self.store.quests[qid]
+        q["waiting"] = flag
+        if not flag:
+            q["waiting_on"] = ""
+        self.schedule_refresh()
+
+    def on_category_chosen(self, index):
+        q = self.current_quest()
+        if not q:
+            return
+        val = self.cat_combo.itemData(index)
+        if val == "__new__":
+            name = self.ask("New category", "Category name:")
+            if not name:
+                self.refresh_panel()        # put the box back to the real value
+                return
+            val = self.store.add_category(name)
+        self.set_category(q["id"], val or "")
+
+    def on_wait_clicked(self, checked):
+        q = self.current_quest()
+        if q:
+            self.set_waiting(q["id"], checked)
+
+    def on_wait_edited(self):
+        q = self.store.quests.get(self.panel_qid)
+        if q and not self._loading:
+            t = self.wait_edit.text().strip()
+            if t != q["waiting_on"]:
+                q["waiting_on"] = t
+                self.schedule_refresh()
+
+    # ---- detail panel actions
+    def current_quest(self):
+        return self.store.quests.get(self.selected)
+
+    def set_done(self, qid, done):
+        self.store.set_done(qid, done)
+        self.schedule_refresh()
+
+    # ---- deadlines and importance
+    def pick_deadline(self, qid):
+        q = self.store.quests.get(qid)
+        if q is None:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return
+        res = ask_deadline(self, q)
+        if res is not None:
+            self.set_due(qid, *res)
+
+    def set_due(self, qid, date_str, time_str=""):
+        self.store.set_due(qid, date_str, time_str)
+        self.schedule_refresh()
+
+    def set_importance(self, qid, level):
+        if qid in self.store.quests:
+            self.store.set_importance(qid, level)
+            self.schedule_refresh()
+
+    def on_importance_chosen(self, index):
+        q = self.current_quest()
+        if q:
+            self.set_importance(q["id"], index)
+
+    def importance_key(self, level):
+        """Keys 1-4 on the map: Low / Normal / High / Critical for the selected quest."""
+        q = self.current_quest()
+        if q is None:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return
+        self.set_importance(q["id"], level)
+        self.statusBar().showMessage('Importance of "%s": %s' % (q["title"], IMPORTANCE[level]), 3000)
+
+    def detach_side(self, qid):
+        self.store.detach_side(qid)
+        self.schedule_refresh()
+
+    def toggle_selected_done(self):
+        """Space on the map: complete / reopen the selected quest."""
+        q = self.current_quest()
+        if q is None:
+            self.statusBar().showMessage("Select a quest first, then press Space.", 3000)
+            return
+        if not q["done"] and self.store.status(q["id"]) == "locked":
+            self.statusBar().showMessage("Locked - finish the quests it requires first.", 3000)
+            return
+        self.set_done(q["id"], not q["done"])
+        self.statusBar().showMessage(('Completed "%s".' if q["done"] else 'Reopened "%s".') % q["title"], 3000)
+
+    def toggle_complete(self):
+        q = self.current_quest()
+        if q:
+            self.set_done(q["id"], not q["done"])
+
+    def delete_quest(self, qid):
+        if QMessageBox.question(self, "Delete quest", "Delete '%s'?" % self.store.quests[qid]["title"]) \
+                == QMessageBox.StandardButton.Yes:
+            self.store.delete_quest(qid)
+            self.selected = None
+            self.schedule_refresh()
+
+    def delete_selected(self):
+        if self.selected:
+            self.delete_quest(self.selected)
+
+    def on_title_edited(self):
+        q = self.store.quests.get(self.panel_qid)
+        if q and not self._loading:
+            t = self.title_edit.text().strip()
+            if t and t != q["title"]:
+                q["title"] = t
+                self.schedule_refresh()
+
+    def on_desc_changed(self):
+        q = self.store.quests.get(self.panel_qid)
+        if q and not self._loading:
+            q["desc"] = self.desc_edit.toPlainText()
+            self.desc_timer.start()         # restarts the pause timer on every keystroke
+
+    def add_subtask(self):
+        q = self.current_quest()
+        t = self.sub_add.text().strip()
+        if q and t:
+            q["subtasks"].append({"text": t, "done": False})
+            self.sub_add.clear()
+            self.schedule_refresh()
+
+    def on_subtask_changed(self, item):
+        q = self.current_quest()
+        if q and not self._loading:
+            row = self.sub_list.row(item)
+            q["subtasks"][row]["done"] = item.checkState() == Qt.CheckState.Checked
+            self.schedule_refresh()
+
+    def subtask_menu(self, pos):
+        item = self.sub_list.itemAt(pos)
+        q = self.current_quest()
+        if item is None or q is None:
+            return
+        menu = QMenu(self)
+        a = menu.addAction("Delete task")
+        if menu.exec(self.sub_list.mapToGlobal(pos)) is a:
+            del q["subtasks"][self.sub_list.row(item)]
+            self.schedule_refresh()
+
+    def on_move_chosen(self, index):
+        cid = self.move_combo.itemData(index)
+        q = self.current_quest()
+        if cid and q:
+            self.move(q["id"], cid)

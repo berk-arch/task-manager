@@ -1,0 +1,135 @@
+# Questline roadmap
+
+**Hard rule:** the program must run on an **offline work PC** that has Spyder,
+Python and PySide6, and nothing else. So:
+
+- Use only the standard library and PySide6. No pip installs, no network, no exe packaging.
+- Write code that runs on Python 3.8 and later.
+- Tests use `unittest` (built in), so they also run on the work PC.
+- Development happens on the personal PC. To deploy, copy the folder.
+
+---
+
+## Done: v0.3 (Phases 0 and 1)
+
+**Phase 0: Foundation**
+- v0.1 and v0.2 are kept in `archive/`, along with a copy of the data before the upgrade.
+- The code is split into modules:
+  `questline/config.py`, `store.py` (data and rules, no Qt), `theme.py`, `map_items.py`,
+  `window.py`, `app.py`. `quest_tracker.py` is the file you run.
+- The data file has a format version (`"version": 3`), and older files are migrated when loaded.
+  The original file is kept as `quests.json.v1.bak` or `.v2.bak`.
+- 18 store tests: `python -m unittest discover -s tests`.
+
+**Phase 1: Safety and reliability**
+- Undo/redo history moved into a testable `History` class.
+- Notes are saved after a 600 ms pause in typing, not on every keystroke.
+- Title and "waiting on" edits are saved when you click another quest or chapter,
+  undo, or close the window. Before, an edit could be lost.
+- Save failures (locked file, full disk, network drive) show a warning plus a "NOT SAVED" status,
+  and saving is retried on every change.
+- An unreadable data file is set aside as `quests.json.broken-<time>` and never overwritten.
+  A file from a newer version is refused and left untouched.
+- On load, the file is repaired: links to missing quests are dropped,
+  and quests in unknown chapters go to Loose quests.
+- Fixed: deleting a chapter left dangling links in other chapters.
+- Fixed: moving a quest also moved the side quests of the quests after it.
+- Fixed: the Inbox count included done items.
+- Fixed: the "Depends on…" menu now uses the same loop check as linking.
+- New fields `created` and `done_at` on each quest, needed later for deadlines and stats.
+
+**v0.3.1 additions**
+- Saving retries when another program briefly locks quests.json.
+- Drag-to-connect using dots on each card:
+  - right → left = next quest, left → right = required quest;
+  - bottom → top = side quest, top → bottom = hang this quest under the other.
+  - Only matching dots accept the line.
+- Right-click a side-quest line → "Detach side quest".
+- Space completes or reopens the selected quest.
+- A shortcuts and controls window: F1 or the "?" button. New shortcuts go in `questline/help.py`.
+
+---
+
+## Done: v0.4, Phase 2: Deadlines and importance (format v4)
+
+- **Deadline badge** on each card's top edge: red = overdue ("2 days late", or past the time
+  set for today), amber = today, gold = within 2 days, grey = later.
+  A **dashed red** badge means the quest is due soon but still locked by unfinished required quests.
+- **Importance:** Low / Normal / High / Critical, shown as `low` / nothing / `!!` / `!!!` on the card.
+- **Panel:** a deadline button that opens a calendar with quick picks and an optional time,
+  plus an importance selector.
+- **Right-click a quest:**
+  - Deadline → Today / Tomorrow / Friday / Next Monday / In 1 week / Pick… / Remove;
+  - Importance (with a check mark on the current level).
+- **Keys on the map:** D = deadline, 1–4 = importance.
+- **Filter box:** Overdue, Due this week, High & critical.
+- **Sidebar:** shows "· N overdue" for each chapter.
+- **Clock:** badges are updated every minute without rebuilding the map,
+  so a quest turns red at its due time even while the app stays open.
+- **Store:** `due_state`, `due_label`, `due_long`, `at_risk`, `urgency_key`.
+  `urgency_key` is the sort order the mini window will use. Dates use fixed English names,
+  so they don't depend on the work PC's language settings.
+
+(The original Phase 2 notes are below.)
+
+New quest fields: `due` (`"YYYY-MM-DD"` or `""`), `due_time` (`"HH:MM"` or `""`),
+`importance` (0 = Low, 1 = Normal (default), 2 = High, 3 = Critical).
+
+- **Panel:** a date picker with a "No deadline" option, an optional time, and an importance selector.
+- **Card:**
+  - a deadline badge: red when overdue, amber when due today or tomorrow, grey later;
+  - an importance marker (`!` / `!!` / `!!!`, or a coloured corner).
+- **Right-click:** "Set deadline" (Today / Tomorrow / Next week / Pick…) and "Importance".
+- **Filter box:** "Overdue", "Due this week", "High and critical".
+- **Store:** `due_state(qid)`, which returns overdue / today / soon / later / none.
+  It is pure logic with tests that use a fixed "today".
+- **Open question:** should a locked quest with a deadline warn earlier,
+  for example "blocked and due in 2 days"? I suggest yes, shown as a "blocked" hint on the badge.
+
+## Phase 3: Always-on-top mini window
+
+A small, frameless window with `Qt.WindowStaysOnTopHint | Qt.Tool`. It runs in the same process
+and shares the same Store and History, so undo works across both windows.
+
+- It lists the **next quests to do**: available, not done, sorted by overdue,
+  then deadline, then importance. It shows the top 5 to 8.
+- Each row has a checkbox to complete the quest, the title, a deadline badge and the chapter name.
+  Double-click opens the quest in the main window.
+- A quick-add line at the top sends new items to the Inbox.
+- You can drag it anywhere and resize it. It remembers its position, size and opacity.
+  These go in a separate `settings.json`, so they never touch the quest data.
+- Toggle it with a top-bar button or Ctrl+M. Option: start in mini mode.
+- If the screen layout changes (docking or undocking a laptop) and the saved position is
+  off-screen, it moves back onto the screen.
+
+## Phase 4: Reminders
+
+Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notifications) plus a `QTimer`.
+
+- Per-quest `remind_at` (`"YYYY-MM-DDTHH:MM"`), and optional automatic reminders based on the deadline:
+  morning of the due day, X hours before `due_time`, and a daily "overdue" summary.
+- **Tray icon:** closing the window can hide it to the tray so reminders keep working.
+  The tray menu has Show / Mini window / Quit.
+- **Snooze:** 10 min, 1 h, tomorrow 09:00. Fired reminders are recorded (`reminded`)
+  so they don't repeat after a restart. Reminders missed while the app was closed are shown once at start-up.
+- **Limitation:** reminders only fire while Questline is running.
+  Optional: a `start_questline.bat` (using `pythonw`) placed in the Windows Startup folder,
+  if the work PC's IT policy allows it.
+- **Settings:** working hours (no reminders outside them), and a daily summary time.
+
+## Phase 5: Comfort (when the above is done)
+
+- "Zoom to fit", search (Ctrl+F),
+  and more keyboard shortcuts (Enter = next quest, F2 = rename).
+- Rename and reorder tasks, and reorder chapters.
+- Redraw only what changed instead of rebuilding the whole map on every change.
+- A one-click "Export backup" (a dated copy of quests.json).
+
+## Deploying to the work PC
+
+1. Copy the folder: `quest_tracker.py`, `questline/` and optionally `tests/`.
+   Don't copy your personal `quests.json` unless you mean to.
+2. In Spyder, open `quest_tracker.py` and press F5.
+3. The first time, check the versions in the Spyder console:
+   `import sys, PySide6; print(sys.version, PySide6.__version__)`.
+4. Optional: run `python -m unittest discover -s tests` from the folder.

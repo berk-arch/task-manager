@@ -1,0 +1,88 @@
+"""Colours, the Qt stylesheet and small Qt helpers."""
+from PySide6.QtGui import QColor, QPixmap, QIcon
+
+BG = "#12161c"
+PANEL = "#181d25"
+CARD = "#1f2630"
+BORDER = "#2c3542"
+TEXT = "#e8ecf1"
+MUTED = "#9aa6b5"
+TEAL = "#4fc3a1"
+AMBER = "#f2b04a"
+SIDE = "#8b7cf6"
+BLUE = "#4aa3ff"            # "waiting for someone else" colour
+WAIT_FILL = "#13233a"
+
+RED = "#ff6b6b"
+ORANGE = "#ff9f5a"
+
+DUE_STYLE = {               # deadline badge: fill, border, text
+    "overdue": ("#3a1518", RED, "#ffb3ad"),
+    "today": ("#3a2a10", AMBER, "#ffd27a"),
+    "soon": ("#2a2417", "#b98a3c", "#e8c27a"),
+    "later": (CARD, "#3a4656", MUTED),
+}
+DUE_TEXT_COLOR = {"overdue": RED, "today": AMBER, "soon": "#e8c27a", "later": MUTED, "none": MUTED}
+IMPORTANCE_STYLE = {        # level: (marker on the card, colour); Normal shows nothing
+    0: ("low", "#6f7b8b"),
+    1: ("", MUTED),
+    2: ("!!", ORANGE),
+    3: ("!!!", RED),
+}
+
+STATUS_STYLE = {            # fill, border, label
+    "done": ("#17302b", TEAL, "Done"),
+    "available": ("#2a2417", AMBER, "Available"),
+    "locked": ("#171c23", "#5a6676", "Locked"),
+}
+
+
+def swatch(color):
+    pm = QPixmap(12, 12)
+    pm.fill(QColor(color))
+    return QIcon(pm)
+
+
+QSS = f"""
+QWidget {{ background:{BG}; color:{TEXT}; font-family:'Segoe UI','Inter',Arial; font-size:13px; }}
+QLabel {{ background:transparent; }}
+#top, #side, #panel {{ background:{PANEL}; }}
+#top {{ border-bottom:1px solid {BORDER}; }}
+#side {{ border-right:1px solid {BORDER}; }}
+#panel {{ border-left:1px solid {BORDER}; }}
+#appTitle {{ font-size:17px; font-weight:700; }}
+#muted, QLabel#muted {{ color:{MUTED}; }}
+#h {{ color:{MUTED}; font-size:11px; letter-spacing:1px; }}
+QPushButton {{ background:transparent; border:1px solid #3a4656; border-radius:8px; padding:8px 14px; }}
+QPushButton:hover {{ background:{CARD}; }}
+QPushButton:disabled {{ color:#5a6676; border-color:{BORDER}; }}
+QPushButton#primary {{ background:{AMBER}; color:#1a1405; border:0; font-weight:700; min-height:28px; }}
+QPushButton#primary:hover {{ background:#f7c06a; }}
+QPushButton#primary:disabled {{ background:#3a4656; color:#8d98a6; }}
+QPushButton#danger {{ color:#ff8a80; }}
+QLineEdit, QPlainTextEdit, QComboBox {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; padding:6px; }}
+QLineEdit:disabled {{ color:#5a6676; }}
+QComboBox QAbstractItemView {{ background:{PANEL}; border:1px solid {BORDER}; selection-background-color:{CARD}; }}
+QCheckBox {{ background:transparent; spacing:8px; }}
+QCheckBox::indicator {{ width:16px; height:16px; border:1.5px solid #5a6676; border-radius:4px; background:{CARD}; }}
+QCheckBox::indicator:checked {{ background:{BLUE}; border-color:{BLUE}; }}
+QListWidget {{ background:transparent; border:0; outline:0; }}
+QListWidget::item {{ border-radius:8px; border:1px solid transparent; }}
+QListWidget::item:selected {{ background:{CARD}; border-color:{BORDER}; }}
+QProgressBar {{ background:{BORDER}; border:0; border-radius:3px; max-height:6px; min-height:6px; }}
+QProgressBar::chunk {{ background:{TEAL}; border-radius:3px; }}
+QMenu {{ background:{PANEL}; border:1px solid {BORDER}; padding:4px; }}
+QMenu::item {{ padding:6px 22px; border-radius:4px; }}
+QMenu::item:selected {{ background:{CARD}; }}
+#detail QListWidget {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; }}
+QPushButton#dueBtn {{ text-align:left; padding:6px 10px; }}
+QCalendarWidget QWidget {{ alternate-background-color:{CARD}; }}
+QCalendarWidget QAbstractItemView {{ background:{CARD}; selection-background-color:{AMBER};
+    selection-color:#1a1405; outline:0; }}
+QCalendarWidget QToolButton {{ background:transparent; color:{TEXT}; border:0; padding:4px 8px; }}
+QCalendarWidget QToolButton:hover {{ background:{BORDER}; border-radius:4px; }}
+QCalendarWidget #qt_calendar_navigationbar {{ background:{PANEL}; }}
+QTimeEdit {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; padding:5px; }}
+QTimeEdit:disabled {{ color:#5a6676; }}
+QStatusBar {{ background:{PANEL}; color:{MUTED}; border-top:1px solid {BORDER}; }}
+"""

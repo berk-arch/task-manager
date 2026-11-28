@@ -1,0 +1,87 @@
+"""The "Shortcuts & controls" window (F1). Add new shortcuts to SHORTCUTS when you add them."""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QScrollArea, QWidget
+
+from .config import VERSION
+from .theme import PANEL, MUTED, AMBER, TEAL, SIDE, BORDER
+
+SHORTCUTS = [
+    ("Keyboard", [
+        ("Space", "Complete / reopen the selected quest (click the map first)"),
+        ("Delete", "Delete the selected quest"),
+        ("D", "Set / change the deadline of the selected quest"),
+        ("1  2  3  4", "Importance of the selected quest: Low / Normal / High / Critical"),
+        ("Ctrl+N", "Quick add an idea to the Inbox"),
+        ("Ctrl+Z", "Undo"),
+        ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
+        ("Esc", "Cancel a link you are dragging"),
+        ("F1", "Show this window"),
+    ]),
+    ("Map", [
+        ("Drag empty space", "Pan the map"),
+        ("Mouse wheel", "Zoom in / out"),
+        ("Drag a quest", "Move it (snaps to the grid)"),
+        ("Click a quest", "Select it and show its details on the right"),
+        ("Right-click", "Actions for a quest, a line, or empty space"),
+    ]),
+    ("Deadlines & importance", [
+        ("Badge on the top edge",
+         "Deadline: red = overdue, amber = today, gold = within 2 days, grey = later"),
+        ("Dashed red badge", "Due soon but still locked by unfinished required quests"),
+        ("!! / !!! on the card", "High / Critical importance (“low” for Low; Normal shows nothing)"),
+        ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, categories"),
+        ("Right-click a quest", "Deadline → Today / Tomorrow / Friday / Next Monday / Pick..., Importance"),
+    ]),
+    ("Connecting quests (drag the dots)", [
+        ("Right dot  →  left dot",
+         "The other quest becomes the NEXT quest (it requires this one)"),
+        ("Left dot  →  right dot",
+         "The other quest becomes REQUIRED before this one"),
+        ("Bottom dot  →  top dot",
+         "The other quest becomes a SIDE quest hanging under this one"),
+        ("Top dot  →  bottom dot",
+         "This quest becomes a side quest hanging under the other one"),
+        ("While dragging",
+         "Only dots that can accept the line turn green. Dropping anywhere else does nothing."),
+        ("Right-click a line",
+         "Insert a quest in between, remove the link, or detach a side quest"),
+    ]),
+]
+
+
+def shortcuts_html():
+    rows = []
+    for section, items in SHORTCUTS:
+        rows.append("<tr><td colspan='2' style='padding:14px 0 6px 0; color:%s; font-size:11px;"
+                    " letter-spacing:1px;'><b>%s</b></td></tr>" % (MUTED, section.upper()))
+        for keys, what in items:
+            rows.append("<tr><td style='padding:4px 18px 4px 0; color:%s; white-space:nowrap;'><b>%s</b></td>"
+                        "<td style='padding:4px 0;'>%s</td></tr>" % (AMBER, keys, what))
+    legend = ("<p style='color:%s; margin-top:14px;'>Dots: <span style='color:%s'>left/right</span> = main chain,"
+              " <span style='color:%s'>top/bottom</span> = side quests. Side quests only have top/bottom dots."
+              " A green dot means “drop here”.</p>" % (MUTED, AMBER, SIDE))
+    return "<table cellspacing='0'>%s</table>%s" % ("".join(rows), legend)
+
+
+def show_help(parent):
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Questline %s - shortcuts & controls" % VERSION)
+    dlg.resize(620, 640)
+    dlg.setStyleSheet("QDialog{background:%s;} QScrollArea{border:1px solid %s;}" % (PANEL, BORDER))
+    v = QVBoxLayout(dlg)
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    inner = QWidget()
+    iv = QVBoxLayout(inner)
+    lab = QLabel(shortcuts_html())
+    lab.setTextFormat(Qt.TextFormat.RichText)
+    lab.setWordWrap(True)
+    lab.setAlignment(Qt.AlignmentFlag.AlignTop)
+    iv.addWidget(lab)
+    area.setWidget(inner)
+    v.addWidget(area, 1)
+    ok = QPushButton("Close")
+    ok.setStyleSheet("border-color:%s;" % TEAL)
+    ok.clicked.connect(dlg.accept)
+    v.addWidget(ok, 0, Qt.AlignmentFlag.AlignRight)
+    dlg.exec()

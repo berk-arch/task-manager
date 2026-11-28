@@ -1,0 +1,406 @@
+"""Things drawn on the quest map: quest cards, dependency arrows and the zoomable view."""
+import math
+
+from PySide6.QtCore import Qt, QRectF, QPointF
+from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
+                           QPolygonF, QFont, QFontMetrics, QTextOption)
+from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
+
+from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE
+from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
+                    DUE_STYLE, IMPORTANCE_STYLE)
+
+PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
+            "top": QPointF(NODE_W / 2, 0), "bottom": QPointF(NODE_W / 2, NODE_H)}
+PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward direction
+            "top": QPointF(0, -1), "bottom": QPointF(0, 1)}
+
+
+def port_curve(a, dir_a, b, dir_b):
+    """Smooth line leaving point a along dir_a and arriving at b from dir_b."""
+    dist = math.hypot(b.x() - a.x(), b.y() - a.y())
+    k = max(30.0, dist / 2.5)
+    path = QPainterPath()
+    path.moveTo(a)
+    path.cubicTo(a + dir_a * k, b + dir_b * k, b)
+    return path
+
+
+class QuestNode(QGraphicsItem):
+    """A quest card. `ctl` is the main window: it receives moves and link drags."""
+
+    def __init__(self, qid, store, ctl):
+        super().__init__()
+        self.qid, self.store, self.ctl = qid, store, ctl
+        self.ports = store.ports(qid)
+        self.target_port = None     # set while a line is dragged and this dot would accept it
+        self.source_port = None     # set on the card the line is dragged from
+        self.linking = False
+        self.edges = []
+        self.pulse = 0.0
+        # Hover only changes how the card is painted, never its geometry, so the
+        # connection dots stay exactly where the cursor is aiming.
+        self.hover_on = False
+        self.hover_t = 0.0          # 0..1 hover progress (grow / glow / brightness)
+        self.hover_port = None      # dot currently under the cursor
+        self.setAcceptHoverEvents(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable
+                      | QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+                      | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
+        q = store.quests[qid]
+        self.title, self.kind = q["title"], q["kind"]
+        self.status = store.status(qid)
+        self.cat_name = q.get("category", "")
+        self.cat_color = store.cat_color(self.cat_name) if self.cat_name else None
+        self.waiting = bool(q.get("waiting")) and not q["done"]
+        self.waiting_on = q.get("waiting_on", "")
+        subs = q["subtasks"]
+        self.sub = (sum(1 for s in subs if s["done"]), len(subs))
+        self.importance = q["importance"]
+        self.setPos(q["x"], q["y"])
+        self.refresh_due()
+
+    def refresh_due(self, now=None):
+        """Recompute everything that depends on the clock (called on build and every minute).
+        Returns True if anything visible changed."""
+        st, qid = self.store, self.qid
+        old = (getattr(self, "due_state", None), getattr(self, "due_label", None))
+        self.due_state = st.due_state(qid, now)
+        self.due_label = st.due_label(qid, now) if self.due_state != "none" else ""
+        self.days_left = st.days_left(qid, now)
+        self.at_risk = st.at_risk(qid, now)
+        tip = [self.title, STATUS_STYLE[self.status][2] + (" (side quest)" if self.kind == "side" else "")]
+        if st.quests[qid]["due"]:
+            tip.append(st.due_long(qid, now))
+        if self.at_risk:
+            tip.append("Warning: still locked by unfinished required quests")
+        if self.importance != 1:
+            tip.append("Importance: " + IMPORTANCE[self.importance])
+        if self.cat_name:
+            tip.append("Category: " + self.cat_name)
+        if self.waiting:
+            tip.append("Needs input from: " + (self.waiting_on or "someone else"))
+        self.setToolTip("\n".join(tip))
+        changed = old != (self.due_state, self.due_label)
+        if changed:
+            self.update()
+        return changed
+
+    def boundingRect(self):
+        return QRectF(-PORT_HIT - 2, -PORT_HIT - 2, NODE_W + 2 * PORT_HIT + 4, NODE_H + 2 * PORT_HIT + 4)
+
+    def shape(self):                    # the card plus its connection dots
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(0, 0, NODE_W, NODE_H), 10, 10)
+        for p in self.ports:
+            path.addEllipse(PORT_POS[p], PORT_HIT, PORT_HIT)
+        return path
+
+    def port_at(self, pos):
+        """Which connection dot (if any) is under this point (card coordinates)."""
+        for p in self.ports:
+            c = PORT_POS[p]
+            if math.hypot(pos.x() - c.x(), pos.y() - c.y()) <= PORT_HIT:
+                return p
+        return None
+
+    def port_scene_pos(self, port):
+        return self.mapToScene(PORT_POS[port])
+
+    def pulses(self):
+        return self.status == "available" and self.kind == "main" and not self.waiting
+
+    def hoverEnterEvent(self, ev):
+        self.hover_on = True
+        self.setZValue(10)              # draw the highlighted quest above its neighbours
+        self.set_hover_port(self.port_at(ev.pos()))
+        super().hoverEnterEvent(ev)
+
+    def hoverLeaveEvent(self, ev):
+        self.hover_on = False
+        self.set_hover_port(None)
+        super().hoverLeaveEvent(ev)
+
+    def hoverMoveEvent(self, ev):
+        self.set_hover_port(self.port_at(ev.pos()))
+        super().hoverMoveEvent(ev)
+
+    def set_hover_port(self, port):
+        if port != self.hover_port:
+            self.hover_port = port
+            self.setCursor(Qt.CursorShape.CrossCursor if port else Qt.CursorShape.PointingHandCursor)
+            self.update()
+
+    def mousePressEvent(self, ev):
+        port = self.port_at(ev.pos()) if ev.button() == Qt.MouseButton.LeftButton else None
+        if port:                        # start dragging a new link instead of moving the card
+            self.linking = True
+            ev.accept()
+            self.ctl.link_start(self, port)
+            return
+        super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        if self.linking:
+            self.ctl.link_move(ev.scenePos())
+            return
+        super().mouseMoveEvent(ev)
+
+    def animate(self):
+        """Called ~60 times a second: ease the hover effect in / out."""
+        target = 1.0 if self.hover_on else 0.0
+        if self.hover_t == target:
+            return
+        self.hover_t += (target - self.hover_t) * 0.22
+        if abs(target - self.hover_t) < 0.01:
+            self.hover_t = target
+        if self.hover_t == 0.0:
+            self.setZValue(0)
+        self.update()
+
+    def paint(self, p, option, widget=None):
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fill, border, label = STATUS_STYLE[self.status]
+        if self.waiting:
+            fill, border = WAIT_FILL, BLUE
+            label = ("Waiting on " + self.waiting_on) if self.waiting_on else "Waiting for input"
+        elif self.kind == "side" and self.status != "locked":
+            border = SIDE
+        t = self.hover_t
+        g = HOVER_GROW * t              # painted grow only; dots and hit areas don't move
+        r = QRectF(-g, -g, NODE_W + 2 * g, NODE_H + 2 * g)
+
+        glow_a = 70 * t
+        if self.pulses():
+            glow_a += 35 + 35 * math.sin(self.pulse)
+        if glow_a > 1:
+            glow = QColor(border)
+            glow.setAlpha(int(min(glow_a, 200)))
+            p.setPen(QPen(glow, 8))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r, 10, 10)
+
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(fill).lighter(100 + int(20 * t)))
+        p.drawRoundedRect(r, 10, 10)
+
+        if self.cat_color:                  # coloured category stripe on the left edge
+            p.save()
+            clip = QPainterPath()
+            clip.addRoundedRect(r, 10, 10)
+            p.setClipPath(clip)
+            c = QColor(self.cat_color)
+            c.setAlpha(120 if self.status == "locked" else 255)
+            p.fillRect(QRectF(r.left(), r.top(), 6, r.height()), c)
+            p.restore()
+
+        pen = QPen(QColor(border), (3 if self.isSelected() else 1.5) + t)
+        if self.status == "locked":
+            pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(r, 10, 10)
+
+        if self.waiting:                    # small clock badge, top right
+            c = QPointF(NODE_W - 14, 14)
+            p.setPen(QPen(QColor(BLUE), 1.6))
+            p.setBrush(QColor(WAIT_FILL))
+            p.drawEllipse(c, 6.5, 6.5)
+            p.drawLine(c, c + QPointF(0, -4))
+            p.drawLine(c, c + QPointF(3.5, 1.5))
+
+        f = QFont("Segoe UI")
+        f.setPointSizeF(9.5)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor("#8d98a6") if self.status == "locked" else QColor(TEXT))
+        opt = QTextOption(Qt.AlignmentFlag.AlignVCenter)
+        opt.setWrapMode(QTextOption.WrapMode.WordWrap)
+        tw = NODE_W - 24 - (16 if self.waiting else 0)
+        p.drawText(QRectF(14, 5, tw, 36), self.title, opt)
+
+        f2 = QFont("Segoe UI")
+        f2.setPointSizeF(8)
+        p.setFont(f2)
+        fm = QFontMetrics(f2)
+        p.setPen(QColor(MUTED))
+        counter = "%d/%d" % self.sub if self.sub[1] else ""
+        cw = fm.horizontalAdvance(counter) + 6 if counter else 0
+        x0 = 14.0
+        mark, mark_col = IMPORTANCE_STYLE.get(self.importance, ("", MUTED))
+        if mark and not (self.status == "done" and self.importance == 0):
+            fb = QFont(f2)
+            fb.setBold(True)
+            p.setFont(fb)
+            p.setPen(QColor(mark_col))
+            p.drawText(QRectF(x0, 44, 40, 16), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, mark)
+            x0 += QFontMetrics(fb).horizontalAdvance(mark) + 5
+            p.setFont(f2)
+            p.setPen(QColor(MUTED))
+        text = ("Side · " if self.kind == "side" else "") + label
+        if self.cat_name:
+            text += "  ·  " + self.cat_name
+        avail = NODE_W - 10 - x0 - cw
+        text = fm.elidedText(text, Qt.TextElideMode.ElideRight, int(avail))
+        p.drawText(QRectF(x0, 44, avail, 16),
+                   Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+        if counter:
+            p.drawText(QRectF(14, 44, NODE_W - 24, 16),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, counter)
+
+        if self.due_label:
+            self.paint_due_badge(p, r)
+        self.paint_ports(p, border)
+
+    def paint_due_badge(self, p, r):
+        """Deadline pill sitting on the top edge, right side."""
+        fill, edge, txt = DUE_STYLE[self.due_state if self.due_state in DUE_STYLE else "later"]
+        f = QFont("Segoe UI")
+        f.setPointSizeF(7.5)
+        f.setBold(True)
+        fm = QFontMetrics(f)
+        w = fm.horizontalAdvance(self.due_label) + 14
+        box = QRectF(r.right() - 10 - w, r.top() - 10, w, 16)
+        pen = QPen(QColor(RED if self.at_risk else edge), 1.4)
+        if self.at_risk:                    # locked but due soon: dashed red outline
+            pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(pen)
+        p.setBrush(QColor(fill))
+        p.drawRoundedRect(box, 8, 8)
+        p.setFont(f)
+        p.setPen(QColor(txt))
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, self.due_label)
+
+    def paint_ports(self, p, border):
+        """Dots appear on hover; while a line is dragged only the dots that accept it light up."""
+        dragging = self.ctl.link_active()
+        for port in self.ports:
+            c = PORT_POS[port]
+            if port == self.target_port:
+                glow = QColor(TEAL)
+                glow.setAlpha(90)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(glow)
+                p.drawEllipse(c, 11, 11)
+                p.setPen(QPen(QColor(TEAL), 2))
+                p.setBrush(QColor(TEAL))
+                p.drawEllipse(c, 6, 6)
+            elif port == self.source_port:
+                p.setPen(QPen(QColor(AMBER), 2))
+                p.setBrush(QColor(AMBER))
+                p.drawEllipse(c, 6, 6)
+            elif not dragging and port == self.hover_port:      # "you can grab this"
+                col = QColor(SIDE if port in ("top", "bottom") else border)
+                halo = QColor(col)
+                halo.setAlpha(70)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(halo)
+                p.drawEllipse(c, 12, 12)
+                p.setPen(QPen(col, 2))
+                p.setBrush(col)
+                p.drawEllipse(c, 6.5, 6.5)
+            elif not dragging and self.hover_t > 0.05:
+                col = QColor(SIDE if port in ("top", "bottom") else border)
+                col.setAlpha(int(255 * self.hover_t))
+                p.setPen(QPen(col, 1.6))
+                p.setBrush(QColor(BG))
+                p.drawEllipse(c, 5, 5)
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
+            for e in self.edges:
+                e.update_path()
+        return super().itemChange(change, value)
+
+    def mouseReleaseEvent(self, ev):
+        if self.linking:
+            self.linking = False
+            self.ctl.link_drop(ev.scenePos())
+            return
+        super().mouseReleaseEvent(ev)
+        x = round(self.pos().x() / GRID) * GRID
+        y = round(self.pos().y() / GRID) * GRID
+        self.setPos(x, y)
+        self.ctl.on_moved(self.qid, x, y)
+
+
+class Edge(QGraphicsPathItem):
+    def __init__(self, src, dst, kind):
+        super().__init__()
+        self.src, self.dst, self.kind = src, dst, kind
+        self.setZValue(-1)
+        src.edges.append(self)
+        dst.edges.append(self)
+        if kind == "side":
+            pen = QPen(QColor(SIDE), 1.8, Qt.PenStyle.DotLine)
+        elif src.status == "done":
+            pen = QPen(QColor(TEAL), 2.5)
+        else:
+            pen = QPen(QColor("#5a6676"), 2, Qt.PenStyle.DashLine)
+        self.setPen(pen)
+        self.update_path()
+
+    def update_path(self):
+        s, d = self.src.pos(), self.dst.pos()
+        path = QPainterPath()
+        if self.kind == "side":
+            a, b = s + QPointF(NODE_W / 2, NODE_H), d + QPointF(NODE_W / 2, 0)
+            k = max(30.0, abs(b.y() - a.y()) / 2)
+            path.moveTo(a)
+            path.cubicTo(a + QPointF(0, k), b - QPointF(0, k), b)
+        else:
+            a, b = s + QPointF(NODE_W, NODE_H / 2), d + QPointF(0, NODE_H / 2)
+            k = max(40.0, abs(b.x() - a.x()) / 2)
+            path.moveTo(a)
+            path.cubicTo(a + QPointF(k, 0), b - QPointF(k, 0), b)
+        self.prepareGeometryChange()
+        self.setPath(path)
+
+    def boundingRect(self):
+        return super().boundingRect().adjusted(-14, -14, 14, 14)
+
+    def shape(self):
+        st = QPainterPathStroker()
+        st.setWidth(16)
+        return st.createStroke(self.path())
+
+    def paint(self, p, option, widget=None):
+        super().paint(p, option, widget)
+        path = self.path()
+        tip = path.pointAtPercent(1.0)
+        ang = math.radians(path.angleAtPercent(1.0))
+        dx, dy = math.cos(ang), -math.sin(ang)
+        base = QPointF(tip.x() - dx * 10, tip.y() - dy * 10)
+        nx, ny = -dy * 5, dx * 5
+        p.setBrush(self.pen().color())
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF([tip, QPointF(base.x() + nx, base.y() + ny), QPointF(base.x() - nx, base.y() - ny)]))
+
+
+class QuestView(QGraphicsView):
+    def __init__(self, scene, on_context):
+        super().__init__(scene)
+        self.on_context = on_context
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        scene.setSceneRect(-6000, -6000, 12000, 12000)
+
+    def drawBackground(self, p, rect):
+        p.fillRect(rect, QColor(BG))
+        step = 24 if self.transform().m11() >= 0.5 else 48
+        p.setPen(QPen(QColor("#26303c"), 1.6))
+        left, top = int(rect.left()) - int(rect.left()) % step, int(rect.top()) - int(rect.top()) % step
+        for x in range(left, int(rect.right()) + step, step):
+            for y in range(top, int(rect.bottom()) + step, step):
+                p.drawPoint(x, y)
+
+    def wheelEvent(self, ev):
+        f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
+        if 0.3 <= self.transform().m11() * f <= 2.5:
+            self.scale(f, f)
+
+    def contextMenuEvent(self, ev):
+        self.on_context(self.itemAt(ev.pos()), ev.globalPos(), self.mapToScene(ev.pos()))
