@@ -19,7 +19,7 @@ from .settings import Settings
 from .mini import MiniWindow
 from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT_COLOR,
                     IMPORTANCE_STYLE, swatch)
-from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve, GLOW_RECT
+from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
 from .help import show_help
 from .dialogs import ask_deadline, quick_dates
 from .templates import TEMPLATES
@@ -626,22 +626,15 @@ class MainWindow(QMainWindow):
         self.mini.refresh()                 # badges/order follow the clock there too
 
     def tick(self):
-        """~60 times a second: hover easing. The slow pulses (available cards, Critical glow)
-        only need ~30 frames a second, so they are redrawn every other tick."""
+        """~60 times a second: hover easing. The slow pulse of available cards only needs
+        ~30 frames a second, so it is redrawn every other tick."""
         self._frame = getattr(self, "_frame", 0) + 1
         slow = self._frame % 2 == 0
         for n in self.nodes.values():
             n.animate()
-            if not slow:
-                continue
-            pulses = n.pulses()
-            if pulses:
+            if slow and n.pulses():
                 n.pulse += 0.07
                 n.update()
-            if n.importance == 3 and n.status != "done":     # Critical: title glow pulses
-                n.glow_phase += 0.1
-                if not pulses:                               # those repaint the whole card anyway
-                    n.update(GLOW_RECT)                      # only the title area
 
     def center_view(self):
         if self.nodes:

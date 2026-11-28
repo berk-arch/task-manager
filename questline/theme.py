@@ -28,7 +28,6 @@ DUE_TINT = {                # whole-card fill by deadline (map cards and mini ro
     "today": "#5a3a0c",
     "soon": "#3c3b1c",
 }
-GLOW = {3: RED, 2: ORANGE}  # title glow by importance: Critical (pulses gently), High
 LOW_TITLE = "#aab3bf"       # Low importance: slightly dimmed title
 JIRA = "#4c9aff"            # the "| J" tag
 

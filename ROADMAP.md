@@ -173,7 +173,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | Phase | What | Priority | Version |
 | --- | --- | --- | --- |
 | 5 | Long titles fit on the cards (done) | Top | v0.7 |
-| 6 | Deadline colours, importance glow, Jira flag + link (done) | High | v0.8 |
+| 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
 | 7 | Faster editing: copy/paste, multi-select edits, Alt-snap alignment | High | v0.9 |
 | 8 | Reminders | Medium | v0.10 |
 | 9 | Comfort (search, shortcuts, tidy-ups) | Medium | v0.11 |
@@ -182,7 +182,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
-- **Phase 6 builds on Phase 5:** the new title layout has to leave room for the "| J" tag and the glow.
+- **Phase 6 builds on Phase 5:** the new title layout has to leave room for the "| J" tag.
 - **Phase 7 is independent of both,** but it's easier to test once cards look final.
 - **The calendar comes late,** because it reuses the deadline colours from Phase 6.
 
@@ -222,8 +222,9 @@ Built as planned below, with these results, measured with the real Segoe UI font
 Built as planned below, with these details:
 - Card tints: overdue = dark red, today = amber-orange, within 2 days = olive gold. They are tuned
   so today and tomorrow are easy to tell apart. A waiting quest keeps its blue border and takes the deadline tint.
-- Glow: three soft strokes around the title text (no extra libraries); Critical pulses slowly,
-  locked quests glow at half strength, done quests don't glow.
+- Glow: built, then **removed after v0.8**. Drawing a soft outline around the title text made
+  zooming 7-10x slower (112-180 ms per mouse-wheel step against 17 ms), even with caching.
+  Importance is shown by the `!!` / `!!!` marks and the dimmed Low title instead.
 - "| J" is drawn in Jira blue after the last title line. The title fitting keeps room for it
   (`textfit.wrap(..., suffix=)`), so it is never cut off; with Ctrl held it underlines.
 - Ctrl+click on "| J" (map or mini window) opens the link; with no link it asks for one.
@@ -231,7 +232,7 @@ Built as planned below, with these details:
 - Link check: only `http://` / `https://` addresses are accepted; the link box turns red otherwise.
 - Bug found and fixed while testing: the panel's link box could overwrite a link set from the
   right-click menu. It now only saves what you actually typed.
-- Tests: `tests/test_jira_colours.py` (15 tests).
+- Tests: `tests/test_jira_colours.py`.
 
 (Original plan:)
 

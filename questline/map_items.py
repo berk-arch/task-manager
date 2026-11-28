@@ -3,13 +3,13 @@ import math
 
 from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
 from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
-                           QPolygonF, QFont, QFontMetrics, QFontMetricsF, QImage)
+                           QPolygonF, QFont, QFontMetrics, QFontMetricsF)
 from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPathItem
 
 from .config import NODE_W, NODE_H, GRID, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
-                    DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, GLOW, LOW_TITLE, JIRA, blend)
+                    DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
 PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
             "top": QPointF(NODE_W / 2, 0), "bottom": QPointF(NODE_W / 2, NODE_H)}
@@ -21,7 +21,6 @@ PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward dire
 TITLE_BOX = QRectF(14, 6, NODE_W - 22, 41)      # left of 14 leaves room for the category stripe
 BOTTOM_Y, BOTTOM_H = 47, 14
 TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows a third line
-GLOW_RECT = TITLE_BOX.adjusted(-7, -7, 7, 7)    # area repainted when only the glow pulses
 
 _fit_cache = {}
 
@@ -46,16 +45,6 @@ def card_fill(status, waiting, due_state):
     if status == "done" or tint is None:
         return fill
     return blend(STATUS_STYLE["locked"][0], tint, 0.55) if status == "locked" else tint
-
-
-def title_glow(importance, status):
-    """(colour, strength 0..1) of the title glow, or None. Critical also pulses gently."""
-    if status == "done" or importance not in GLOW:
-        return None
-    strength = 1.0 if importance == 3 else 0.6
-    if status == "locked":
-        strength *= 0.5
-    return GLOW[importance], strength
 
 
 def port_curve(a, dir_a, b, dir_b):
@@ -83,7 +72,7 @@ class QuestNode(QGraphicsItem):
         # Hover only changes how the card is painted, never its geometry, so the
         # connection dots stay exactly where the cursor is aiming.
         self.hover_on = False
-        self.hover_t = 0.0          # 0..1 hover progress (grow / glow / brightness)
+        self.hover_t = 0.0          # 0..1 hover progress (grow / brightness)
         self.hover_port = None      # dot currently under the cursor
         self.setAcceptHoverEvents(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -102,27 +91,21 @@ class QuestNode(QGraphicsItem):
         self.importance = q["importance"]
         self.jira, self.jira_url = bool(q.get("jira")), q.get("jira_url", "")
         self.jira_hot = False       # Ctrl held while the cursor is over "| J"
-        self.glow_phase = 0.0
         self.title_fit = fit_card_title(self.title, self.jira)
         self.layout_title()
         self.setPos(q["x"], q["y"])
         self.refresh_due()
 
     def layout_title(self):
-        """Baseline of each title line, the text outline used for the glow,
-        and the clickable "| J" area."""
+        """Baseline of each title line and the clickable "| J" area."""
         font, lines, lh, _complete = self.title_fit
         fm = QFontMetricsF(font)
         lines = lines or [""]
         y = TITLE_BOX.top() + (TITLE_BOX.height() - lh * len(lines)) / 2     # centred vertically
         off = (lh - fm.height()) / 2 + fm.ascent()
         self.title_lines = []
-        self.title_path = QPainterPath()
         for line in lines:
-            pt = QPointF(TITLE_BOX.left(), y + off)
-            self.title_lines.append((pt, line))
-            if line:
-                self.title_path.addText(pt, font, line)
+            self.title_lines.append((QPointF(TITLE_BOX.left(), y + off), line))
             y += lh
         self.jira_rect = self.jira_pos = None
         if self.jira:
@@ -295,12 +278,6 @@ class QuestNode(QGraphicsItem):
 
         # ---- title: up to 3 lines, font shrinks to fit (layout computed once in __init__)
         font = self.title_fit[0]
-        glow = title_glow(self.importance, self.status)
-        if glow:
-            col, strength = glow
-            if self.importance == 3:        # Critical: gentle pulse
-                strength *= 0.75 + 0.25 * math.sin(self.glow_phase)
-            self.paint_glow(p, col, strength)
         p.setFont(font)
         if self.status == "locked":
             p.setPen(QColor("#8d98a6"))
@@ -361,34 +338,6 @@ class QuestNode(QGraphicsItem):
         if self.due_label:
             self.paint_due_badge(p, r)
         self.paint_ports(p, border)
-
-    def paint_glow(self, p, col, strength):
-        """Soft glow around the title. Stroking the text outline is slow (it was most of every
-        frame), so it is drawn once into an image at the current zoom and then reused; the
-        pulse only changes the image's opacity."""
-        scale = p.worldTransform().m11() * (p.device().devicePixelRatioF() if p.device() else 1.0)
-        scale = max(0.25, min(scale, 6.0))
-        key = (col, round(scale, 3))
-        if getattr(self, "_glow_key", None) != key:
-            area = TITLE_BOX.adjusted(-6, -6, 6, 6)
-            img = QImage(max(1, math.ceil(area.width() * scale)), max(1, math.ceil(area.height() * scale)),
-                         QImage.Format.Format_ARGB32_Premultiplied)
-            img.fill(Qt.GlobalColor.transparent)
-            ip = QPainter(img)
-            ip.setRenderHint(QPainter.RenderHint.Antialiasing)
-            ip.scale(scale, scale)
-            ip.translate(-area.left(), -area.top())
-            for width, alpha in ((8.0, 35), (5.0, 60), (2.4, 75)):
-                c = QColor(col)
-                c.setAlpha(alpha)
-                ip.strokePath(self.title_path, QPen(c, width, Qt.PenStyle.SolidLine,
-                                                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            ip.end()
-            self._glow_key, self._glow_img, self._glow_area = key, img, area
-        p.save()
-        p.setOpacity(p.opacity() * strength)
-        p.drawImage(self._glow_area, self._glow_img)
-        p.restore()
 
     def paint_due_badge(self, p, r):
         """Deadline pill sitting on the top edge, right side."""

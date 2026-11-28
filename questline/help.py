@@ -39,7 +39,7 @@ SHORTCUTS = [
          "Done cards stay teal; locked ones get a dimmer tint"),
         ("Badge on the top edge",
          "Exact deadline: red = overdue, amber = today, gold = within 2 days, grey = later"),
-        ("Glowing title", "Red glow (pulsing) = Critical, orange glow = High, dimmed title = Low"),
+        ("Dimmed title", "Low importance (!! = High, !!! = Critical in the bottom row)"),
         ("Dashed red badge", "Due soon but still locked by unfinished required quests"),
         ("!! / !!! on the card", "High / Critical importance (“low” for Low; Normal shows nothing)"),
         ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, "

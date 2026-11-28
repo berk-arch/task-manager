@@ -1,4 +1,4 @@
-"""Phase 6: deadline colours on the whole card, importance glow, the Jira flag and link.
+"""Phase 6: deadline colours on the whole card, the Jira flag and link.
 
 UI parts run offscreen with real mouse / key events. No real browser is started:
 MainWindow.open_url is replaced by a recorder."""
@@ -25,9 +25,8 @@ app = QApplication.instance() or QApplication(sys.argv)
 
 from questline.config import SCHEMA_VERSION, JIRA_SUFFIX      # noqa: E402
 from questline.store import Store, migrate, valid_url         # noqa: E402
-from questline.theme import QSS, DUE_TINT, STATUS_STYLE, WAIT_FILL, GLOW   # noqa: E402
-from questline.map_items import (card_fill, title_glow, fit_card_title,   # noqa: E402
-                                 TITLE_BOX)
+from questline.theme import QSS, DUE_TINT, STATUS_STYLE, WAIT_FILL   # noqa: E402
+from questline.map_items import card_fill, fit_card_title, TITLE_BOX   # noqa: E402
 from questline.textfit import suffix_x                        # noqa: E402
 
 app.setStyleSheet(QSS)
@@ -99,14 +98,6 @@ class TestCardLook(unittest.TestCase):
             self.assertEqual(card_fill("available", False, state), STATUS_STYLE["available"][0])
             self.assertEqual(card_fill("available", True, state), WAIT_FILL)
         self.assertEqual(len(set(DUE_TINT.values())), 3)
-
-    def test_glow_per_importance(self):
-        self.assertIsNone(title_glow(0, "available"))
-        self.assertIsNone(title_glow(1, "available"))
-        self.assertEqual(title_glow(2, "available"), (GLOW[2], 0.6))
-        self.assertEqual(title_glow(3, "available"), (GLOW[3], 1.0))
-        self.assertEqual(title_glow(3, "locked"), (GLOW[3], 0.5))
-        self.assertIsNone(title_glow(3, "done"))
 
     def check_suffix_fits(self, title):
         f, lines, lh, ok = fit_card_title(title, jira=True)
@@ -266,36 +257,17 @@ class TestJiraWindow(WindowCase):
         self.assertLess(self.node(self.other).opacity(), 1.0)
         n = self.node()
         self.assertEqual(card_fill(n.status, n.waiting, n.due_state), DUE_TINT["overdue"])
-        self.w.view.grab()                  # paints every card with glow / tag without errors
+        self.w.view.grab()                  # paints every card with the tag without errors
         s.set_importance(self.q, 3)
         self.w.schedule_refresh()
         pump()
-        before = self.node().glow_phase
-        self.w.tick()
-        self.w.tick()                       # slow pulses advance every other tick
-        self.assertGreater(self.node().glow_phase, before)      # Critical glow pulses
         self.w.view.grab()
 
-    def test_glow_is_drawn_once_per_zoom(self):
-        # The glow used to be re-stroked on every frame (most of the frame time, worse when
-        # zoomed in). It is now an image made once per zoom level and reused.
-        self.w.store.set_importance(self.q, 3)
-        self.w.schedule_refresh()
-        pump()
+    def test_no_title_glow(self):
+        # The title glow was removed: it made every zoom step 7-10x slower.
         n = self.node()
-        self.w.view.resetTransform()
-        self.w.view.centerOn(n)
-        self.w.view.grab()
-        img, key = n._glow_img, n._glow_key
-        for _ in range(4):
-            self.w.tick()
-            self.w.view.grab()
-        self.assertIs(n._glow_img, img)                         # reused while pulsing
-        self.w.view.scale(2.0, 2.0)
-        self.w.view.centerOn(n)
-        self.w.view.grab()
-        self.assertNotEqual(n._glow_key, key)                   # sharp again after zooming
-        self.assertGreater(n._glow_img.width(), img.width())
+        self.assertFalse(hasattr(n, "paint_glow"))
+        self.assertFalse(hasattr(n, "title_path"))
 
 
 class TestJiraMini(WindowCase):
