@@ -28,11 +28,11 @@ OLD_MOODS = [("relaxing", "😴", "Relaxing"),
              ("medium", "🙂", "Medium"),
              ("high", "🔥", "High productive")]
 MOOD_KEYS = [m[0] for m in MOODS] + [m[0] for m in OLD_MOODS]
-# How you feel (optional).
-FEELINGS = [("good", "😊", "Good"),
-            ("okay", "😐", "Okay"),
+# How you feel (optional). Worst to best, like productivity: Stressed left, Good right.
+FEELINGS = [("stressed", "😤", "Stressed"),
             ("tired", "😩", "Tired"),
-            ("stressed", "😤", "Stressed")]
+            ("okay", "😐", "Okay"),
+            ("good", "😊", "Good")]
 FEEL_KEYS = [f[0] for f in FEELINGS]
 
 # The line under "How was your day?": 10 English, 5 Arabic.

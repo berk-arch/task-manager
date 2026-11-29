@@ -195,6 +195,12 @@ class TestFinishWindow(unittest.TestCase):
         pump()
         shutil.rmtree(self.dir, ignore_errors=True)
 
+    def test_feelings_worst_left_best_right(self):              # v0.14.3
+        dlg = self.w.open_end(self.clock)
+        pump()
+        xs = {k: b.mapTo(dlg, b.rect().topLeft()).x() for k, b in dlg.feel_btns.items()}
+        self.assertEqual(sorted(xs, key=xs.get), ["stressed", "tired", "okay", "good"])
+
     def test_feeling_is_optional_and_logged(self):
         dlg = self.w.open_end(self.clock)
         pump()

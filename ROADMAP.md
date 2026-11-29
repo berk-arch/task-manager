@@ -185,6 +185,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 14 | Calendar view | Low | v0.16 |
 | 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
 | 16 | Standalone .exe (final) | Optional | v1.0 |
+| 17 | iPhone access (idea; only on the PC with internet) | Lowest | later |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -757,8 +758,9 @@ entry (`☕ Chill`), but not labelled. It becomes, for example:
 are split in two:
 - **Productivity, 5 steps** (pick one): 😴 Very slow · ☕ Light · 🙂 Steady · 💪 Productive ·
   🔥 Very productive. A normal day sits in the middle;
-- **How do you feel?** (optional, click again to clear): 😊 Good · 😐 Okay · 😩 Tired ·
-  😤 Stressed, logged as "Feeling: 😩 Tired".
+- **How do you feel?** (optional, click again to clear): 😤 Stressed · 😩 Tired · 😐 Okay ·
+  😊 Good, logged as "Feeling: 😩 Tired". (v0.14.3: order flipped, so both rows go from worst
+  on the left to best on the right.)
 - Old log entries stay as written; days answered with an old option still read correctly.
 
 **5. Greetings in Arabic.**
@@ -849,6 +851,35 @@ This would add double-click start **without Spyder**.
 - **Check first (on the work PC):** company IT/antivirus may block unsigned .exe files.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
+
+## Phase 17 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
+
+**⚠ Needs internet or a network**, which the offline work PC doesn't have. It would only work on
+the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:
+nothing can travel between the two except by hand (USB stick).
+
+**Ways to do it** (no app to install on the iPhone, no pip; standard library only):
+1. **Phone page over the office Wi-Fi (recommended to try first).** Questline on the internet
+   PC starts a small built-in web server (Python's own `http.server`). On the iPhone, Safari
+   opens `http://<that PC>:8765` and shows today's focus list, the next quests and the
+   Inbox, with ticks to complete a quest and a box to quick-add one. "Add to Home Screen"
+   makes it look like an app.
+   - Works only while that PC is on and Questline runs, and only when the phone is on the same
+     network as the PC (office Wi-Fi; not mobile data).
+   - A PIN on the page, so others on the network can't see or change your quests.
+   - **Check first:** company networks often block phone-to-PC connections, and IT may not
+     allow running a server. A 10-minute test page tells us.
+2. **Read-only copy in a cloud folder.** Questline writes a small `Questline today.html` (focus
+   list, next quests, deadlines) into a OneDrive or iCloud Drive folder after each change; the
+   iPhone opens it in the Files / OneDrive app. Works from anywhere, but you can only look,
+   not tick. Puts work data in a cloud account: check the company's rules.
+3. **Deadlines in the iPhone Calendar.** Export deadlines as a calendar file (`.ics`) to open
+   on the phone. One-way and manual each time; good for deadlines only.
+
+**Cost:** a new module (`phone.py`), about one phase of work. No slowdown: the server only runs
+when switched on, and it reads the same data. No data format change.
+**Open questions before planning it:** only look at quests on the phone, or also tick and add?
+Is the phone on the same Wi-Fi as that PC? Is OneDrive or iCloud allowed on it?
 
 ## Size and speed precautions (added 2026-11-29)
 
