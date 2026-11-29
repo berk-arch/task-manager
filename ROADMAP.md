@@ -697,6 +697,9 @@ If you're staying late, it asks again later instead.
 - Redraw only what changed instead of rebuilding the whole map on every change.
   This matters more once chapters get big.
 - A one-click "Export backup" (a dated copy of quests.json).
+- **Split `window.py`** (about 2,250 lines) by area: quest panel, chapter list, map handling,
+  menus. It goes here because the redraw work touches the same code. The behaviour stays the
+  same, and all tests must pass before and after.
 
 ## Phase 14: Calendar view (v0.16) - low priority
 
@@ -753,6 +756,45 @@ This would add double-click start **without Spyder**.
 - **Check first (on the work PC):** company IT/antivirus may block unsigned .exe files.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
+
+## Size and speed precautions (added 2026-11-29)
+
+Questline is plain Python + PySide6, which can handle far more than a personal task list needs.
+The limits come from how Questline works: **every change** rewrites the whole `quests.json`,
+takes a full undo snapshot, and redraws the map and the mini window.
+
+**Measured** with `python tools/size_check.py` (fake data in a temp folder; your file is never
+touched). Fast home PC; the work PC may be 2-3x slower:
+
+| Quests (per chapter) | One change | Save | quests.json | Verdict |
+| --- | --- | --- | --- | --- |
+| 55 (14), your data at the time | - | - | 39 KB | far below the limits |
+| 500 (100) | 72 ms | 40 ms | 0.5 MB | OK |
+| 2,000 (200) | 187 ms | 118 ms | 2 MB | OK, near the limit on a slow PC |
+| 5,000 (300) | 362 ms | 296 ms | 4.9 MB | sluggish |
+
+**Precautions already taken:**
+- **Undo memory is capped at 40 MB.** Before this, 100 undo steps of 2,000 quests could use
+  about 125 MB. The newest 10 steps are always kept. With your data, all 100 steps still fit.
+- **`tools/size_check.py`** can be run any time (also from Spyder) to see where things stand.
+- **Rules for building new features** (in `CLAUDE.md`):
+  - growing data such as logs goes in its own file;
+  - new features go in their own module;
+  - a file is split once it passes about 2,500 lines;
+  - adding top-bar buttons needs care;
+  - you are warned before anything that costs speed, size or needs internet.
+
+**Planned, only when needed:**
+
+| If this happens | Then |
+| --- | --- |
+| Saving gets slow (about 1,500+ quests) | Save compact JSON (about half the size), or move quests done long ago into a yearly archive file |
+| Big chapters feel slow | Redraw only what changed (Phase 13) |
+| `window.py` keeps growing | Split it by area (Phase 13) |
+| The top bar gets crowded | Group the less-used buttons in a menu |
+
+**Not possible offline with only Python + PySide6:** syncing between PCs, sharing with
+colleagues, live Jira/email/calendar connections, a phone version.
 
 ## Deploying to the work PC
 

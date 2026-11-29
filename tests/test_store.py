@@ -449,6 +449,18 @@ class TestSettings(TempDirCase):
 
 
 class TestHistory(unittest.TestCase):
+    def test_memory_cap_drops_oldest_but_keeps_min_steps(self):
+        big = 1024 * 1024                               # 1 MB snapshots
+        h = History("0" * big, max_mb=5, min_steps=3)
+        for i in range(1, 10):                          # states 0..8 go on the undo stack
+            h.commit(str(i) * big)
+        self.assertEqual(len(h.undo_stack), 5)          # 5 MB worth
+        self.assertEqual([x[0] for x in h.undo_stack], list("45678"))   # the newest are kept
+        h2 = History("0" * big, max_mb=1, min_steps=3)
+        for i in range(1, 6):
+            h2.commit(str(i) * big)
+        self.assertEqual(len(h2.undo_stack), 3)         # over the cap, but min_steps kept
+
     def test_undo_redo(self):
         h = History("s0")
         h.commit("s1", now=0)

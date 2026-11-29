@@ -37,6 +37,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
   - `help.py`: the F1 window. Add new shortcuts there.
+- `tools/size_check.py`: times saving, undo and redraw on fake data (2,000 quests by default).
 - **Data format:** `config.SCHEMA_VERSION`. When the layout of quests.json changes:
   - bump it;
   - fill defaults in `store.migrate`;
@@ -44,6 +45,46 @@ prefers plain language: explain what changed and why, without jargon.
 - **Undo:** whole-state JSON snapshots.
   - Call `schedule_refresh()` (or `commit()`) after every data change.
   - Things that must never be undone (`reminded`, `daily`) are left out of `Store.snapshot()`.
+
+## Size and speed guardrails
+
+The owner asked to be warned **before** building anything that would make Questline slow, heavy,
+crowded, or need internet. Say what it would cost and when it would be felt, offer a lighter way,
+and let them decide.
+
+**Where the limits are.** Measured with `tools/size_check.py` (2026-11-29, fast home PC; the work
+PC may be 2-3x slower):
+
+| Quests (per chapter) | One change | Save | quests.json |
+| --- | --- | --- | --- |
+| 500 (100) | 72 ms | 40 ms | 0.5 MB |
+| 2,000 (200) | 187 ms | 118 ms | 2 MB |
+| 5,000 (300) | 362 ms (SLOW) | 296 ms | 4.9 MB |
+
+The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, clicks feel sluggish.
+
+**Rules that keep it fast:**
+- **Every change** rewrites the whole quests.json, takes an undo snapshot, and redraws the map
+  and mini window. Never add work that grows with the number of quests to that path, such as
+  scanning all quests twice or extra full rewrites.
+- **Data that only grows goes in its own file, not quests.json.** That means logs, history and
+  statistics, like the day log `questline_log.txt`.
+- **Undo memory is capped:** `UNDO_MAX_MB` (40 MB), always keeping `UNDO_MIN_STEPS` (10).
+  Don't raise it without measuring.
+- **New features go in their own module** (like `focus.py` + `focus_ui.py`); `window.py` only
+  wires them in.
+  - When a file passes about **2,500 lines**, propose splitting it before adding more.
+  - `window.py` was about 2,250 lines at the time of writing.
+- **Top bar is nearly full.** Before adding another button, consider a menu or the right-click menu.
+- **Run `python tools/size_check.py`** after a phase that touches saving, undo, the map or the
+  mini window, and report any SLOW line.
+
+**What to do when a limit is reached** (do these only when needed; ask first):
+- **Saving slow:** write compact JSON (no indent, about half the size), or move quests done long
+  ago into a yearly archive file.
+- **Map slow:** redraw only the cards that changed. This is already planned in the Comfort phase.
+- **A file too big:** split it by area. For `window.py`: quest panel, chapter list, map
+  handling, menus.
 
 ## Checking work
 

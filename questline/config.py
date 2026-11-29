@@ -20,6 +20,8 @@ GRID = 10
 INBOX, LOOSE = "inbox", "loose"
 HOVER_GROW = 4              # px a quest card visually grows on hover (painted; dots stay put)
 UNDO_LIMIT = 100
+UNDO_MAX_MB = 40            # undo steps are full copies: drop the oldest past this much memory
+UNDO_MIN_STEPS = 10         # ... but always keep at least this many
 
 # Connection dots on a quest card. A line dragged from one dot can only be dropped
 # on the matching dot of another quest:  right -> left (next quest),

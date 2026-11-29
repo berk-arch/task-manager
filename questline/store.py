@@ -10,7 +10,8 @@ import shutil
 import datetime
 from urllib.parse import urlsplit
 
-from .config import (SCHEMA_VERSION, NODE_W, NODE_H, INBOX, LOOSE, UNDO_LIMIT,
+from .config import (SCHEMA_VERSION, NODE_W, NODE_H, INBOX, LOOSE, UNDO_LIMIT, UNDO_MAX_MB,
+                     UNDO_MIN_STEPS,
                      UNDO_MERGE_SECONDS, DEFAULT_CATEGORIES, EXTRA_COLORS,
                      PORT_MATCH, MAIN_PORTS, SIDE_PORTS,
                      IMPORTANCE, DEFAULT_IMPORTANCE, DUE_SOON_DAYS)
@@ -992,12 +993,18 @@ class Store:
 
 
 class History:
-    """Undo/redo over whole-state snapshots (JSON strings)."""
+    """Undo/redo over whole-state snapshots (JSON strings).
 
-    def __init__(self, snapshot, limit=UNDO_LIMIT, merge_seconds=UNDO_MERGE_SECONDS):
+    Every step is a full copy of the data, so with a lot of quests 100 steps can use hundreds
+    of MB. The oldest steps are dropped once they use more than max_mb (but the newest
+    min_steps are always kept)."""
+
+    def __init__(self, snapshot, limit=UNDO_LIMIT, merge_seconds=UNDO_MERGE_SECONDS,
+                 max_mb=UNDO_MAX_MB, min_steps=UNDO_MIN_STEPS):
         self.current = snapshot
         self.undo_stack, self.redo_stack = [], []
         self.limit, self.merge_seconds = limit, merge_seconds
+        self.max_chars, self.min_steps = int(max_mb * 1024 * 1024), min_steps
         self.last_key, self.last_time = None, 0.0
 
     def commit(self, snapshot, key=None, now=None):
@@ -1010,9 +1017,15 @@ class History:
         if not merge:
             self.undo_stack.append(self.current)
             del self.undo_stack[:-self.limit]
+            self.trim()
         self.redo_stack.clear()
         self.current, self.last_key, self.last_time = snapshot, key, now
         return True
+
+    def trim(self):
+        total = sum(len(x) for x in self.undo_stack)
+        while len(self.undo_stack) > self.min_steps and total > self.max_chars:
+            total -= len(self.undo_stack.pop(0))
 
     def can_undo(self):
         return bool(self.undo_stack)
