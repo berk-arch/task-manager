@@ -176,9 +176,11 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders (done) | Medium | v0.10 |
-| 9 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.11 |
-| 10 | Calendar view | Low | v0.12 |
-| 11 | Standalone .exe (final) | Optional | v1.0 |
+| 9 | Dependencies across chapters | High | v0.11 |
+| 10 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.12 |
+| 11 | Calendar view | Low | v0.13 |
+| 12 | Milestones and a milestone chart (chart type to be chosen) | Medium | v0.14 |
+| 13 | Standalone .exe (final) | Optional | v1.0 |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -188,7 +190,11 @@ Why this order:
 - **New low-priority requests (2026-11-28) were placed where they cost least:**
   - the panel tidy-up goes at the **start of Phase 7**, because Phase 7 rebuilds that panel
     for multi-select anyway, so the layout is done once;
-  - the fold-away chapter list goes into **Phase 9** (Comfort), it is independent of the rest.
+  - the fold-away chapter list goes into **Phase 10** (Comfort), it is independent of the rest.
+- **New requests (2026-11-29):**
+  - **dependencies across chapters** are high priority, so they become the next phase (9);
+  - **milestones and a chart** come after the calendar (12): the chart reuses the calendar's
+    date handling, and the milestone flag is a small format change best done once, late.
 
 ## Done after v0.8: speed fixes
 
@@ -419,7 +425,31 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
   if the work PC's IT policy allows it.
 - **Settings:** working hours (no reminders outside them), and a daily summary time.
 
-## Phase 9: Comfort (v0.11)
+## Phase 9: Dependencies across chapters (v0.11) - high priority
+
+Today a quest can only wait for quests in the same chapter (you draw the arrow on the map).
+This lets any quest wait for any other quest, in any chapter (Inbox and Loose included).
+
+- **The data already allows it:** `deps` holds quest ids, and "locked until done" is worked out
+  across all quests. The loop check (`can_link`) also already looks across chapters. So this is
+  mostly UI, with **no data format change**.
+- **Panel: a "Waits for" section.** It lists what the selected quest waits for, each line showing
+  the chapter, the title and a done/open mark, with ✕ to remove. Below it, a "Blocks" list shows
+  the quests waiting for this one. Clicking a line jumps to that quest (switching chapter).
+- **Adding one:** "+ Waits for..." in the panel or right-click → **Waits for...** opens a
+  picker: all quests grouped by chapter, with a search box. Quests that would create a loop are
+  greyed out. It also works on several selected quests at once.
+- **Right-click → "Make others wait for this..."** for the opposite direction.
+- **On the map:** a card waiting for a quest in another chapter shows a small link badge on its
+  edge ("⛓ 1"), with the chapter and title in the tooltip. Clicking the badge jumps there.
+  Arrows are still drawn only inside one chapter, so the map stays tidy.
+- **Edge cases to handle:** deleting a quest that others in other chapters wait for (they are
+  released, as today); moving a quest to another chapter keeps its links; copy/paste keeps links
+  only within what was copied (as today); the chapter list and mini window show "locked" quests
+  correctly; undo covers all of it.
+- **Tests:** cross-chapter lock and unlock, loop refusal across chapters, delete and move cases.
+
+## Phase 10: Comfort (v0.12)
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
 - More keyboard shortcuts (Enter = next quest, F2 = rename).
@@ -432,7 +462,7 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
   (`»`) on the strip brings it back. Also Ctrl+B. The state is remembered in settings.json.
   While folded, the current chapter's name stays visible in the top bar.
 
-## Phase 10: Calendar view (v0.12) - low priority
+## Phase 11: Calendar view (v0.13) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -445,7 +475,19 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 11 (final): Standalone .exe (v1.0)
+## Phase 12: Milestones and a milestone chart (v0.14)
+
+- **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
+  cards get a small diamond mark on the map. Data format v7 (`milestone: false`), upgraded
+  automatically like before, with a `.v6.bak` copy.
+- **A chart of the milestones only**, so it never gets crowded. The chart type is still to be
+  chosen (options: Gantt with milestone diamonds, a milestone timeline, or a milestone list by
+  chapter). It opens from the same view switch as the calendar: **Map | Calendar | Timeline**.
+- A Gantt-style bar needs a start date. Quests only have a deadline today, so the start would be
+  an optional new field (default: when the quest was created, or when it became unlocked).
+- Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
+
+## Phase 13 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
