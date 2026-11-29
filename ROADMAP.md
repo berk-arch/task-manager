@@ -586,7 +586,8 @@ to get done today. Your picks show on a new **Focus** tab in the mini window.
   **Done**. **Later** closes it without changes (the arrival time is still saved).
   - **Yesterday's unfinished focus quests are already ticked** (marked "from yesterday"), so
     they carry over unless you untick them.
-  - Quests that are locked or waiting on someone can be picked, but are marked so.
+  - Locked quests are not listed (changed after v0.13: you can't work on them today).
+    Quests waiting on someone can be picked, but are marked so.
 - **Focus tab in the mini window:** the mini window gets two tabs, **All | Focus**.
   - Focus shows only today's picks, in the order you picked them, with the same tick, drag
     and click-to-select as the All tab. A count like "Focus 2 / 5" shows progress.

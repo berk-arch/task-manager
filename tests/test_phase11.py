@@ -285,6 +285,22 @@ class TestMorningWindow(WindowCase):
         self.assertIn("yesterday", dlg.item_for(self.b).text(1))
         self.assertEqual(dlg.picked_ids(), [self.b])
 
+    def test_locked_quests_are_not_offered(self):
+        s = self.s
+        later = s.add_quest(self.ch, "Assemble prototype", 600, 0, [self.a])    # waits for a
+        s.focus["carry"] = [later, self.b]                                       # even if carried
+        self.w.commit()
+        dlg = self.morning()
+        self.assertIsNone(dlg.item_for(later))
+        self.assertIsNotNone(dlg.item_for(self.a))
+        self.assertEqual(dlg.picked_ids(), [self.b])
+        dlg.reject()
+        pump()
+        self.w.set_done(self.a, True)                          # unlocked: offered again
+        pump()
+        dlg = self.w.open_focus(dlg.now)
+        self.assertIsNotNone(dlg.item_for(later))
+
     def test_click_row_text_ticks_and_filter(self):
         dlg = self.morning()
         it = dlg.item_for(self.c)

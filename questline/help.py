@@ -122,7 +122,8 @@ SHORTCUTS = [
         ("Arrived at", "08:00 is selected; “Other time…” shows a time box.  On weekends it asks "
                        "the time straight away"),
         ("Pick quests", "Tick the quests for today (click anywhere on the row).  Yesterday's "
-                        "unfinished ones are already ticked.  Type in the filter box to find one"),
+                        "unfinished ones are already ticked.  Type in the filter box to find one.  "
+                        "Locked quests are not listed"),
         ("Done / Later", "Done saves the list (Ctrl+Z undoes it).  Later keeps the list as it was "
                          "but saves the arrival time"),
         ("🎯 Focus 2/5", "Top bar: how many of today's focus quests are done.  Click to change the "

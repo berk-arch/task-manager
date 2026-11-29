@@ -117,8 +117,8 @@ class FocusDialog(QDialog):
 
         current = store.focus_ids()
         self.kept = [qid for qid in current if store.quests[qid]["done"]]   # done today: stay
-        start = [qid for qid in current if not store.quests[qid]["done"]] if current else \
-            [qid for qid in store.focus["carry"] if qid in store.quests and not store.quests[qid]["done"]]
+        start = [qid for qid in current if self.offered(qid)] if current else \
+            [qid for qid in store.focus["carry"] if qid in store.quests and self.offered(qid)]
         self.order = list(start)            # picked, in the order they were picked
         self.fill()
         self.update_count()
@@ -142,6 +142,10 @@ class FocusDialog(QDialog):
         return self.time_box.time().toString("HH:mm")
 
     # ---- quests
+    def offered(self, qid):
+        """Only quests you can work on today: not done and not locked by unfinished ones."""
+        return not self.store.quests[qid]["done"] and self.store.status(qid) != "locked"
+
     def fill(self):
         st = self.store
         carry = set(st.focus["carry"])
@@ -149,7 +153,7 @@ class FocusDialog(QDialog):
         self.tree.blockSignals(True)
         self.tree.clear()
         for ch in st.user_chapters_in_order():
-            ids = [q["id"] for q in st.chapter_quests(ch["id"]) if not q["done"]]
+            ids = [q["id"] for q in st.chapter_quests(ch["id"]) if self.offered(q["id"])]
             if not ids:
                 continue
             head = QTreeWidgetItem([ch["name"], ""])
@@ -171,8 +175,6 @@ class FocusDialog(QDialog):
                 elif q["due"]:
                     state = st.due_state(qid)
                     note, colour = st.due_label(qid), DUE_TEXT_COLOR[state]
-                if st.status(qid) == "locked":
-                    note = (note + " · " if note else "") + "locked"
                 if q["waiting"]:
                     note, colour = (note + " · " if note else "") + "waiting", BLUE
                 it.setText(1, note)
