@@ -765,9 +765,9 @@ are split in two:
 - **Morning window (weekdays):** added to the 20 welcome messages, written in Arabic:
   - السلام عليكم  (As-salamu alaykum)
   - صباح الخير  (Good morning)
-  - صباح النور  (Morning of light)
-  - أهلاً وسهلاً  (Welcome)
-  - بالتوفيق اليوم  (Good luck today)
+  - (v0.14.1 also had صباح النور, أهلاً وسهلاً and بالتوفيق اليوم; removed in v0.14.2.)
+  - **v0.14.2:** plus "As-salāmu ʿalaykum" in Latin letters. So 23 messages: 20 English,
+    2 Arabic, 1 Latin. The 5 Arabic farewell lines of the finish window are unchanged.
 - **Finish window:** a new line under "How was your day?", picked at random like the morning
   one (same all day, never the same two days in a row). 10 English + 5 Arabic:
   - يعطيك العافية  (May God give you strength: said to someone finishing work)

@@ -25,12 +25,10 @@ WELCOME = [
     "Hello! Glad you're here.",
     "Good morning. Keep it light, keep it moving.",
     "Morning! One good choice at a time.",
-    # Arabic (v0.14.1)
+    # Arabic (v0.14.1; cut to 2 in v0.14.2) and the same greeting in Latin letters
     "السلام عليكم",
     "صباح الخير",
-    "صباح النور",
-    "أهلاً وسهلاً",
-    "بالتوفيق اليوم",
+    "As-salāmu ʿalaykum",
 ]
 
 WEEKEND = [

@@ -169,8 +169,9 @@ class TestAnswers(unittest.TestCase):
 
     def test_arabic_morning_greetings(self):
         arabic = [t for t in WELCOME if E.is_arabic(t)]
-        self.assertEqual(len(arabic), 5)
-        self.assertIn("السلام عليكم", arabic)
+        self.assertEqual(arabic, ["السلام عليكم", "صباح الخير"])           # cut to 2 (v0.14.2)
+        self.assertIn("As-salāmu ʿalaykum", WELCOME)
+        self.assertFalse(E.is_arabic("As-salāmu ʿalaykum"))              # Latin: left-aligned
         self.assertFalse(E.is_arabic("Good morning"))
 
 

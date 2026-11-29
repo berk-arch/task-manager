@@ -64,9 +64,9 @@ class TestRules(unittest.TestCase):
         self.assertFalse(morning_due(at(d, 9, 0), dict(CFG, focus_on=False), {}))
 
     def test_message_pools(self):
-        self.assertEqual(len(WELCOME), 25)          # 20 English + 5 Arabic (v0.14.1)
+        self.assertEqual(len(WELCOME), 23)          # 20 English + 2 Arabic + 1 Latin (v0.14.2)
         self.assertEqual(len(WEEKEND), 10)
-        self.assertEqual(len(set(WELCOME)), 25)
+        self.assertEqual(len(set(WELCOME)), 23)
 
     def test_greeting_same_all_day_never_twice_in_a_row(self):
         rng = random.Random(4)
