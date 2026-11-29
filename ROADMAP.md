@@ -177,10 +177,11 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
-| 10 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.12 |
-| 11 | Calendar view | Low | v0.13 |
-| 12 | Milestones and a milestone chart (chart type to be chosen) | Medium | v0.14 |
-| 13 | Standalone .exe (final) | Optional | v1.0 |
+| 10 | Wider cards, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" | High | v0.12 |
+| 11 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.13 |
+| 12 | Calendar view | Low | v0.14 |
+| 13 | Milestones and a milestone timeline | Medium | v0.15 |
+| 14 | Standalone .exe (final) | Optional | v1.0 |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -193,8 +194,12 @@ Why this order:
   - the fold-away chapter list goes into **Phase 10** (Comfort), it is independent of the rest.
 - **New requests (2026-11-29):**
   - **dependencies across chapters** are high priority, so they become the next phase (9);
-  - **milestones and a chart** come after the calendar (12): the chart reuses the calendar's
+  - **milestones and a chart** come after the calendar (13): the chart reuses the calendar's
     date handling, and the milestone flag is a small format change best done once, late.
+- **New requests (2026-11-29, after v0.11):** wider cards, tasks in their own boxes, renaming and
+  reordering tasks and chapters, and a "hide waiting" tick in the mini window. These are everyday
+  annoyances, so they become the next phase (10) together with the fold-away chapter list, which
+  was waiting in Comfort. The rest of Comfort moves to Phase 11. Milestone chart: **timeline** chosen.
 
 ## Done after v0.8: speed fixes
 
@@ -475,20 +480,57 @@ This lets any quest wait for any other quest, in any chapter (Inbox and Loose in
   correctly; undo covers all of it.
 - **Tests:** cross-chapter lock and unlock, loop refusal across chapters, delete and move cases.
 
-## Phase 10: Comfort (v0.12)
+## Phase 10: Everyday editing (v0.12) - high priority
+
+**Wider cards (twice as wide)**
+- Cards go from 150 to **300 px wide** (height unchanged), so a typical title fits on one or two
+  lines at full size instead of shrinking or ending in "…". The 3-line auto-fit stays for very
+  long titles.
+- **Existing maps are re-spaced once, automatically,** so wider cards don't overlap: each card
+  moves right far enough to keep the same gap to its neighbours as before. Arrows, dots and
+  side quests follow. This is marked in the file as **data format v7** (upgraded automatically,
+  with a `quests.json.v6.bak` copy, like before). Templates, new-quest placement, paste and
+  Alt-snap use the new width.
+
+**Tasks (the checklist under a quest), in their own boxes**
+- Each task is a **small rounded box** with its own colour (a slate-blue fill, different from
+  the quest cards and the panel), the tick on the left and the text wrapping inside.
+- **Done tasks turn green and dim:** a dark green box with muted green text, so open tasks stand out.
+- **Rename:** double-click the text (or select and press F2), type, Enter saves, Esc cancels.
+  Also right-click → Rename.
+- **Reorder by press, hold and drag:** a thin line shows where it will land; release to drop.
+  Also **Alt+Up / Alt+Down** and right-click → Move up / Move down, for quick nudges.
+- Each change is one undo step. No format change for this part (tasks are already an ordered list).
+
+**Chapters: rename and reorder**
+- Renaming is already in the chapter right-click menu; it also gets **double-click** and **F2**.
+- **Reorder by dragging** a chapter up or down the list (same press, hold and drag as tasks),
+  plus right-click → Move up / Move down. Inbox stays at the top and Loose quests at the bottom.
+  The order is saved and undoable.
+
+**Fold away the chapter list** (requested earlier, not built yet)
+- A small `«` button at the top of the CHAPTERS column folds it to a thin strip so the map gets the
+  width; `»` on the strip brings it back. Also Ctrl+B. Remembered in settings.json. While folded,
+  the current chapter's name stays visible in the top bar.
+
+**Mini window: hide quests waiting for someone else**
+- A **"Hide waiting"** tick in the mini window header. When ticked, quests marked
+  "Needs input from someone else" leave the to-do list; the header then says
+  "N to do · M waiting hidden" so they're not forgotten. Remembered in settings.json.
+
+**Tests:** re-spacing keeps gaps and never overlaps, v6 → v7 upgrade, task rename / drag / keys
+and undo, task colours by state, chapter drag order with Inbox/Loose fixed, folding remembered,
+the mini tick filters and counts correctly.
+
+## Phase 11: Comfort (v0.13)
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
-- More keyboard shortcuts (Enter = next quest, F2 = rename).
-- Rename and reorder tasks, and reorder chapters.
+- More keyboard shortcuts (Enter = next quest, F2 = rename the selected quest).
 - Redraw only what changed instead of rebuilding the whole map on every change.
   This matters more once chapters get big.
 - A one-click "Export backup" (a dated copy of quests.json).
-- **Fold away the chapter list** (low priority request): a small button at the top of the
-  CHAPTERS column (`«`) folds it to a thin strip so the map gets the width; the same button
-  (`»`) on the strip brings it back. Also Ctrl+B. The state is remembered in settings.json.
-  While folded, the current chapter's name stays visible in the top bar.
 
-## Phase 11: Calendar view (v0.13) - low priority
+## Phase 12: Calendar view (v0.14) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -501,19 +543,25 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 12: Milestones and a milestone chart (v0.14)
+## Phase 13: Milestones and a milestone timeline (v0.15)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v7 (`milestone: false`), upgraded
-  automatically like before, with a `.v6.bak` copy.
-- **A chart of the milestones only**, so it never gets crowded. The chart type is still to be
-  chosen (options: Gantt with milestone diamonds, a milestone timeline, or a milestone list by
-  chapter). It opens from the same view switch as the calendar: **Map | Calendar | Timeline**.
-- A Gantt-style bar needs a start date. Quests only have a deadline today, so the start would be
-  an optional new field (default: when the quest was created, or when it became unlocked).
+  cards get a small diamond mark on the map. Data format v8 (`milestone: false`), upgraded
+  automatically like before, with a `.v7.bak` copy.
+- **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
+  **today** marker; each milestone is a diamond at its deadline with its title next to it,
+  labels placed above and below the line so they don't collide.
+  - Colours as everywhere else: teal = done, red = overdue, amber = due soon, grey = later;
+    a dashed outline when it is still locked by unfinished quests.
+  - Hover shows the chapter, the date and what it still waits for; double-click jumps to the
+    quest on the map.
+  - Milestones without a deadline wait in a small list at the side.
+  - Zoom the date range with the mouse wheel; a chapter filter shows one project at a time.
+- Opens from the view switch in the top bar: **Map | Calendar | Timeline**.
+- Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 13 (final): Standalone .exe (v1.0)
+## Phase 14 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
