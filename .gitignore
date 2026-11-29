@@ -18,3 +18,6 @@ desktop.ini
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Day log (Phase 12) - personal
+questline_log.txt

@@ -178,10 +178,12 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
 | 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
-| 11 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.13 |
-| 12 | Calendar view | Low | v0.14 |
-| 13 | Milestones and a milestone timeline | Medium | v0.15 |
-| 14 | Standalone .exe (final) | Optional | v1.0 |
+| 11 | Daily focus: morning "what do I focus on today?" picker, Focus tab in the mini window (format v7) | High | v0.13 |
+| 12 | End of day: 16:00 "how was the day?", day log file, ☕ End day button | High | v0.14 |
+| 13 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.15 |
+| 14 | Calendar view | Low | v0.16 |
+| 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
+| 16 | Standalone .exe (final) | Optional | v1.0 |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -200,6 +202,13 @@ Why this order:
   reordering tasks and chapters, and a "hide waiting" tick in the mini window. These are everyday
   annoyances, so they become the next phase (10) together with the fold-away chapter list, which
   was waiting in Comfort. The rest of Comfort moves to Phase 11. Milestone chart: **timeline** chosen.
+- **New requests (2026-11-29, after v0.12):** a daily focus list and an end-of-day check-in with
+  a log. You will use these every day, so they come next (11 and 12), and everything after moves
+  down by two.
+  - **Focus comes first (11)** because the end-of-day log needs it: it counts how much of the
+    day's focus list got closed.
+  - **Two phases, not one,** so each can be tried on its own for a few days before the next is built.
+  - Focus is the next data format change (v7), so milestones move to **v8**.
 
 ## Done after v0.8: speed fixes
 
@@ -539,7 +548,78 @@ Built as planned below, with these details:
 and undo, task colours by state, chapter drag order with Inbox/Loose fixed, folding remembered,
 the mini tick filters and counts correctly.
 
-## Phase 11: Comfort (v0.13)
+## Phase 11: Daily focus (v0.13, format v7)
+
+Each morning you pick which open quests you want to get done today. They show on a new
+**Focus** tab in the mini window.
+
+- **The morning question: "Which quests do you want to focus on today?"**
+  - It pops up **at 08:30** if Questline is running.
+  - If you start Questline **later, but before 10:00**, it pops up right after start.
+  - After 10:00 it does not pop up by itself; use the **🎯 Focus** button instead.
+  - It is asked **once a day**: after you press Done (or Later), it doesn't come back that day.
+- **The picker:** a list of all open quests with a tick box each, grouped by chapter, with a
+  filter box at the top so long lists stay quick to use. Tick what you want, then press
+  **Done**. **Later** closes it without changes.
+  - **Yesterday's unfinished focus quests are already ticked** (marked "from yesterday"), so
+    they carry over unless you untick them.
+  - Quests that are locked or waiting on someone can be picked, but are marked so.
+- **Focus tab in the mini window:** the mini window gets two tabs, **All | Focus**.
+  - Focus shows only today's picks, in the order you picked them, with the same tick, drag
+    and click-to-select as the All tab. A count like "Focus 2 / 5" shows progress.
+  - Ticking a quest done anywhere (map, panel, mini) ticks it on the Focus tab too; it stays
+    listed, ticked and dimmed, so you see what you got through.
+  - The tab you were on is remembered.
+- **🎯 Focus button in the top bar** opens the same picker at any time, to add or remove
+  quests during the day.
+- **Midnight reset:** at 00:00 (or on the first start of a new day) the Focus tab is
+  cleared. Its unfinished quests are kept aside as "yesterday's", to be pre-ticked in the
+  next morning's picker.
+- **Data:** the focus list is saved in `quests.json` (`focus: {date, ids}`), so it survives a
+  restart and Ctrl+Z works on picker changes. Format v7, upgraded automatically with a
+  `.v6.bak` copy.
+- **Settings:** question time (08:30), "ask until" time (10:00), and a switch to turn the
+  morning question off. Weekends are skipped if "working days only" is on (it uses the working
+  days from Reminders).
+- **Tests:** the 08:30 and 10:00 rules (with a fake clock), the carry-over of unfinished picks,
+  the midnight reset, and the picker and tab filtering.
+
+## Phase 12: End of day (v0.14)
+
+At the end of the day Questline asks how the day went and writes a short entry to a log file.
+
+- **The question: "How was your day?"** pops up **at 16:00**. Pick one:
+  😴 **Relaxing** · ☕ **Chill** · 🙂 **Medium** · 🔥 **High productive**.
+  An optional one-line note can be added. **Save** writes the log entry; **Later** asks again
+  in 30 minutes.
+- If Questline wasn't running at 16:00, it asks when you next open it **that same evening**.
+  A day that never got an answer is still logged at midnight, as "no answer".
+- **🌙 End day button in the top bar,** next to 🎯 Focus: ends the day early. It asks the same
+  question right away, and the 16:00 pop-up is skipped for that day.
+- **The log file:** `questline_log.txt`, next to `quests.json`. Plain text, so it opens in
+  Notepad, with one entry per day, newest at the bottom. For example:
+
+  ```
+  2026-12-01 (Tue)   ☕ Chill   Focus: 3 of 5 done
+    Note: lots of meetings
+    Closed today:
+      [focus] Update the mounting bracket drawing
+      [focus] Order bolts
+      [focus] Send drawing to review
+              Reply to supplier about tolerances
+  ```
+
+  - **Goal** = how many quests were on the day's focus list. **Done** = how many of those were
+    closed that day.
+  - **Closed today** lists every quest closed that day; focus ones are marked.
+  - If you answer twice in a day (End day, then you keep working), the entry is updated, not
+    duplicated.
+- **Personal data:** the log is git-ignored, like `quests.json`.
+- **Settings:** question time (16:00), and a switch to turn it off.
+- **Tests:** the 16:00 and End day rules, the "same evening" catch-up, the goal and done
+  counts, and that the log entry is rewritten rather than appended twice.
+
+## Phase 13: Comfort (v0.15)
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
 - More keyboard shortcuts (Enter = next quest, F2 = rename the selected quest).
@@ -547,7 +627,7 @@ the mini tick filters and counts correctly.
   This matters more once chapters get big.
 - A one-click "Export backup" (a dated copy of quests.json).
 
-## Phase 12: Calendar view (v0.14) - low priority
+## Phase 14: Calendar view (v0.16) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -560,11 +640,11 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 13: Milestones and a milestone timeline (v0.15)
+## Phase 15: Milestones and a milestone timeline (v0.17)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v7 (`milestone: false`), upgraded
-  automatically like before, with a `.v6.bak` copy.
+  cards get a small diamond mark on the map. Data format v8 (`milestone: false`), upgraded
+  automatically like before, with a `.v7.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
@@ -578,7 +658,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 14 (final): Standalone .exe (v1.0)
+## Phase 16 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
