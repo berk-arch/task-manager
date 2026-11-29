@@ -185,7 +185,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 14 | Calendar view | Low | v0.16 |
 | 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
 | 16 | Standalone .exe (final) | Optional | v1.0 |
-| 17 | iPhone access (idea; only on the PC with internet) | Lowest | later |
+| 17 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -858,28 +858,31 @@ This would add double-click start **without Spyder**.
 the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:
 nothing can travel between the two except by hand (USB stick).
 
-**Ways to do it** (no app to install on the iPhone, no pip; standard library only):
-1. **Phone page over the office Wi-Fi (recommended to try first).** Questline on the internet
-   PC starts a small built-in web server (Python's own `http.server`). On the iPhone, Safari
-   opens `http://<that PC>:8765` and shows today's focus list, the next quests and the
-   Inbox, with ticks to complete a quest and a box to quick-add one. "Add to Home Screen"
-   makes it look like an app.
-   - Works only while that PC is on and Questline runs, and only when the phone is on the same
-     network as the PC (office Wi-Fi; not mobile data).
-   - A PIN on the page, so others on the network can't see or change your quests.
-   - **Check first:** company networks often block phone-to-PC connections, and IT may not
-     allow running a server. A 10-minute test page tells us.
-2. **Read-only copy in a cloud folder.** Questline writes a small `Questline today.html` (focus
-   list, next quests, deadlines) into a OneDrive or iCloud Drive folder after each change; the
-   iPhone opens it in the Files / OneDrive app. Works from anywhere, but you can only look,
-   not tick. Puts work data in a cloud account: check the company's rules.
-3. **Deadlines in the iPhone Calendar.** Export deadlines as a calendar file (`.ics`) to open
-   on the phone. One-way and manual each time; good for deadlines only.
+**Owner's answers (2026-11-30):** only **looking** at quests on the phone is needed. The phone
+can't join the work Wi-Fi, and the internet PC has no OneDrive or iCloud. So the Wi-Fi page and
+the cloud folder are out.
 
-**Cost:** a new module (`phone.py`), about one phase of work. No slowdown: the server only runs
-when switched on, and it reads the same data. No data format change.
-**Open questions before planning it:** only look at quests on the phone, or also tick and add?
-Is the phone on the same Wi-Fi as that PC? Is OneDrive or iCloud allowed on it?
+**Options left** (nothing to install on the PC or the iPhone; standard library + PySide6):
+1. **QR code on screen (recommended to try first).** Questline shows a QR code holding today's
+   focus list and next quests as plain text; the iPhone camera reads it, and the text can be
+   copied into Notes.
+   - **No network at all**, so it also works on the offline PC, with no accounts and nothing
+     for IT to allow.
+   - It's a snapshot: scan again to refresh. One code holds about 1-2 KB of text (focus list +
+     about 20 next quests).
+   - Needs a small QR maker written in plain Python (`qr.py`, a few hundred lines; Qt has none).
+   - **Check first:** how the iPhone camera shows a long text QR (it may show only a preview
+     with "Copy"). A quick test code tells us before building the rest.
+   - Opens from a menu (the 🎯 right-click menu or the tray), not a new top bar button.
+2. **E-mail to yourself through Outlook** (internet PC only). If work e-mail is on the iPhone,
+   Questline asks Outlook to send "Today's quests" to your own address, on a click or at a set
+   time. It uses Outlook through a PowerShell command, so nothing is installed. The data stays
+   in your company mail. Check first: Outlook is on that PC and work mail is on the phone.
+3. **Not recommended:** a push service or chat bot (ntfy, Telegram) puts work data on someone
+   else's server, and joining the PC to the phone's hotspot usually breaks company IT rules.
+
+**Cost:** a small module (`phone.py`, plus `qr.py` for option 1), less than a full phase. No
+slowdown: it only runs when you ask for it. No data format change.
 
 ## Size and speed precautions (added 2026-11-29)
 
