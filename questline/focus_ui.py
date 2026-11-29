@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
 
 from .dialogs import TimeBox
 from .focus import greeting, is_weekend, round5
+from .endday import is_arabic
 from .theme import MUTED, BLUE, AMBER, DUE_TEXT_COLOR
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -42,6 +43,8 @@ class FocusDialog(QDialog):
         self.hello = QLabel(text)
         self.hello.setObjectName("focusHello")
         self.hello.setWordWrap(True)
+        if is_arabic(text):                     # Arabic reads right to left
+            self.hello.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignAbsolute)
         v.addWidget(self.hello)
         day = QLabel(long_day(today))
         day.setObjectName("muted")

@@ -21,6 +21,10 @@ class TimeBox(QTimeEdit):
     `touched` fires whenever the user changes the time by hand."""
     touched = Signal()
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setWrapping(True)          # 23 -> 00 and 59 -> 00: without it ▲ is dead after 23:00
+
     def keyPressEvent(self, ev):
         le = self.lineEdit()
         before_text, before_time = le.text(), self.time()

@@ -180,6 +180,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
 | 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
 | 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
+| 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done) | High | v0.14.1 |
 | 13 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.15 |
 | 14 | Calendar view | Low | v0.16 |
 | 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
@@ -712,6 +713,75 @@ If you're staying late, it asks again later instead.
 - **Tests:** the 16:00, overtime and End day rules (with a fake clock), the "same evening"
   catch-up, the goal and done counts, the arrival and overtime lines, and that the log entry
   is rewritten rather than appended twice.
+
+## Done: v0.14.1, small fixes and tweaks after Phase 12 (requested 2026-11-30)
+
+Built as planned below. Notes from building it:
+- The top bar now needs about 1,310 px (it was about 1,510).
+- The log entry's first line is now the date and the focus count; the answer moved to its
+  own "Productivity:" line. Entries written by v0.14 are left as they were.
+- Days answered with a v0.14 answer (e.g. Chill) still log correctly, as "☕ Chill (2 of 4)".
+- Arabic lines are shown right-aligned; the meanings are in the lists below.
+- 10 new tests in `tests/test_phase12_1.py` (236 in total).
+
+A patch, not a phase: everything here is small and touches the parts built in Phases 11-12.
+Decided with the owner (2026-11-30): 5 steps + feeling, the 🎯 keeps its count, one patch.
+
+**1. Time box up arrow (bug).** Found: a time box can't go from 23 to 00, so after 23:00 the
+up arrow does nothing (the morning window starts its box at the current time, so trying it in
+the evening hits this). Every other arrow, in every time box, works.
+- Fix: every time box rolls over (23 → 00 for hours, 55 → 00 for minutes), in all six
+  places: morning window, Focus settings, End of day settings, Reminders settings, deadline and
+  reminder picker.
+- New test: clicks ▲ and ▼ on every time box, including at 23:xx.
+
+**2. Top bar: less crowded.**
+- **Undo and Redo buttons removed.** Ctrl+Z / Ctrl+Y (and the right-click menu, if it has
+  them) keep working; the F1 help already lists the keys.
+- **🎯 Focus and 🌙 End day become icon-only buttons**, with their full name in the tooltip.
+  The target keeps its count (`🎯 2/5`; plain `🎯` when nothing is picked).
+- Together this frees about 200 px: the window fits in about 1,310 px (was about 1,510).
+
+**3. Log book: the day's productivity, clearly labelled.** The answer is already in the
+entry (`☕ Chill`), but not labelled. It becomes, for example:
+
+  ```
+  2026-12-01 (Tue)   Focus: 3 of 5 done
+    Productivity: ☕ Chill (2 of 4)
+    Arrived 08:00   Overtime: until 19:30
+  ```
+
+  (The "2 of 4" changes if the scale changes, see 4.)
+
+**4. Better day answers.** Today's four mix "how tired" with "how much got done", so they
+are split in two:
+- **Productivity, 5 steps** (pick one): 😴 Very slow · ☕ Light · 🙂 Steady · 💪 Productive ·
+  🔥 Very productive. A normal day sits in the middle;
+- **How do you feel?** (optional, click again to clear): 😊 Good · 😐 Okay · 😩 Tired ·
+  😤 Stressed, logged as "Feeling: 😩 Tired".
+- Old log entries stay as written; days answered with an old option still read correctly.
+
+**5. Greetings in Arabic.**
+- **Morning window (weekdays):** added to the 20 welcome messages, written in Arabic:
+  - السلام عليكم  (As-salamu alaykum)
+  - صباح الخير  (Good morning)
+  - صباح النور  (Morning of light)
+  - أهلاً وسهلاً  (Welcome)
+  - بالتوفيق اليوم  (Good luck today)
+- **Finish window:** a new line under "How was your day?", picked at random like the morning
+  one (same all day, never the same two days in a row). 10 English + 5 Arabic:
+  - يعطيك العافية  (May God give you strength: said to someone finishing work)
+  - مع السلامة  (Goodbye)
+  - إلى اللقاء  (See you)
+  - تصبح على خير  (Good night)
+  - في أمان الله  (Go in God's safety)
+  - English, e.g. "Well done today.", "See you tomorrow!", "The quests will wait. Go rest."
+- Arabic uses the Segoe UI font that Windows already has: works offline, nothing to install.
+  It is shown right-to-left, as Arabic should be.
+
+**Size:** no effect on speed or file size; no data format change.
+**Tests:** time box arrows (all boxes, 23:xx), top bar without Undo/Redo, the log line,
+the new answer set (old answers still logged), message pools and no repeats.
 
 ## Phase 13: Comfort (v0.15)
 

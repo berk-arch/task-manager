@@ -6,19 +6,53 @@ What was asked and answered today lives in `store.daily` (never part of undo):
   end_day       the date the keys below belong to
   end_next      "HH:MM": ask (again) at this time;  "" = no more asks that day
   end_answered  True once Save (or an overtime button) was pressed that day
-  end_mood, end_note, end_overtime   the answer so far
+  end_mood, end_feel, end_note, end_overtime   the answer so far
+  end_msg_day, end_msg_idx   the day's farewell line
 """
 import os
 import re
+import random
 import datetime
 
 from .config import LOG_FILE
 
-MOODS = [("relaxing", "😴", "Relaxing"),
-         ("chill", "☕", "Chill"),
-         ("medium", "🙂", "Medium"),
-         ("high", "🔥", "High productive")]
-MOOD_KEYS = [m[0] for m in MOODS]
+# Productivity of the day, 5 steps (v0.14.1). Pick one.
+MOODS = [("very_slow", "😴", "Very slow"),
+         ("light", "☕", "Light"),
+         ("steady", "🙂", "Steady"),
+         ("productive", "💪", "Productive"),
+         ("very_productive", "🔥", "Very productive")]
+# The four answers of v0.14, so days answered with them are still logged correctly.
+OLD_MOODS = [("relaxing", "😴", "Relaxing"),
+             ("chill", "☕", "Chill"),
+             ("medium", "🙂", "Medium"),
+             ("high", "🔥", "High productive")]
+MOOD_KEYS = [m[0] for m in MOODS] + [m[0] for m in OLD_MOODS]
+# How you feel (optional).
+FEELINGS = [("good", "😊", "Good"),
+            ("okay", "😐", "Okay"),
+            ("tired", "😩", "Tired"),
+            ("stressed", "😤", "Stressed")]
+FEEL_KEYS = [f[0] for f in FEELINGS]
+
+# The line under "How was your day?": 10 English, 5 Arabic.
+FAREWELL = [
+    "Well done today.",
+    "See you tomorrow!",
+    "The quests will wait. Go rest.",
+    "Another day done. Nice work.",
+    "Time to switch off.",
+    "Good work. Safe trip home.",
+    "Every step counts, even the small ones.",
+    "Rest well, start fresh.",
+    "That's a wrap for today.",
+    "Thanks for showing up today.",
+    "يعطيك العافية",
+    "مع السلامة",
+    "إلى اللقاء",
+    "تصبح على خير",
+    "في أمان الله",
+]
 LATER_MIN = 30                  # "Later" asks again after this many minutes
 DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ENTRY_START = re.compile(r"^\d{4}-\d{2}-\d{2} ")   # a log entry starts with its date
@@ -68,7 +102,7 @@ def _today(daily, day):
     """Make `daily`'s end-of-day keys belong to `day` (clears an older day's answer)."""
     if daily.get("end_day") != day.isoformat():
         daily.update(end_day=day.isoformat(), end_next="", end_answered=False,
-                     end_mood="", end_note="", end_overtime="")
+                     end_mood="", end_feel="", end_note="", end_overtime="")
 
 
 def snooze(daily, day, now, minutes=LATER_MIN):
@@ -79,11 +113,12 @@ def snooze(daily, day, now, minutes=LATER_MIN):
     daily["end_next"] = hhmm(later.time()) if later.date() == day else ""
 
 
-def answer(daily, cfg, day, now, mood, note, overtime):
+def answer(daily, cfg, day, now, mood, note, overtime, feel=""):
     """Save (or an overtime button): keep the answer; with overtime, ask again at its time
     (18:45 for 19:30) unless that time has already passed."""
     _today(daily, day)
     daily.update(end_answered=True, end_mood=mood if mood in MOOD_KEYS else "",
+                 end_feel=feel if feel in FEEL_KEYS else "",
                  end_note=" ".join((note or "").split()), end_overtime=overtime or "")
     ask = ask_time_for(cfg, overtime) if overtime else ""
     later_today = ask and now.date() == day and now.time() < _t(ask, datetime.time(23, 59))
@@ -96,10 +131,33 @@ def log_path(data_file):
 
 
 def mood_text(mood):
-    for key, emoji, label in MOODS:
-        if key == mood:
+    """'🙂 Steady (3 of 5)'; an answer from v0.14 reads '☕ Chill (2 of 4)'."""
+    for scale in (MOODS, OLD_MOODS):
+        for i, (key, emoji, label) in enumerate(scale):
+            if key == mood:
+                return "%s %s (%d of %d)" % (emoji, label, i + 1, len(scale))
+    return ""
+
+
+def feel_text(feel):
+    for key, emoji, label in FEELINGS:
+        if key == feel:
             return "%s %s" % (emoji, label)
     return ""
+
+
+def is_arabic(text):
+    return any(0x0600 <= ord(ch) <= 0x06FF for ch in text)
+
+
+def farewell(daily, today, rng=random):
+    """The finish window's line: the same all day, never the previous day's. Updates `daily`."""
+    day, idx = today.isoformat(), daily.get("end_msg_idx", -1)
+    if daily.get("end_msg_day") == day and 0 <= idx < len(FAREWELL):
+        return FAREWELL[idx]
+    idx = rng.choice([i for i in range(len(FAREWELL)) if i != idx])
+    daily.update(end_msg_day=day, end_msg_idx=idx)
+    return FAREWELL[idx]
 
 
 def closed_on(quests, day):
@@ -119,17 +177,20 @@ def closed_on(quests, day):
 
 
 def build_entry(day, quests, focus_ids, arrived="", answered=False, mood="", note="",
-                overtime=""):
+                overtime="", feel=""):
     """The day's log entry as text (no trailing newline)."""
     closed = closed_on(quests, day)
     focus = [q for q in focus_ids if q in quests]
     done = sum(1 for q in focus if q in closed)
-    if not answered:
-        how = "(no answer)"
-    else:
-        how = mood_text(mood) or "(mood not given)"
     goal = "Focus: %d of %d done" % (done, len(focus)) if focus else "Focus: none picked"
-    lines = ["%s (%s)   %s   %s" % (day.isoformat(), DAY_ABBR[day.weekday()], how, goal)]
+    lines = ["%s (%s)   %s" % (day.isoformat(), DAY_ABBR[day.weekday()], goal)]
+    if not answered:
+        lines.append("  Productivity: (no answer)")
+    else:
+        how = "  Productivity: " + (mood_text(mood) or "(not given)")
+        if feel_text(feel):
+            how += "   Feeling: " + feel_text(feel)
+        lines.append(how)
     extra = []
     if arrived:
         extra.append("Arrived %s" % arrived)
@@ -159,6 +220,7 @@ def entry_for(store, day):
     return build_entry(day, store.quests, f["ids"], f["arrived"],
                        answered=mine and bool(d.get("end_answered")),
                        mood=d.get("end_mood", "") if mine else "",
+                       feel=d.get("end_feel", "") if mine else "",
                        note=d.get("end_note", "") if mine else "",
                        overtime=d.get("end_overtime", "") if mine else "")
 

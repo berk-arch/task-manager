@@ -65,7 +65,7 @@ class TestRules(unittest.TestCase):
 
     def test_save_stops_asking(self):
         d, daily = TODAY, {}
-        E.answer(daily, CFG, d, at(d, 16, 5), "chill", " lots  of\nmeetings ", "")
+        E.answer(daily, CFG, d, at(d, 16, 5), "light", " lots  of\nmeetings ", "")
         self.assertEqual(daily["end_next"], "")
         self.assertEqual(daily["end_note"], "lots of meetings")
         self.assertTrue(daily["end_answered"])
@@ -78,17 +78,17 @@ class TestRules(unittest.TestCase):
         self.assertEqual(daily["end_next"], "18:45")
         self.assertFalse(E.end_due(at(d, 18, 44), CFG, daily))
         self.assertTrue(E.end_due(at(d, 18, 45), CFG, daily))
-        E.answer(daily, CFG, d, at(d, 18, 45), "high", "", "21:00")    # the later one
+        E.answer(daily, CFG, d, at(d, 18, 45), "very_productive", "", "21:00")    # the later one
         self.assertEqual(daily["end_next"], "20:30")
-        E.answer(daily, CFG, d, at(d, 20, 31), "high", "", "21:00")    # final answer
+        E.answer(daily, CFG, d, at(d, 20, 31), "very_productive", "", "21:00")    # final answer
         self.assertEqual(daily["end_next"], "")
         self.assertEqual(daily["end_overtime"], "21:00")
 
     def test_end_day_early_skips_16_00(self):
         d, daily = TODAY, {}
-        E.answer(daily, CFG, d, at(d, 13, 0), "relaxing", "", "")       # 🌙 End day at 13:00
+        E.answer(daily, CFG, d, at(d, 13, 0), "very_slow", "", "")       # 🌙 End day at 13:00
         self.assertFalse(E.end_due(at(d, 16, 0), CFG, daily))
-        E.answer(daily, CFG, d, at(d, 13, 0), "relaxing", "", "19:30")  # ... unless overtime
+        E.answer(daily, CFG, d, at(d, 13, 0), "very_slow", "", "19:30")  # ... unless overtime
         self.assertTrue(E.end_due(at(d, 18, 45), CFG, daily))
 
     def test_daily_is_cleaned(self):
@@ -129,21 +129,22 @@ class TestLog(unittest.TestCase):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_entry_counts_and_lines(self):
-        text = self.entry(arrived="08:00", answered=True, mood="chill", note="lots of meetings",
+        text = self.entry(arrived="08:00", answered=True, mood="light", note="lots of meetings",
                           overtime="19:30")
         lines = text.splitlines()
-        self.assertEqual(lines[0], "2026-12-01 (Tue)   ☕ Chill   Focus: 2 of 3 done")
-        self.assertEqual(lines[1], "  Arrived 08:00   Overtime: until 19:30")
-        self.assertEqual(lines[2], "  Note: lots of meetings")
-        self.assertEqual(lines[3], "  Closed today:")
-        self.assertEqual(lines[4:], ["            Reply to supplier",          # oldest first
+        self.assertEqual(lines[0], "2026-12-01 (Tue)   Focus: 2 of 3 done")
+        self.assertEqual(lines[1], "  Productivity: ☕ Light (2 of 5)")
+        self.assertEqual(lines[2], "  Arrived 08:00   Overtime: until 19:30")
+        self.assertEqual(lines[3], "  Note: lots of meetings")
+        self.assertEqual(lines[4], "  Closed today:")
+        self.assertEqual(lines[5:], ["            Reply to supplier",          # oldest first
                                      "    [focus] Update the mounting bracket drawing",
                                      "    [focus] Order bolts"])
         self.assertNotIn("Old one", text)
 
     def test_no_answer_no_overtime_no_focus(self):
         text = self.entry()
-        self.assertIn("(no answer)", text.splitlines()[0])
+        self.assertEqual(text.splitlines()[1], "  Productivity: (no answer)")
         self.assertNotIn("Overtime", text)
         self.assertNotIn("Arrived", text)
         none = E.build_entry(self.d, {}, [])
@@ -152,14 +153,14 @@ class TestLog(unittest.TestCase):
 
     def test_rewritten_not_appended(self):
         E.write_entry(self.path, self.d - DAY, E.build_entry(self.d - DAY, self.quests, []))
-        E.write_entry(self.path, self.d, self.entry(answered=True, mood="medium"))
-        E.write_entry(self.path, self.d, self.entry(answered=True, mood="high", overtime="21:00"))
+        E.write_entry(self.path, self.d, self.entry(answered=True, mood="steady"))
+        E.write_entry(self.path, self.d, self.entry(answered=True, mood="very_productive", overtime="21:00"))
         with open(self.path, encoding="utf-8") as f:
             text = f.read()
         self.assertEqual(text.count("2026-12-01 (Tue)"), 1)
         self.assertEqual(text.count("2026-11-30 (Mon)"), 1)
-        self.assertIn("🔥 High productive", text)
-        self.assertNotIn("Medium", text)
+        self.assertIn("🔥 Very productive (5 of 5)", text)
+        self.assertNotIn("Steady", text)
         self.assertLess(text.index("2026-11-30"), text.index("2026-12-01"))   # newest at the bottom
         head, entries = E.split_entries(text)
         self.assertEqual((head, len(entries)), ("", 2))
@@ -168,7 +169,7 @@ class TestLog(unittest.TestCase):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("My work diary\n\n")
         E.write_entry(self.path, self.d, self.entry())
-        E.write_entry(self.path, self.d, self.entry(answered=True, mood="chill"))
+        E.write_entry(self.path, self.d, self.entry(answered=True, mood="light"))
         with open(self.path, encoding="utf-8") as f:
             text = f.read()
         self.assertTrue(text.startswith("My work diary\n\n2026-12-01"))
@@ -245,20 +246,20 @@ class TestFinishWindow(WindowCase):
         self.assertFalse(dlg.isModal())
         self.assertIn("Focus: 1 of 2 done", dlg.summary.text())
         self.assertFalse(dlg.btn_save.isEnabled())             # pick an answer first
-        QTest.mouseClick(dlg.mood_btns["chill"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["light"], LEFT)
         dlg.note.setText("lots of meetings")
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
         self.assertIsNone(self.w.end_dlg)
         text = self.log()
-        self.assertIn("☕ Chill   Focus: 1 of 2 done", text)
+        self.assertIn("Focus: 1 of 2 done\n  Productivity: ☕ Light (2 of 5)", text)
         self.assertIn("Arrived 08:15", text)
         self.assertIn("Note: lots of meetings", text)
         self.assertIn("[focus] Bracket drawing", text)
         self.assertNotIn("Overtime", text)
         self.assertFalse(self.w.check_day(at(self.day, 17, 0)))    # answered: not again
         with open(self.path, encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["daily"]["end_mood"], "chill")   # kept over a restart
+            self.assertEqual(json.load(f)["daily"]["end_mood"], "light")   # kept over a restart
 
     def test_later_comes_back_in_30_minutes(self):
         self.start_day()
@@ -274,24 +275,24 @@ class TestFinishWindow(WindowCase):
     def test_overtime_button(self):
         self.start_day()
         dlg = self.finish()
-        QTest.mouseClick(dlg.mood_btns["medium"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["steady"], LEFT)
         QTest.mouseClick(dlg.ot_btns["19:30"], LEFT)
         pump()
         self.assertIsNone(self.w.end_dlg)
         self.assertIn("Overtime: until 19:30", self.log())       # saved right away
         self.assertFalse(self.w.check_day(at(self.day, 18, 44)))
         dlg = self.finish(18, 45)
-        self.assertTrue(dlg.mood_btns["medium"].isChecked())     # the answer so far
+        self.assertTrue(dlg.mood_btns["steady"].isChecked())     # the answer so far
         self.assertFalse(dlg.ot_btns["19:30"].isEnabled())
         QTest.mouseClick(dlg.ot_btns["21:00"], LEFT)             # staying even later
         pump()
         dlg = self.finish(20, 30)
-        QTest.mouseClick(dlg.mood_btns["high"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["very_productive"], LEFT)
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
         text = self.log()
         self.assertEqual(text.count(self.day.isoformat()), 1)    # one entry, rewritten
-        self.assertIn("🔥 High productive", text)
+        self.assertIn("🔥 Very productive", text)
         self.assertIn("Overtime: until 21:00", text)
         self.assertFalse(self.w.check_day(at(self.day, 21, 0)))
 
@@ -303,7 +304,7 @@ class TestFinishWindow(WindowCase):
         dlg = self.finish(18, 45)
         self.assertTrue(dlg.btn_no_ot.isVisible())
         QTest.mouseClick(dlg.btn_no_ot, LEFT)
-        QTest.mouseClick(dlg.mood_btns["chill"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["light"], LEFT)
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
         self.assertNotIn("Overtime", self.log())
@@ -315,10 +316,10 @@ class TestFinishWindow(WindowCase):
         pump()
         dlg = self.w.end_dlg
         self.assertIsNotNone(dlg)
-        QTest.mouseClick(dlg.mood_btns["relaxing"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["very_slow"], LEFT)
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
-        self.assertIn("😴 Relaxing", self.log())
+        self.assertIn("😴 Very slow", self.log())
         self.assertFalse(self.w.check_day(at(self.day, 16, 0)))      # skipped the rest of the day
 
     def test_catch_up_on_next_start_that_evening(self):
@@ -342,14 +343,14 @@ class TestFinishWindow(WindowCase):
         self.w.check_day(at(self.day + DAY, 0, 1))
         text = self.log()
         self.assertIn(self.day.isoformat(), text)
-        self.assertIn("(no answer)   Focus: 1 of 2 done", text)
+        self.assertIn("Focus: 1 of 2 done\n  Productivity: (no answer)", text)
         self.assertIn("Arrived 08:15", text)
         self.assertEqual(self.s.focus["date"], (self.day + DAY).isoformat())
 
     def test_midnight_final_rewrite_adds_late_closes(self):
         self.start_day()
         dlg = self.finish()
-        QTest.mouseClick(dlg.mood_btns["chill"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["light"], LEFT)
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
         self.s.set_done(self.c, True)                             # closed after answering
@@ -358,7 +359,7 @@ class TestFinishWindow(WindowCase):
         self.w.check_day(at(self.day + DAY, 0, 1))
         text = self.log()
         self.assertEqual(text.count(self.day.isoformat()), 1)
-        self.assertIn("☕ Chill", text)
+        self.assertIn("☕ Light", text)
         self.assertIn("Write report", text)
 
     def test_switched_off(self):
@@ -371,11 +372,11 @@ class TestFinishWindow(WindowCase):
     def test_undo_never_brings_back_the_answer(self):
         self.start_day()
         dlg = self.finish()
-        QTest.mouseClick(dlg.mood_btns["chill"], LEFT)
+        QTest.mouseClick(dlg.mood_btns["light"], LEFT)
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
         self.w.undo()
-        self.assertEqual(self.s.daily["end_mood"], "chill")
+        self.assertEqual(self.s.daily["end_mood"], "light")
         self.assertFalse(self.w.check_day(at(self.day, 17, 0)))
 
 

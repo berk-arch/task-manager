@@ -116,9 +116,9 @@ SHORTCUTS = [
         ("Only while running", "Reminders missed while Questline was closed show up when it starts. "
                                "start_questline.bat can start it with Windows"),
     ]),
-    ("Daily focus (🎯 Focus button)", [
+    ("Daily focus (🎯 button)", [
         ("Morning window", "Opens at 08:30, or right after start if you open Questline later but "
-                           "before 10:00.  Once a day.  After 10:00 use the 🎯 Focus button"),
+                           "before 10:00.  Once a day.  After 10:00 use the 🎯 button"),
         ("Arrived at", "08:00 is selected; “Other time…” shows a time box.  On weekends it asks "
                        "the time straight away"),
         ("Pick quests", "Tick the quests for today (click anywhere on the row).  Yesterday's "
@@ -126,22 +126,23 @@ SHORTCUTS = [
                         "Locked quests are not listed"),
         ("Done / Later", "Done saves the list (Ctrl+Z undoes it).  Later keeps the list as it was "
                          "but saves the arrival time"),
-        ("🎯 Focus 2/5", "Top bar: how many of today's focus quests are done.  Click to change the "
+        ("🎯 2/5", "Top bar: how many of today's focus quests are done.  Click to change the "
                         "list; right-click → Focus settings (times, turn the window off)"),
         ("Midnight", "The focus list starts empty each day; unfinished picks are pre-ticked next "
                      "morning"),
     ]),
-    ("End of day (🌙 End day button)", [
+    ("End of day (🌙 button)", [
         ("How was your day?", "Opens at 16:00 (or when you start Questline later that evening).  "
-                              "Pick 😴 Relaxing, ☕ Chill, 🙂 Medium or 🔥 High productive, add a "
-                              "note if you like, then Save"),
+                              "Pick your productivity (😴 Very slow … 🔥 Very productive), and if "
+                              "you like how you feel and a note, then Save.  Click a "
+                              "feeling again to clear it"),
         ("Later", "Asks again in 30 minutes"),
         ("I'll leave at 19:30 / 21:00", "Overtime: saves your answer so far and asks again at "
                                         "18:45 / 20:30, so you can change it then"),
-        ("🌙 End day", "Top bar: answer now, e.g. when you leave early.  After Save it doesn't pop "
+        ("🌙", "Top bar (End day): answer now, e.g. when you leave early.  After Save it doesn't pop "
                       "up again that day.  Right-click → open the day log, or settings"),
         ("Day log", "questline_log.txt next to quests.json (opens in Notepad): one entry per "
-                    "day with your answer, focus done, arrival, overtime, note and the quests "
+                    "day with your productivity and feeling, focus done, arrival, overtime, note and the quests "
                     "closed.  Answering again updates the entry.  A day left unanswered is "
                     "logged as “no answer”"),
     ]),

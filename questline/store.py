@@ -206,7 +206,8 @@ DAILY_DEFAULTS = {"morning_asked": "",     # date the morning window was answere
                   "msg_day": "", "msg_kind": "", "msg_idx": -1,   # the day's greeting
                   # end of day (Phase 12, see endday.py): the finish window's state and answer
                   "end_day": "", "end_next": "", "end_answered": False,
-                  "end_mood": "", "end_note": "", "end_overtime": ""}
+                  "end_mood": "", "end_feel": "", "end_note": "", "end_overtime": "",
+                  "end_msg_day": "", "end_msg_idx": -1}
 
 
 def clean_daily(d):
@@ -225,8 +226,15 @@ def clean_daily(d):
         if parse_time(d.get(k)) is not None:
             out[k] = d[k]
     out["end_answered"] = d.get("end_answered") is True
-    if d.get("end_mood") in ("relaxing", "chill", "medium", "high"):
+    if d.get("end_mood") in ("very_slow", "light", "steady", "productive", "very_productive",
+                             "relaxing", "chill", "medium", "high"):      # the last 4: v0.14
         out["end_mood"] = d["end_mood"]
+    if d.get("end_feel") in ("good", "okay", "tired", "stressed"):
+        out["end_feel"] = d["end_feel"]
+    if parse_date(d.get("end_msg_day")) is not None:
+        out["end_msg_day"] = d["end_msg_day"]
+    if isinstance(d.get("end_msg_idx"), int) and not isinstance(d.get("end_msg_idx"), bool):
+        out["end_msg_idx"] = d["end_msg_idx"]
     if isinstance(d.get("end_note"), str):
         out["end_note"] = d["end_note"][:500]
     return out

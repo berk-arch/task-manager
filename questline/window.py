@@ -82,7 +82,6 @@ class MainWindow(QMainWindow):
         self.rem_win = ReminderWindow(self)
         self.tray = self.make_tray()    # None where Windows has no tray (or in tests)
         self.save()                     # writes the file in the current format right away
-        self.update_undo_buttons()
         self.refresh_all()
         self.center_view()
         self.timer = QTimer(self)
@@ -129,7 +128,6 @@ class MainWindow(QMainWindow):
         if not self.history.commit(self.store.snapshot(), key):
             return False
         self.save()
-        self.update_undo_buttons()
         return True
 
     def commit_desc(self):
@@ -185,11 +183,6 @@ class MainWindow(QMainWindow):
         else:
             self.cur = self.store.quests[self.selected]["chapter"]
         self.refresh_all()
-        self.update_undo_buttons()
-
-    def update_undo_buttons(self):
-        self.btn_undo.setEnabled(self.history.can_undo())
-        self.btn_redo.setEnabled(self.history.can_redo())
 
     def closeEvent(self, ev):
         self.flush_panel_edits()
@@ -418,26 +411,20 @@ class MainWindow(QMainWindow):
         self.filter_combo.setMinimumWidth(190)
         self.filter_combo.setToolTip("Highlight matching quests (others fade out)")
         self.filter_combo.activated.connect(self.on_filter_changed)
-        self.btn_undo = QPushButton("Undo")
-        self.btn_undo.setToolTip("Undo  (Ctrl+Z)")
-        self.btn_undo.clicked.connect(self.undo)
-        self.btn_redo = QPushButton("Redo")
-        self.btn_redo.setToolTip("Redo  (Ctrl+Y)")
-        self.btn_redo.clicked.connect(self.redo)
         b_quick = QPushButton("Quick add  (Ctrl+N)")
         b_quick.clicked.connect(self.quick_add)
         b_new = QPushButton("+ New quest")
         b_new.clicked.connect(self.new_quest_here)
-        self.btn_focus = QPushButton("🎯 Focus")
+        self.btn_focus = QPushButton("🎯")
         self.btn_focus.setObjectName("focusBtn")
-        self.btn_focus.setToolTip("Pick today's focus quests and your arrival time.  "
+        self.btn_focus.setToolTip("Focus: pick today's focus quests and your arrival time.  "
                                   "Right-click for focus settings")
         self.btn_focus.clicked.connect(lambda: self.open_focus())
         self.btn_focus.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.btn_focus.customContextMenuRequested.connect(self.focus_menu)
-        self.btn_end = QPushButton("🌙 End day")
+        self.btn_end = QPushButton("🌙")
         self.btn_end.setObjectName("focusBtn")
-        self.btn_end.setToolTip("How was your day? Writes today's entry in the day log.  "
+        self.btn_end.setToolTip("End day: how was your day? Writes today's entry in the day log.  "
                                 "Right-click for end of day settings")
         self.btn_end.clicked.connect(lambda: self.open_end())
         self.btn_end.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -461,7 +448,7 @@ class MainWindow(QMainWindow):
         for w in (t, self.chapter_label):
             tl.addWidget(w)
         tl.addStretch(1)
-        for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
+        for w in (self.filter_combo, self.overall_label,
                   self.overall_bar, b_quick, b_new, self.btn_focus, self.btn_end, b_mini, self.btn_calm,
                   self.btn_bell, b_help):
             tl.addWidget(w)
@@ -759,7 +746,7 @@ class MainWindow(QMainWindow):
     # ---- daily focus (Phase 11)
     def refresh_focus_button(self):
         done, total = self.store.focus_progress()
-        self.btn_focus.setText("🎯 Focus %d/%d" % (done, total) if total else "🎯 Focus")
+        self.btn_focus.setText("🎯 %d/%d" % (done, total) if total else "🎯")
 
     def new_day(self, today):
         """Start a new day if the saved one is older: the old day's log entry is written one
@@ -783,7 +770,6 @@ class MainWindow(QMainWindow):
         if self.new_day(now.date()):
             self.flush_panel_edits()
             self.history = History(self.store.snapshot())   # undo never brings back yesterday
-            self.update_undo_buttons()
             self.save()
             self.refresh_all()
         if self.focus_dlg is None and morning_due(now, self.settings.values, self.store.daily):
@@ -852,6 +838,7 @@ class MainWindow(QMainWindow):
         now = now or self.now_fn()
         self.new_day(now.date())
         dlg = EndDayDialog(self.store, self.settings, now)
+        self.save()                         # the day's farewell line is remembered
         dlg.finished.connect(lambda _r, d=dlg: self.end_answered(d))
         self.end_dlg = dlg
         dlg.show()
@@ -867,7 +854,8 @@ class MainWindow(QMainWindow):
         if dlg.action == "later":
             endday.snooze(d, dlg.day, now)
         else:
-            endday.answer(d, cfg, dlg.day, now, dlg.mood(), dlg.note.text(), dlg.overtime)
+            endday.answer(d, cfg, dlg.day, now, dlg.mood(), dlg.note.text(), dlg.overtime,
+                          dlg.feel())
             msg = "Day saved in the log book."
             if d["end_next"]:
                 msg = "Saved. Questline asks again at %s." % d["end_next"]

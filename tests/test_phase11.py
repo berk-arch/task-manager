@@ -64,9 +64,9 @@ class TestRules(unittest.TestCase):
         self.assertFalse(morning_due(at(d, 9, 0), dict(CFG, focus_on=False), {}))
 
     def test_message_pools(self):
-        self.assertEqual(len(WELCOME), 20)
+        self.assertEqual(len(WELCOME), 25)          # 20 English + 5 Arabic (v0.14.1)
         self.assertEqual(len(WEEKEND), 10)
-        self.assertEqual(len(set(WELCOME)), 20)
+        self.assertEqual(len(set(WELCOME)), 25)
 
     def test_greeting_same_all_day_never_twice_in_a_row(self):
         rng = random.Random(4)
@@ -226,7 +226,7 @@ class TestMorningWindow(WindowCase):
         self.assertEqual(self.s.focus["ids"], [self.c, self.a])           # picked order
         self.assertEqual(self.s.focus["arrived"], "08:00")
         self.assertFalse(self.w.check_day(at(dlg.now.date(), 9, 0)))      # asked today
-        self.assertEqual(self.w.btn_focus.text(), "🎯 Focus 0/2")
+        self.assertEqual(self.w.btn_focus.text(), "🎯 0/2")
         with open(self.path, encoding="utf-8") as f:
             saved = json.load(f)
         self.assertEqual(saved["focus"]["ids"], [self.c, self.a])

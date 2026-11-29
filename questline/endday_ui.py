@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, Q
                                QFrame)
 
 from .dialogs import TimeBox
-from .endday import MOODS, overtime_options, ask_time_for, closed_on, LATER_MIN
+from .endday import (MOODS, FEELINGS, overtime_options, ask_time_for, closed_on, LATER_MIN,
+                     farewell, is_arabic)
 from .focus_ui import long_day
 from .settings import end_times_ok
 
@@ -28,7 +29,7 @@ class EndDayDialog(QDialog):
         self.overtime = d.get("end_overtime", "") if mine else ""
         self.setObjectName("endDlg")
         self.setWindowTitle("Questline - end of day")
-        self.resize(500, 0)
+        self.resize(560, 0)
 
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 16)
@@ -36,6 +37,12 @@ class EndDayDialog(QDialog):
         hello = QLabel("How was your day?")
         hello.setObjectName("focusHello")
         v.addWidget(hello)
+        bye = farewell(d, self.day)
+        self.bye = QLabel(bye)
+        self.bye.setObjectName("byeLine")
+        if is_arabic(bye):                      # Arabic reads right to left
+            self.bye.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignAbsolute)
+        v.addWidget(self.bye)
         done, total = store.focus_progress() if store.focus["date"] == self.day.isoformat() else (0, 0)
         n = len(closed_on(store.quests, self.day))
         bits = [long_day(self.day)]
@@ -46,22 +53,30 @@ class EndDayDialog(QDialog):
         self.summary.setObjectName("muted")
         v.addWidget(self.summary)
 
-        # ---- the four answers
+        # ---- productivity (pick one) and feeling (optional)
+        v.addWidget(self.heading("Productivity"))
         grid = QGridLayout()
-        grid.setSpacing(8)
+        grid.setSpacing(6)
         self.moods = QButtonGroup(self)
         self.moods.setExclusive(True)
         self.mood_btns = {}
         for i, (key, emoji, label) in enumerate(MOODS):
-            b = QPushButton("%s  %s" % (emoji, label))
-            b.setObjectName("moodBtn")
-            b.setCheckable(True)
-            b.setMinimumHeight(44)
+            b = self.answer_button(emoji, label)
             self.moods.addButton(b)
             self.mood_btns[key] = b
             b.toggled.connect(self.update_buttons)
-            grid.addWidget(b, i // 2, i % 2)
+            grid.addWidget(b, 0, i)
         v.addLayout(grid)
+        v.addWidget(self.heading("How do you feel?  (optional)"))
+        frow = QGridLayout()
+        frow.setSpacing(6)
+        self.feel_btns = {}
+        for i, (key, emoji, label) in enumerate(FEELINGS):
+            b = self.answer_button(emoji, label)
+            b.toggled.connect(lambda on, k=key: self.on_feel(k, on))
+            self.feel_btns[key] = b
+            frow.addWidget(b, 0, i)
+        v.addLayout(frow)
 
         self.note = QLineEdit(d.get("end_note", "") if mine else "")
         self.note.setPlaceholderText("Note (optional), e.g. lots of meetings")
@@ -112,7 +127,32 @@ class EndDayDialog(QDialog):
         v.addLayout(foot)
         if mine and d.get("end_mood") in self.mood_btns:     # the answer so far
             self.mood_btns[d["end_mood"]].setChecked(True)
+        if mine and d.get("end_feel") in self.feel_btns:
+            self.feel_btns[d["end_feel"]].setChecked(True)
         self.update_buttons()
+
+    @staticmethod
+    def heading(text):
+        lab = QLabel(text)
+        lab.setStyleSheet("font-weight:700; margin-top:4px;")
+        return lab
+
+    def answer_button(self, emoji, label):
+        b = QPushButton("%s\n%s" % (emoji, label))
+        b.setObjectName("moodBtn")
+        b.setCheckable(True)
+        b.setMinimumHeight(54)
+        return b
+
+    def on_feel(self, key, on):
+        """Like radio buttons, but clicking the picked one again clears it (it's optional)."""
+        if on:
+            for k, b in self.feel_btns.items():
+                if k != key and b.isChecked():
+                    b.setChecked(False)
+
+    def feel(self):
+        return next((k for k, b in self.feel_btns.items() if b.isChecked()), "")
 
     def mood(self):
         return next((k for k, b in self.mood_btns.items() if b.isChecked()), "")

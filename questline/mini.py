@@ -304,7 +304,7 @@ class MiniWindow(QWidget):
         self.tab_all = QPushButton("All")
         self.tab_all.setToolTip("Every quest you can do right now")
         self.tab_focus = QPushButton("Focus")
-        self.tab_focus.setToolTip("Only today's focus quests (pick them with 🎯 Focus in the main window)")
+        self.tab_focus.setToolTip("Only today's focus quests (pick them with the 🎯 button in the main window)")
         tabs = QButtonGroup(self)
         for b, key in ((self.tab_all, "all"), (self.tab_focus, "focus")):
             b.setObjectName("miniTab")
