@@ -125,6 +125,7 @@ def migrate(data):
     # v1 -> v2: categories + waiting flags.   v2 -> v3: created / done_at timestamps.
     # v3 -> v4: due / due_time / importance.  v4 -> v5: jira / jira_url.
     # v5 -> v6: remind_at per quest, plus "reminded" (which reminders have already been shown).
+    # v6 -> v7: "focus" (today's focus list + arrival time) and "daily" (what was asked today).
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -176,8 +177,45 @@ def migrate(data):
     rem = data.get("reminded")
     data["reminded"] = ({k: v for k, v in rem.items() if isinstance(k, str) and isinstance(v, str)}
                         if isinstance(rem, dict) else {})
+    data["focus"] = clean_focus(data.get("focus"), quests)
+    data["daily"] = clean_daily(data.get("daily"))
     data["version"] = SCHEMA_VERSION
     return data
+
+
+def _id_list(v, quests):
+    out = []
+    for qid in v if isinstance(v, list) else []:
+        if isinstance(qid, str) and qid in quests and qid not in out:
+            out.append(qid)
+    return out
+
+
+def clean_focus(f, quests):
+    """Today's focus list: {date, ids (in picked order), arrived 'HH:MM', carry (yesterday's
+    unfinished picks, pre-ticked in the next morning window)}. Unknown quests are dropped."""
+    f = f if isinstance(f, dict) else {}
+    date = f.get("date") if parse_date(f.get("date")) is not None else ""
+    arrived = f.get("arrived") if parse_time(f.get("arrived")) is not None else ""
+    return {"date": date or "", "ids": _id_list(f.get("ids"), quests),
+            "arrived": arrived or "", "carry": _id_list(f.get("carry"), quests)}
+
+
+DAILY_DEFAULTS = {"morning_asked": "",     # date the morning window was answered (Done / Later)
+                  "msg_day": "", "msg_kind": "", "msg_idx": -1}   # the day's greeting
+
+
+def clean_daily(d):
+    d = d if isinstance(d, dict) else {}
+    out = dict(DAILY_DEFAULTS)
+    for k in ("morning_asked", "msg_day"):
+        if parse_date(d.get(k)) is not None:
+            out[k] = d[k]
+    if d.get("msg_kind") in ("weekday", "weekend"):
+        out["msg_kind"] = d["msg_kind"]
+    if isinstance(d.get("msg_idx"), int) and not isinstance(d.get("msg_idx"), bool):
+        out["msg_idx"] = d["msg_idx"]
+    return out
 
 
 class Store:
@@ -189,6 +227,8 @@ class Store:
         self.quests = {}
         self.categories = []
         self.reminded = {}          # reminder key -> when it was shown (never part of undo)
+        self.focus = clean_focus(None, {})      # today's focus list (part of undo)
+        self.daily = dict(DAILY_DEFAULTS)       # what was asked today (never part of undo)
         self.load_warning = ""      # shown to the user once after start-up
         self.load()
 
@@ -222,9 +262,13 @@ class Store:
 
     def load_state(self, data):
         has_reminded = "reminded" in data   # undo snapshots leave it out: keep what was shown
+        has_daily = "daily" in data
         data = migrate(data)
         if has_reminded:
             self.reminded = data["reminded"]
+        if has_daily:
+            self.daily = data["daily"]
+        self.focus = data["focus"]
         self.chapters = data["chapters"]
         self.quests = {q["id"]: q for q in data["quests"]}
         self.categories = [dict(c) for c in data["categories"]]
@@ -232,13 +276,16 @@ class Store:
 
     def to_dict(self, with_reminded=True):
         d = {"version": SCHEMA_VERSION, "categories": self.categories,
-             "chapters": self.chapters, "quests": list(self.quests.values())}
+             "chapters": self.chapters, "quests": list(self.quests.values()),
+             "focus": self.focus}
         if with_reminded:
             d["reminded"] = self.reminded
+            d["daily"] = self.daily
         return d
 
     def snapshot(self):
-        """Undo state. Leaves out which reminders were shown, so undo never shows one again."""
+        """Undo state. Leaves out which reminders were shown and what was asked today, so undo
+        never shows one again."""
         return json.dumps(self.to_dict(with_reminded=False), sort_keys=True, ensure_ascii=False)
 
     def mark_reminded(self, keys, now=None):
@@ -719,6 +766,45 @@ class Store:
                 out.append((t, qid))
         out.sort(reverse=True)
         return [qid for _, qid in out]
+
+    # ---- daily focus (Phase 11)
+    def roll_day(self, today):
+        """Start a new day's focus list if the saved one is from an earlier day. Its unfinished
+        quests become `carry` (pre-ticked next morning); if nothing was picked that day, the
+        older carry is kept. Returns True when the day changed. Only rolls forward: if the
+        clock goes back, today's list is kept."""
+        f, day = self.focus, today.isoformat()
+        if f["date"] >= day:
+            return False
+        open_ = lambda ids: [q for q in ids if q in self.quests and not self.quests[q]["done"]]
+        carry = open_(f["ids"]) if f["ids"] else open_(f["carry"])
+        self.focus = {"date": day, "ids": [], "arrived": "", "carry": carry}
+        return True
+
+    def focus_ids(self):
+        return [q for q in self.focus["ids"] if q in self.quests]
+
+    def focus_progress(self):
+        ids = self.focus_ids()
+        return sum(1 for q in ids if self.quests[q]["done"]), len(ids)
+
+    def set_focus(self, ids, arrived=None):
+        out = []
+        for q in ids:
+            if q in self.quests and q not in out:
+                out.append(q)
+        self.focus["ids"] = out
+        if arrived is not None:
+            self.set_arrived(arrived)
+
+    def set_arrived(self, hhmm):
+        if hhmm and parse_time(hhmm) is None:
+            raise ValueError("not a time: %r" % hhmm)
+        self.focus["arrived"] = hhmm or ""
+
+    def add_to_focus(self, qid):
+        if qid in self.quests and qid not in self.focus["ids"]:
+            self.focus["ids"].append(qid)
 
     def set_done(self, qid, done):
         q = self.quests[qid]

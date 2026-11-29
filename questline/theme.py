@@ -149,4 +149,12 @@ QPushButton#foldBtn:hover {{ color:{TEXT}; background:{CARD}; }}
 #detail QListWidget#taskList {{ background:transparent; border:0; }}
 QCheckBox#miniTick {{ font-size:11px; color:{MUTED}; spacing:5px; }}
 QCheckBox#miniTick::indicator {{ width:13px; height:13px; }}
+QPushButton#miniTab {{ padding:3px 12px; border-radius:6px; font-size:12px; color:{MUTED}; }}
+QPushButton#miniTab:checked {{ color:{BLUE}; border-color:{BLUE}; background:{CARD}; font-weight:700; }}
+#focusDlg QTreeWidget::indicator {{ width:15px; height:15px; border:1.5px solid #5a6676;
+    border-radius:4px; background:{BG}; }}
+#focusDlg QTreeWidget::indicator:checked {{ background:{BLUE}; border-color:{BLUE}; }}
+#focusDlg QTreeWidget::indicator:hover {{ border-color:{TEAL}; }}
+QLabel#focusHello {{ font-size:18px; font-weight:700; color:{AMBER}; }}
+QPushButton#focusBtn {{ padding:8px 12px; }}
 """

@@ -116,11 +116,27 @@ SHORTCUTS = [
         ("Only while running", "Reminders missed while Questline was closed show up when it starts. "
                                "start_questline.bat can start it with Windows"),
     ]),
+    ("Daily focus (🎯 Focus button)", [
+        ("Morning window", "Opens at 08:30, or right after start if you open Questline later but "
+                           "before 10:00.  Once a day.  After 10:00 use the 🎯 Focus button"),
+        ("Arrived at", "08:00 is selected; “Other time…” shows a time box.  On weekends it asks "
+                       "the time straight away"),
+        ("Pick quests", "Tick the quests for today (click anywhere on the row).  Yesterday's "
+                        "unfinished ones are already ticked.  Type in the filter box to find one"),
+        ("Done / Later", "Done saves the list (Ctrl+Z undoes it).  Later keeps the list as it was "
+                         "but saves the arrival time"),
+        ("🎯 Focus 2/5", "Top bar: how many of today's focus quests are done.  Click to change the "
+                        "list; right-click → Focus settings (times, turn the window off)"),
+        ("Midnight", "The focus list starts empty each day; unfinished picks are pre-ticked next "
+                     "morning"),
+    ]),
     ("Mini window (Ctrl+M or the “Mini” button)", [
         ("What it shows", "Every quest you can do right now (not locked, not done), most urgent first"),
         ("Tick the box", "Complete the quest  (Ctrl+Z undoes it, in either window)"),
         ("Double-click a quest", "Open it on the map in the main window"),
-        ("Type + Enter at the top", "Quick add to the Inbox"),
+        ("All  |  Focus", "Tabs: every quest you can do now, or only today's focus (done ones stay, "
+                          "ticked and dimmed).  The tab is remembered"),
+        ("Type + Enter at the top", "Quick add to the Inbox (on the Focus tab: also to today's focus)"),
         ("Hide waiting (tick)", "Leave out quests that need input from someone else.  The header "
                                 "shows how many are hidden.  Remembered"),
         ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),

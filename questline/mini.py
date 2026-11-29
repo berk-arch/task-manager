@@ -6,7 +6,8 @@ from PySide6.QtCore import Qt, QTimer, QPointF, QRectF
 from PySide6.QtGui import (QKeySequence, QShortcut, QGuiApplication, QPainter, QFontMetrics,
                            QFontMetricsF, QColor)
 from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                               QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy)
+                               QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy,
+                               QButtonGroup)
 
 from .config import IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
 from .settings import fit_on_screen
@@ -298,6 +299,23 @@ class MiniWindow(QWidget):
         body = QVBoxLayout()
         body.setContentsMargins(10, 8, 10, 4)
         body.setSpacing(6)
+        trow = QHBoxLayout()                    # All | Focus
+        trow.setSpacing(4)
+        self.tab_all = QPushButton("All")
+        self.tab_all.setToolTip("Every quest you can do right now")
+        self.tab_focus = QPushButton("Focus")
+        self.tab_focus.setToolTip("Only today's focus quests (pick them with 🎯 Focus in the main window)")
+        tabs = QButtonGroup(self)
+        for b, key in ((self.tab_all, "all"), (self.tab_focus, "focus")):
+            b.setObjectName("miniTab")
+            b.setCheckable(True)
+            tabs.addButton(b)
+            b.clicked.connect(lambda _=False, key=key: self.set_tab(key))
+            trow.addWidget(b)
+        tabs.setExclusive(True)
+        (self.tab_focus if self.settings.get("mini_tab") == "focus" else self.tab_all).setChecked(True)
+        trow.addStretch(1)
+        body.addLayout(trow)
         self.quick = QLineEdit()
         self.quick.setPlaceholderText("Quick add to Inbox... (Enter)")
         self.quick.returnPressed.connect(self.quick_add)
@@ -387,6 +405,15 @@ class MiniWindow(QWidget):
             r.hide()
             r.deleteLater()
         self.rows = []
+        focus_tab = self.settings.get("mini_tab") == "focus"
+        f_done, f_total = self.store.focus_progress()
+        self.tab_focus.setText("Focus %d/%d" % (f_done, f_total) if f_total else "Focus")
+        self.hide_wait.setVisible(not focus_tab)
+        self.quick.setPlaceholderText("Quick add to Inbox + today's focus... (Enter)" if focus_tab
+                                      else "Quick add to Inbox... (Enter)")
+        if focus_tab:
+            self.refresh_focus(f_done, f_total)
+            return
         ids = self.store.next_quests()
         hidden = 0
         if self.settings.get("mini_hide_waiting"):
@@ -439,6 +466,46 @@ class MiniWindow(QWidget):
                 more.clicked.connect(self.expand_done)
                 self.add_row(self.done_layout, more)
 
+    def refresh_focus(self, done, total):
+        """Focus tab: today's picks in the order picked; finished ones stay, ticked and dimmed."""
+        st = self.store
+        ids = st.focus_ids()
+        open_ = [qid for qid in ids if not st.quests[qid]["done"]]
+        items = [(qid, False) for qid in open_] + [(qid, True) for qid in ids if st.quests[qid]["done"]]
+        self.count.setText("Focus: %d of %d done" % (done, total) if total else "No focus yet")
+        self.count.setToolTip("")
+        size = self.settings.get("mini_rows")
+        self.pages = max(1, (len(items) + size - 1) // size)
+        self.page = min(max(self.page, 0), self.pages - 1)
+        if not items:
+            empty = QLabel("No focus quests picked for today.")
+            empty.setObjectName("muted")
+            empty.setWordWrap(True)
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.add_row(self.list_layout, empty)
+            pick = QPushButton("🎯 Pick today's focus")
+            pick.clicked.connect(lambda: self.main.open_focus())
+            self.add_row(self.list_layout, pick)
+        elif not open_:
+            yay = QLabel("All focus quests done. Nice work!")
+            yay.setStyleSheet("color:%s; font-weight:600; padding:4px 8px;" % TEAL)
+            yay.setWordWrap(True)
+            self.add_row(self.list_layout, yay)
+        for qid, is_done in items[self.page * size:(self.page + 1) * size]:
+            self.add_row(self.list_layout, DoneRow(self, qid) if is_done else MiniRow(self, qid))
+        self.pager.setVisible(self.pages > 1)
+        self.page_label.setText("%d / %d" % (self.page + 1, self.pages))
+        self.btn_prev.setEnabled(self.page > 0)
+        self.btn_next.setEnabled(self.page < self.pages - 1)
+        self.done_head.setVisible(False)        # the tab already shows what got done
+        self.done_box.setVisible(False)
+
+    def set_tab(self, key):
+        if self.settings.get("mini_tab") != key:
+            self.page = 0
+        (self.tab_focus if key == "focus" else self.tab_all).setChecked(True)
+        self.set_option("mini_tab", key)
+
     def add_row(self, layout, widget):
         layout.addWidget(widget)
         self.rows.append(widget)
@@ -475,10 +542,13 @@ class MiniWindow(QWidget):
         t = self.quick.text().strip()
         if not t:
             return
-        self.store.add_to_inbox(t)
+        qid = self.store.add_to_inbox(t)
+        focus_tab = self.settings.get("mini_tab") == "focus"
+        if focus_tab:
+            self.store.add_to_focus(qid)
         self.quick.clear()
         self.main.schedule_refresh()
-        self.show_toast("Added to Inbox")
+        self.show_toast("Added to Inbox and today's focus" if focus_tab else "Added to Inbox")
 
     def show_toast(self, text):
         fm = QFontMetrics(self.toast.font())

@@ -32,6 +32,12 @@ DEFAULTS = {
     "reminder_popup": True,     # also open the Reminders window (besides the Windows notification)
     "close_to_tray": True,      # closing the window keeps Questline running in the tray
     "tray_hint_shown": False,
+    # daily focus (Phase 11)
+    "focus_on": True,           # the morning window opens by itself
+    "focus_ask_time": "08:30",  # ... at this time if Questline is running
+    "focus_ask_until": "10:00", # ... or right after start, if started before this time
+    "arrive_default": "08:00",  # the arrival time button in the morning window
+    "mini_tab": "all",          # mini window tab: "all" or "focus"
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -76,13 +82,18 @@ class Settings:
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
                   "chapters_folded", "mini_hide_waiting",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
-                  "reminder_popup", "close_to_tray", "tray_hint_shown"):
+                  "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on"):
             v[k] = bool(v[k])
-        for k in ("morning_time", "summary_time", "work_start", "work_end"):
+        for k in ("morning_time", "summary_time", "work_start", "work_end",
+                  "focus_ask_time", "focus_ask_until", "arrive_default"):
             if not _valid_time(v[k]):
                 v[k] = DEFAULTS[k]
         if v["remind_before_min"] not in BEFORE_MIN_CHOICES:
             v["remind_before_min"] = DEFAULTS["remind_before_min"]
+        if v["mini_tab"] not in ("all", "focus"):
+            v["mini_tab"] = "all"
+        if v["focus_ask_until"] <= v["focus_ask_time"]:
+            v["focus_ask_time"], v["focus_ask_until"] = DEFAULTS["focus_ask_time"], DEFAULTS["focus_ask_until"]
         if v["work_end"] <= v["work_start"]:
             v["work_start"], v["work_end"] = DEFAULTS["work_start"], DEFAULTS["work_end"]
 

@@ -33,6 +33,8 @@ from .reminders_ui import ReminderWindow, ReminderSettingsDialog
 from .help import show_help
 from .dialogs import ask_deadline, ask_reminder, quick_dates
 from .templates import TEMPLATES
+from .focus import morning_due
+from .focus_ui import FocusDialog, FocusSettingsDialog
 
 
 class MainWindow(QMainWindow):
@@ -41,6 +43,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Questline %s" % VERSION)
         self.setWindowIcon(app_icon())
         self._quitting = False          # True while "Quit" really closes (not just to the tray)
+        self._closed = False            # really closed: late timers must do nothing
         self.resize(1280, 780)
         self.store = Store(data_file)
         self.settings = Settings(os.path.join(os.path.dirname(os.path.abspath(data_file)), SETTINGS_FILE))
@@ -59,6 +62,8 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._save_failed = False
         self.filter_cat = ""
+        self.focus_dlg = None           # the morning window while it is open
+        self.store.roll_day(datetime.date.today())  # a new day: empty focus list, carry the rest
         self.history = History(self.store.snapshot())
         self.desc_timer = QTimer(self)  # notes are saved after a short pause in typing
         self.desc_timer.setSingleShot(True)
@@ -85,6 +90,10 @@ class MainWindow(QMainWindow):
         self.remind_timer.timeout.connect(self.check_reminders)
         self.remind_timer.start(20 * 1000)
         QTimer.singleShot(1500, self.check_reminders)   # missed while closed: shown at start-up
+        self.day_timer = QTimer(self)       # midnight reset and the 08:30 morning window
+        self.day_timer.timeout.connect(self.check_day)
+        self.day_timer.start(30 * 1000)
+        QTimer.singleShot(1200, self.check_day)         # started before 10:00: ask right away
 
     # ---- saving / undo / redo
     def save(self):
@@ -202,12 +211,16 @@ class MainWindow(QMainWindow):
         self.save_retry.stop()
         self.clock.stop()
         self.remind_timer.stop()
+        self.day_timer.stop()
+        if self.focus_dlg is not None:
+            self.focus_dlg.close()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()
         self.rem_win.close()
         if self.tray is not None:
             self.tray.hide()
+        self._closed = True
         super().closeEvent(ev)
         if self._quitting and self.tray is not None:
             QTimer.singleShot(0, QApplication.instance().quit)
@@ -408,6 +421,13 @@ class MainWindow(QMainWindow):
         b_quick.clicked.connect(self.quick_add)
         b_new = QPushButton("+ New quest")
         b_new.clicked.connect(self.new_quest_here)
+        self.btn_focus = QPushButton("🎯 Focus")
+        self.btn_focus.setObjectName("focusBtn")
+        self.btn_focus.setToolTip("Pick today's focus quests and your arrival time.  "
+                                  "Right-click for focus settings")
+        self.btn_focus.clicked.connect(lambda: self.open_focus())
+        self.btn_focus.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.btn_focus.customContextMenuRequested.connect(self.focus_menu)
         b_mini = QPushButton("Mini")
         b_mini.setToolTip("Always-on-top list of your next quests  (Ctrl+M)")
         b_mini.clicked.connect(self.toggle_mini)
@@ -428,7 +448,8 @@ class MainWindow(QMainWindow):
             tl.addWidget(w)
         tl.addStretch(1)
         for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, b_mini, self.btn_calm, self.btn_bell, b_help):
+                  self.overall_bar, b_quick, b_new, self.btn_focus, b_mini, self.btn_calm,
+                  self.btn_bell, b_help):
             tl.addWidget(w)
         root.addWidget(top)
 
@@ -715,10 +736,78 @@ class MainWindow(QMainWindow):
         self.overall_label.setText("Overall %d%%" % (100 * done / total if total else 0))
         ch = self.store.chapter(self.cur)
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
+        self.refresh_focus_button()
         if self.mini is not None:
             self.mini.refresh()
         if getattr(self, "rem_win", None) is not None:
             self.rem_win.prune()
+
+    # ---- daily focus (Phase 11)
+    def refresh_focus_button(self):
+        done, total = self.store.focus_progress()
+        self.btn_focus.setText("🎯 Focus %d/%d" % (done, total) if total else "🎯 Focus")
+
+    def check_day(self, now=None):
+        """Every 30 s and at start-up: start a new day after midnight, and open the morning
+        window at 08:30 (or right after start, until 10:00) once a day."""
+        if self._closed:
+            return False
+        now = now or datetime.datetime.now()
+        if self.store.roll_day(now.date()):
+            self.flush_panel_edits()
+            self.history = History(self.store.snapshot())   # undo never brings back yesterday
+            self.update_undo_buttons()
+            self.save()
+            self.refresh_all()
+        if self.focus_dlg is None and morning_due(now, self.settings.values, self.store.daily):
+            self.open_focus(now)
+            return True
+        return False
+
+    def open_focus(self, now=None):
+        """The morning window: greeting, arrival time and today's focus picker."""
+        if self.focus_dlg is not None:
+            self.focus_dlg.show()
+            self.focus_dlg.raise_()
+            self.focus_dlg.activateWindow()
+            return self.focus_dlg
+        self.flush_panel_edits()
+        now = now or datetime.datetime.now()
+        self.store.roll_day(now.date())
+        dlg = FocusDialog(self.store, self.settings, now)
+        dlg.finished.connect(lambda result, d=dlg: self.focus_answered(d, bool(result)))
+        self.focus_dlg = dlg
+        self.save()                         # the day's greeting is remembered
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        return dlg
+
+    def focus_answered(self, dlg, done):
+        if dlg is not self.focus_dlg:
+            return
+        self.focus_dlg = None
+        self.store.daily["morning_asked"] = dlg.now.date().isoformat()
+        if done:
+            self.store.set_focus(dlg.picked_ids(), dlg.arrival())
+            n = len(dlg.picked_ids())
+            self.statusBar().showMessage("Today's focus: %d quest%s." % (n, "" if n == 1 else "s"), 4000)
+        else:
+            self.store.set_arrived(dlg.arrival())
+        self.commit()
+        self.save()                         # "asked today" is saved even when nothing else changed
+        self.refresh_all()
+        dlg.deleteLater()
+
+    def focus_menu(self, pos):
+        m = QMenu(self)
+        m.addAction("Pick today's focus...", lambda: self.open_focus())
+        m.addAction("Focus settings...", self.focus_settings)
+        m.exec(self.btn_focus.mapToGlobal(pos))
+
+    def focus_settings(self):
+        if FocusSettingsDialog(self.settings, self).exec():
+            self.statusBar().showMessage("Focus settings saved.", 3000)
 
     # ---- mini window
     def toggle_mini(self):

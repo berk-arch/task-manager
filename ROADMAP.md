@@ -178,7 +178,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
 | 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
-| 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) | High | v0.13 |
+| 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
 | 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button | High | v0.14 |
 | 13 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.15 |
 | 14 | Calendar view | Low | v0.16 |
@@ -550,7 +550,19 @@ Built as planned below, with these details:
 and undo, task colours by state, chapter drag order with Inbox/Loose fixed, folding remembered,
 the mini tick filters and counts correctly.
 
-## Phase 11: Daily focus and arrival time (v0.13, format v7)
+## Done: v0.13, Phase 11: Daily focus and arrival time (format v7)
+
+Built as planned below. Notes from building it:
+- New modules: `questline/focus.py` (time rules and the 30 messages, no Qt) and
+  `questline/focus_ui.py` (the morning window and Focus settings).
+- `quests.json` gets `focus` (part of undo) and `daily` (what was asked today, kept out of undo,
+  like `reminded`).
+- The morning window is not modal: you can look at the map while it is open. It stays on top.
+- The day only rolls forward: if the PC clock goes back, today's list is kept.
+- The undo history starts fresh at midnight, so Ctrl+Z never brings back yesterday's list.
+- Focus settings: right-click the 🎯 Focus button.
+- 19 new tests (202 in total).
+
 
 Each morning Questline greets you, asks when you arrived, and asks which open quests you want
 to get done today. Your picks show on a new **Focus** tab in the mini window.
