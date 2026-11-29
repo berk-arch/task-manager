@@ -177,7 +177,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
-| 10 | Wider cards, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" | High | v0.12 |
+| 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" | High | v0.12 |
 | 11 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.13 |
 | 12 | Calendar view | Low | v0.14 |
 | 13 | Milestones and a milestone timeline | Medium | v0.15 |
@@ -196,7 +196,7 @@ Why this order:
   - **dependencies across chapters** are high priority, so they become the next phase (9);
   - **milestones and a chart** come after the calendar (13): the chart reuses the calendar's
     date handling, and the milestone flag is a small format change best done once, late.
-- **New requests (2026-11-29, after v0.11):** wider cards, tasks in their own boxes, renaming and
+- **New requests (2026-11-29, after v0.11):** a bigger title box in the panel, tasks in their own boxes, renaming and
   reordering tasks and chapters, and a "hide waiting" tick in the mini window. These are everyday
   annoyances, so they become the next phase (10) together with the fold-away chapter list, which
   was waiting in Comfort. The rest of Comfort moves to Phase 11. Milestone chart: **timeline** chosen.
@@ -482,15 +482,12 @@ This lets any quest wait for any other quest, in any chapter (Inbox and Loose in
 
 ## Phase 10: Everyday editing (v0.12) - high priority
 
-**Wider cards (twice as wide)**
-- Cards go from 150 to **300 px wide** (height unchanged), so a typical title fits on one or two
-  lines at full size instead of shrinking or ending in "…". The 3-line auto-fit stays for very
-  long titles.
-- **Existing maps are re-spaced once, automatically,** so wider cards don't overlap: each card
-  moves right far enough to keep the same gap to its neighbours as before. Arrows, dots and
-  side quests follow. This is marked in the file as **data format v7** (upgraded automatically,
-  with a `quests.json.v6.bak` copy, like before). Templates, new-quest placement, paste and
-  Alt-snap use the new width.
+**Bigger title box in the panel** (the quest name at the top of the right-hand panel)
+- Today it is a single line that only shows about 25 characters of a title at a time.
+- It becomes a **wrapping box that grows to fit the title: up to 3 lines** (then it scrolls),
+  so an average title is fully visible, about twice as much text as now or more. Same font,
+  same place. Enter saves (no line breaks in titles), Esc undoes the typing, as now.
+- **The map cards stay exactly as they are.** No data format change.
 
 **Tasks (the checklist under a quest), in their own boxes**
 - Each task is a **small rounded box** with its own colour (a slate-blue fill, different from
@@ -518,7 +515,7 @@ This lets any quest wait for any other quest, in any chapter (Inbox and Loose in
   "Needs input from someone else" leave the to-do list; the header then says
   "N to do · M waiting hidden" so they're not forgotten. Remembered in settings.json.
 
-**Tests:** re-spacing keeps gaps and never overlaps, v6 → v7 upgrade, task rename / drag / keys
+**Tests:** the title box grows with the title and saves on Enter / leaving it, task rename / drag / keys
 and undo, task colours by state, chapter drag order with Inbox/Loose fixed, folding remembered,
 the mini tick filters and counts correctly.
 
@@ -546,8 +543,8 @@ A second way to look at the same quests, by date instead of by dependency.
 ## Phase 13: Milestones and a milestone timeline (v0.15)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v8 (`milestone: false`), upgraded
-  automatically like before, with a `.v7.bak` copy.
+  cards get a small diamond mark on the map. Data format v7 (`milestone: false`), upgraded
+  automatically like before, with a `.v6.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
