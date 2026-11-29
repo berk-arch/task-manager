@@ -16,7 +16,7 @@ if os.path.isdir(r"C:\Windows\Fonts"):
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from PySide6.QtCore import Qt, QPoint                         # noqa: E402
+from PySide6.QtCore import Qt                                 # noqa: E402
 from PySide6.QtGui import QFontMetricsF                       # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
 from PySide6.QtWidgets import QApplication, QInputDialog      # noqa: E402

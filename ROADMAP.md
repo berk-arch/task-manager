@@ -179,7 +179,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
 | 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
 | 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
-| 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button | High | v0.14 |
+| 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
 | 13 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.15 |
 | 14 | Calendar view | Low | v0.16 |
 | 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
@@ -642,7 +642,29 @@ to get done today. Your picks show on a new **Focus** tab in the mini window.
 9. Weekend hero spotted. What time did you start?
 10. Let's keep it short so you can enjoy the weekend. Arrival time?
 
-## Phase 12: End of day and overtime (v0.14)
+## Done: v0.14, Phase 12: End of day and overtime
+
+Built as planned below. Notes from building it:
+- New modules: `questline/endday.py` (time rules and the log book, no Qt) and
+  `questline/endday_ui.py` (the finish window and End of day settings).
+- No data format change: what was asked and answered today goes in `daily` in quests.json
+  (kept out of undo, so Ctrl+Z never brings back or removes an answer). Files from v0.13
+  open as they are.
+- **The overtime buttons save at once** and close the window (your answer so far is
+  logged). When it comes back, the overtime you picked is greyed out, the later one can still
+  be picked, and **No overtime** clears it if you leave on time after all.
+- **Save needs an answer** (one of the four), unless you picked overtime.
+- Closing the window with ✕ counts as **Later** (asks again in 30 minutes).
+- **The day's entry is written one last time at midnight** (or on the first start of a later
+  day), so quests you close after answering are still listed. Unanswered days say
+  "(no answer)". Days Questline never ran on get no entry.
+- The on/off switch only stops the pop-ups and the "no answer" entries; 🌙 End day still
+  works and still writes the log.
+- If the log was edited by hand into something that isn't UTF-8, it is kept aside as
+  `questline_log.broken-<date>.txt` and a new one is started (git-ignored too).
+- Right-click 🌙 End day: answer now, open the day log in Notepad, or End of day settings.
+- The top bar needs about 1,510 px of width now (it was about 1,410 px).
+- 22 new tests (226 in total).
 
 At the end of the day Questline asks how the day went and writes a short entry to a log file.
 If you're staying late, it asks again later instead.

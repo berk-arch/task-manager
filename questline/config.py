@@ -1,6 +1,6 @@
 """Constants shared by the data layer and the UI (no Qt imports here)."""
 
-VERSION = "0.13.1"
+VERSION = "0.14"
 SCHEMA_VERSION = 7          # bump when the layout of quests.json changes (see store.migrate)
 
 # Importance levels (index is what is stored in quests.json)
@@ -14,6 +14,7 @@ JIRA_SUFFIX = "| J"          # shown after the title of a Jira quest (never save
 MINI_ROW_CHOICES = (5, 7, 10, 15)
 MINI_OPACITY_CHOICES = (100, 90, 80, 70, 60)
 SETTINGS_FILE = "settings.json"     # window positions & options; never quest data
+LOG_FILE = "questline_log.txt"      # the day log book (Phase 12); personal, git-ignored
 
 NODE_W, NODE_H = 150, 64
 GRID = 10

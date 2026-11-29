@@ -34,6 +34,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `map_items.py`: the quest map.
   - `editors.py`: the title box and the task / chapter lists.
   - `focus.py` + `focus_ui.py`: daily focus.
+  - `endday.py` + `endday_ui.py`: end of day and the day log (`questline_log.txt`).
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
   - `help.py`: the F1 window. Add new shortcuts there.

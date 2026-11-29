@@ -38,6 +38,13 @@ DEFAULTS = {
     "focus_ask_until": "10:00", # ... or right after start, if started before this time
     "arrive_default": "08:00",  # the arrival time button in the morning window
     "mini_tab": "all",          # mini window tab: "all" or "focus"
+    # end of day (Phase 12)
+    "end_on": True,             # the finish window opens by itself (unanswered days logged too)
+    "end_ask_time": "16:00",    # "How was your day?"
+    "ot1_leave": "19:30",       # overtime: "I'll leave at 19:30" ...
+    "ot1_ask": "18:45",         # ... asks again at 18:45
+    "ot2_leave": "21:00",
+    "ot2_ask": "20:30",
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -48,6 +55,13 @@ def _valid_time(s):
         return True
     except (TypeError, ValueError):
         return False
+
+
+def end_times_ok(v):
+    """Each overtime asks before you leave, after the 16:00 question; the second leaves later."""
+    return (v["end_ask_time"] < v["ot1_ask"] < v["ot1_leave"]
+            and v["end_ask_time"] < v["ot2_ask"] < v["ot2_leave"]
+            and v["ot1_leave"] < v["ot2_leave"])
 
 
 class Settings:
@@ -82,10 +96,11 @@ class Settings:
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
                   "chapters_folded", "mini_hide_waiting",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
-                  "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on"):
+                  "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on", "end_on"):
             v[k] = bool(v[k])
         for k in ("morning_time", "summary_time", "work_start", "work_end",
-                  "focus_ask_time", "focus_ask_until", "arrive_default"):
+                  "focus_ask_time", "focus_ask_until", "arrive_default",
+                  "end_ask_time", "ot1_leave", "ot1_ask", "ot2_leave", "ot2_ask"):
             if not _valid_time(v[k]):
                 v[k] = DEFAULTS[k]
         if v["remind_before_min"] not in BEFORE_MIN_CHOICES:
@@ -94,6 +109,9 @@ class Settings:
             v["mini_tab"] = "all"
         if v["focus_ask_until"] <= v["focus_ask_time"]:
             v["focus_ask_time"], v["focus_ask_until"] = DEFAULTS["focus_ask_time"], DEFAULTS["focus_ask_until"]
+        if not end_times_ok(v):
+            for k in ("end_ask_time", "ot1_leave", "ot1_ask", "ot2_leave", "ot2_ask"):
+                v[k] = DEFAULTS[k]
         if v["work_end"] <= v["work_start"]:
             v["work_start"], v["work_end"] = DEFAULTS["work_start"], DEFAULTS["work_end"]
 

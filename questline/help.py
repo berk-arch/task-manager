@@ -131,6 +131,20 @@ SHORTCUTS = [
         ("Midnight", "The focus list starts empty each day; unfinished picks are pre-ticked next "
                      "morning"),
     ]),
+    ("End of day (🌙 End day button)", [
+        ("How was your day?", "Opens at 16:00 (or when you start Questline later that evening).  "
+                              "Pick 😴 Relaxing, ☕ Chill, 🙂 Medium or 🔥 High productive, add a "
+                              "note if you like, then Save"),
+        ("Later", "Asks again in 30 minutes"),
+        ("I'll leave at 19:30 / 21:00", "Overtime: saves your answer so far and asks again at "
+                                        "18:45 / 20:30, so you can change it then"),
+        ("🌙 End day", "Top bar: answer now, e.g. when you leave early.  After Save it doesn't pop "
+                      "up again that day.  Right-click → open the day log, or settings"),
+        ("Day log", "questline_log.txt next to quests.json (opens in Notepad): one entry per "
+                    "day with your answer, focus done, arrival, overtime, note and the quests "
+                    "closed.  Answering again updates the entry.  A day left unanswered is "
+                    "logged as “no answer”"),
+    ]),
     ("Mini window (Ctrl+M or the “Mini” button)", [
         ("What it shows", "Every quest you can do right now (not locked, not done), most urgent first"),
         ("Tick the box", "Complete the quest  (Ctrl+Z undoes it, in either window)"),

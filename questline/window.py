@@ -35,6 +35,8 @@ from .dialogs import ask_deadline, ask_reminder, quick_dates
 from .templates import TEMPLATES
 from .focus import morning_due
 from .focus_ui import FocusDialog, FocusSettingsDialog
+from . import endday
+from .endday_ui import EndDayDialog, EndDaySettingsDialog
 
 
 class MainWindow(QMainWindow):
@@ -63,7 +65,10 @@ class MainWindow(QMainWindow):
         self._save_failed = False
         self.filter_cat = ""
         self.focus_dlg = None           # the morning window while it is open
-        self.store.roll_day(datetime.date.today())  # a new day: empty focus list, carry the rest
+        self.end_dlg = None             # the finish window ("How was your day?") while it is open
+        self.now_fn = datetime.datetime.now     # tests put a fake clock here
+        self.log_file = endday.log_path(data_file)
+        self.new_day(datetime.date.today())     # a new day: empty focus list, carry the rest
         self.history = History(self.store.snapshot())
         self.desc_timer = QTimer(self)  # notes are saved after a short pause in typing
         self.desc_timer.setSingleShot(True)
@@ -90,7 +95,7 @@ class MainWindow(QMainWindow):
         self.remind_timer.timeout.connect(self.check_reminders)
         self.remind_timer.start(20 * 1000)
         QTimer.singleShot(1500, self.check_reminders)   # missed while closed: shown at start-up
-        self.day_timer = QTimer(self)       # midnight reset and the 08:30 morning window
+        self.day_timer = QTimer(self)       # midnight reset, the 08:30 and 16:00 windows
         self.day_timer.timeout.connect(self.check_day)
         self.day_timer.start(30 * 1000)
         QTimer.singleShot(1200, self.check_day)         # started before 10:00: ask right away
@@ -214,6 +219,8 @@ class MainWindow(QMainWindow):
         self.day_timer.stop()
         if self.focus_dlg is not None:
             self.focus_dlg.close()
+        if self.end_dlg is not None:
+            self.end_dlg.close()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()
@@ -428,6 +435,13 @@ class MainWindow(QMainWindow):
         self.btn_focus.clicked.connect(lambda: self.open_focus())
         self.btn_focus.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.btn_focus.customContextMenuRequested.connect(self.focus_menu)
+        self.btn_end = QPushButton("🌙 End day")
+        self.btn_end.setObjectName("focusBtn")
+        self.btn_end.setToolTip("How was your day? Writes today's entry in the day log.  "
+                                "Right-click for end of day settings")
+        self.btn_end.clicked.connect(lambda: self.open_end())
+        self.btn_end.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.btn_end.customContextMenuRequested.connect(self.end_menu)
         b_mini = QPushButton("Mini")
         b_mini.setToolTip("Always-on-top list of your next quests  (Ctrl+M)")
         b_mini.clicked.connect(self.toggle_mini)
@@ -448,7 +462,7 @@ class MainWindow(QMainWindow):
             tl.addWidget(w)
         tl.addStretch(1)
         for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, self.btn_focus, b_mini, self.btn_calm,
+                  self.overall_bar, b_quick, b_new, self.btn_focus, self.btn_end, b_mini, self.btn_calm,
                   self.btn_bell, b_help):
             tl.addWidget(w)
         root.addWidget(top)
@@ -747,13 +761,26 @@ class MainWindow(QMainWindow):
         done, total = self.store.focus_progress()
         self.btn_focus.setText("🎯 Focus %d/%d" % (done, total) if total else "🎯 Focus")
 
+    def new_day(self, today):
+        """Start a new day if the saved one is older: the old day's log entry is written one
+        last time (or as "no answer"), then the focus list starts empty. True if it changed."""
+        if self.store.focus["date"] and self.store.focus["date"] < today.isoformat():
+            if self.end_dlg is not None:            # still open from yesterday: put it away
+                self.end_dlg.close()
+            try:
+                endday.finish_day(self.store, self.settings.values, self.log_file, today)
+            except OSError:
+                pass                                # the log is a nice-to-have: never block the day
+        return self.store.roll_day(today)
+
     def check_day(self, now=None):
-        """Every 30 s and at start-up: start a new day after midnight, and open the morning
-        window at 08:30 (or right after start, until 10:00) once a day."""
+        """Every 30 s and at start-up: start a new day after midnight, open the morning
+        window at 08:30 (or right after start, until 10:00) once a day, and the finish window
+        at 16:00 (or later that evening, or at the overtime times)."""
         if self._closed:
             return False
-        now = now or datetime.datetime.now()
-        if self.store.roll_day(now.date()):
+        now = now or self.now_fn()
+        if self.new_day(now.date()):
             self.flush_panel_edits()
             self.history = History(self.store.snapshot())   # undo never brings back yesterday
             self.update_undo_buttons()
@@ -761,6 +788,9 @@ class MainWindow(QMainWindow):
             self.refresh_all()
         if self.focus_dlg is None and morning_due(now, self.settings.values, self.store.daily):
             self.open_focus(now)
+            return True
+        if self.end_dlg is None and endday.end_due(now, self.settings.values, self.store.daily):
+            self.open_end(now)
             return True
         return False
 
@@ -773,7 +803,7 @@ class MainWindow(QMainWindow):
             return self.focus_dlg
         self.flush_panel_edits()
         now = now or datetime.datetime.now()
-        self.store.roll_day(now.date())
+        self.new_day(now.date())
         dlg = FocusDialog(self.store, self.settings, now)
         dlg.finished.connect(lambda result, d=dlg: self.focus_answered(d, bool(result)))
         self.focus_dlg = dlg
@@ -808,6 +838,63 @@ class MainWindow(QMainWindow):
     def focus_settings(self):
         if FocusSettingsDialog(self.settings, self).exec():
             self.statusBar().showMessage("Focus settings saved.", 3000)
+
+    # ---- end of day (Phase 12)
+    def open_end(self, now=None):
+        """The finish window: "How was your day?", a note and overtime. Also the 🌙 End day
+        button: after Save it doesn't pop up again that day (unless overtime was picked)."""
+        if self.end_dlg is not None:
+            self.end_dlg.show()
+            self.end_dlg.raise_()
+            self.end_dlg.activateWindow()
+            return self.end_dlg
+        self.flush_panel_edits()
+        now = now or self.now_fn()
+        self.new_day(now.date())
+        dlg = EndDayDialog(self.store, self.settings, now)
+        dlg.finished.connect(lambda _r, d=dlg: self.end_answered(d))
+        self.end_dlg = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        return dlg
+
+    def end_answered(self, dlg):
+        if dlg is not self.end_dlg:
+            return
+        self.end_dlg = None
+        now, d, cfg = self.now_fn(), self.store.daily, self.settings.values
+        if dlg.action == "later":
+            endday.snooze(d, dlg.day, now)
+        else:
+            endday.answer(d, cfg, dlg.day, now, dlg.mood(), dlg.note.text(), dlg.overtime)
+            msg = "Day saved in the log book."
+            if d["end_next"]:
+                msg = "Saved. Questline asks again at %s." % d["end_next"]
+            try:
+                endday.write_entry(self.log_file, dlg.day, endday.entry_for(self.store, dlg.day))
+            except OSError as e:
+                msg = "Could not write the day log (%s)." % e
+            self.statusBar().showMessage(msg, 6000)
+        self.save()                         # what was asked today is kept over a restart
+        dlg.deleteLater()
+
+    def end_menu(self, pos):
+        m = QMenu(self)
+        m.addAction("How was your day?...", lambda: self.open_end())
+        m.addAction("Open the day log", self.open_log)
+        m.addAction("End of day settings...", self.end_settings)
+        m.exec(self.btn_end.mapToGlobal(pos))
+
+    def open_log(self):
+        if not os.path.exists(self.log_file):
+            self.statusBar().showMessage("No day log yet: it starts with your first answer.", 5000)
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.log_file))
+
+    def end_settings(self):
+        if EndDaySettingsDialog(self.settings, self).exec():
+            self.statusBar().showMessage("End of day settings saved.", 3000)
 
     # ---- mini window
     def toggle_mini(self):
