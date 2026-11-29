@@ -178,8 +178,8 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
 | 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
-| 11 | Daily focus: morning "what do I focus on today?" picker, Focus tab in the mini window (format v7) | High | v0.13 |
-| 12 | End of day: 16:00 "how was the day?", day log file, ☕ End day button | High | v0.14 |
+| 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) | High | v0.13 |
+| 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button | High | v0.14 |
 | 13 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.15 |
 | 14 | Calendar view | Low | v0.16 |
 | 15 | Milestones and a milestone timeline (format v8) | Medium | v0.17 |
@@ -209,6 +209,8 @@ Why this order:
     day's focus list got closed.
   - **Two phases, not one,** so each can be tried on its own for a few days before the next is built.
   - Focus is the next data format change (v7), so milestones move to **v8**.
+  - Added the same day: arrival time and welcome messages (morning window, Phase 11), and
+    overtime in the finish window (Phase 12).
 
 ## Done after v0.8: speed fixes
 
@@ -548,19 +550,28 @@ Built as planned below, with these details:
 and undo, task colours by state, chapter drag order with Inbox/Loose fixed, folding remembered,
 the mini tick filters and counts correctly.
 
-## Phase 11: Daily focus (v0.13, format v7)
+## Phase 11: Daily focus and arrival time (v0.13, format v7)
 
-Each morning you pick which open quests you want to get done today. They show on a new
-**Focus** tab in the mini window.
+Each morning Questline greets you, asks when you arrived, and asks which open quests you want
+to get done today. Your picks show on a new **Focus** tab in the mini window.
 
-- **The morning question: "Which quests do you want to focus on today?"**
-  - It pops up **at 08:30** if Questline is running.
-  - If you start Questline **later, but before 10:00**, it pops up right after start.
-  - After 10:00 it does not pop up by itself; use the **🎯 Focus** button instead.
-  - It is asked **once a day**: after you press Done (or Later), it doesn't come back that day.
+- **When the morning window opens:**
+  - **at 08:30** if Questline is running;
+  - if you start Questline **later, but before 10:00**, right after start;
+  - after 10:00 it does not pop up by itself; use the **🎯 Focus** button instead;
+  - **once a day**: after you press Done (or Later), it doesn't come back that day.
+- **A welcome line at the top,** picked at random from 20 short messages (list below), never
+  the same one two days in a row.
+- **Arrival time:** two buttons, **08:00** (the default, already selected) and
+  **Other time…**. Other time opens a small time box (it starts at the current time,
+  rounded to 5 minutes). The arrival time goes into the day log (Phase 12).
+- **Weekends:** if Questline runs on a Saturday or Sunday, the morning window still opens,
+  but with one of 10 weekend messages (list below) instead of the welcome line, and it asks
+  for your arrival time straight away (no 08:00 default; the time box starts at the current
+  time).
 - **The picker:** a list of all open quests with a tick box each, grouped by chapter, with a
   filter box at the top so long lists stay quick to use. Tick what you want, then press
-  **Done**. **Later** closes it without changes.
+  **Done**. **Later** closes it without changes (the arrival time is still saved).
   - **Yesterday's unfinished focus quests are already ticked** (marked "from yesterday"), so
     they carry over unless you untick them.
   - Quests that are locked or waiting on someone can be picked, but are marked so.
@@ -570,37 +581,81 @@ Each morning you pick which open quests you want to get done today. They show on
   - Ticking a quest done anywhere (map, panel, mini) ticks it on the Focus tab too; it stays
     listed, ticked and dimmed, so you see what you got through.
   - The tab you were on is remembered.
-- **🎯 Focus button in the top bar** opens the same picker at any time, to add or remove
-  quests during the day.
+- **🎯 Focus button in the top bar** opens the same window at any time, to add or remove
+  quests or fix the arrival time during the day.
 - **Midnight reset:** at 00:00 (or on the first start of a new day) the Focus tab is
   cleared. Its unfinished quests are kept aside as "yesterday's", to be pre-ticked in the
   next morning's picker.
-- **Data:** the focus list is saved in `quests.json` (`focus: {date, ids}`), so it survives a
-  restart and Ctrl+Z works on picker changes. Format v7, upgraded automatically with a
-  `.v6.bak` copy.
-- **Settings:** question time (08:30), "ask until" time (10:00), and a switch to turn the
-  morning question off. Weekends are skipped if "working days only" is on (it uses the working
-  days from Reminders).
-- **Tests:** the 08:30 and 10:00 rules (with a fake clock), the carry-over of unfinished picks,
-  the midnight reset, and the picker and tab filtering.
+- **Data:** the focus list and arrival time are saved in `quests.json`
+  (`focus: {date, ids, arrived}`), so they survive a restart and Ctrl+Z works on picker
+  changes. Format v7, upgraded automatically with a `.v6.bak` copy.
+- **Settings:** question time (08:30), "ask until" time (10:00), default arrival (08:00), and
+  a switch to turn the morning window off.
+- **Tests:** the 08:30 and 10:00 rules (with a fake clock), weekday vs weekend, the arrival
+  time buttons, the carry-over of unfinished picks, the midnight reset, the messages never
+  repeating two days in a row, and the picker and tab filtering.
 
-## Phase 12: End of day (v0.14)
+**Welcome messages (weekdays, 20):**
+1. Good morning! Nice to see you.
+2. Morning! Let's make today a good one.
+3. Hello again. One step at a time today.
+4. Good morning. Coffee first, then quests.
+5. Welcome back! Your quests missed you.
+6. Morning! Small steps still move you forward.
+7. Good to see you. Let's pick today's focus.
+8. Hello! A fresh day, a fresh start.
+9. Good morning. You've got this.
+10. Morning! Pick a few, finish a few.
+11. Welcome in. Let's keep it simple today.
+12. Good morning! Ready when you are.
+13. Hi there. What matters most today?
+14. Morning! Yesterday is done, today is new.
+15. Good morning. Take a breath and begin.
+16. Welcome back. Steady wins the day.
+17. Morning! Let's clear a few quests.
+18. Hello! Glad you're here.
+19. Good morning. Keep it light, keep it moving.
+20. Morning! One good choice at a time.
+
+**Weekend messages (10):**
+1. Working on a weekend? Respect. When did you get in?
+2. Weekend shift! Hope it's a short one. What time did you arrive?
+3. Quests don't sleep, but you should. When did you start?
+4. A weekend visit! Don't forget to rest later. Arrival time?
+5. The office is quiet today. When did you get here?
+6. Weekend mode: on. What time did you come in?
+7. Bonus day! When did you arrive?
+8. Hope there's good coffee today. When did you get in?
+9. Weekend hero spotted. What time did you start?
+10. Let's keep it short so you can enjoy the weekend. Arrival time?
+
+## Phase 12: End of day and overtime (v0.14)
 
 At the end of the day Questline asks how the day went and writes a short entry to a log file.
+If you're staying late, it asks again later instead.
 
-- **The question: "How was your day?"** pops up **at 16:00**. Pick one:
+- **The finish window: "How was your day?"** pops up **at 16:00**. Pick one:
   😴 **Relaxing** · ☕ **Chill** · 🙂 **Medium** · 🔥 **High productive**.
   An optional one-line note can be added. **Save** writes the log entry; **Later** asks again
   in 30 minutes.
-- If Questline wasn't running at 16:00, it asks when you next open it **that same evening**.
-  A day that never got an answer is still logged at midnight, as "no answer".
-- **🌙 End day button in the top bar,** next to 🎯 Focus: ends the day early. It asks the same
-  question right away, and the 16:00 pop-up is skipped for that day.
-- **The log file:** `questline_log.txt`, next to `quests.json`. Plain text, so it opens in
+- **Overtime section** at the bottom of the finish window, with two buttons:
+  - **I'll leave at 19:30**: the finish window comes back **at 18:45**;
+  - **I'll leave at 21:00**: the finish window comes back **at 20:30**.
+  - Your answer so far is saved (and logged) either way, so nothing is lost if you forget to
+    answer later. When the window comes back you can change it, or pick the later overtime
+    (from 19:30 to 21:00).
+  - The overtime is written to the day log: "Overtime: until 19:30".
+- If Questline wasn't running at a pop-up time, it asks when you next open it **that same
+  evening**. A day that never got an answer is still logged at midnight, as "no answer".
+- **🌙 End day button in the top bar,** next to 🎯 Focus: ends the day early. It opens the
+  finish window right away, and the pop-ups are skipped for the rest of that day (unless you
+  pick overtime in it).
+- **The log book:** `questline_log.txt`, next to `quests.json`. Plain text, so it opens in
   Notepad, with one entry per day, newest at the bottom. For example:
 
   ```
   2026-12-01 (Tue)   ☕ Chill   Focus: 3 of 5 done
+    Arrived 08:00   Overtime: until 19:30
     Note: lots of meetings
     Closed today:
       [focus] Update the mounting bracket drawing
@@ -611,13 +666,17 @@ At the end of the day Questline asks how the day went and writes a short entry t
 
   - **Goal** = how many quests were on the day's focus list. **Done** = how many of those were
     closed that day.
+  - **Arrived** comes from the morning window (Phase 11). **Overtime** shows only on days you
+    picked it.
   - **Closed today** lists every quest closed that day; focus ones are marked.
-  - If you answer twice in a day (End day, then you keep working), the entry is updated, not
-    duplicated.
+  - If you answer more than once in a day (End day, overtime, or you keep working), the entry
+    is updated, not duplicated.
 - **Personal data:** the log is git-ignored, like `quests.json`.
-- **Settings:** question time (16:00), and a switch to turn it off.
-- **Tests:** the 16:00 and End day rules, the "same evening" catch-up, the goal and done
-  counts, and that the log entry is rewritten rather than appended twice.
+- **Settings:** question time (16:00), the two overtime options (19:30 → ask at 18:45,
+  21:00 → ask at 20:30), and a switch to turn it off.
+- **Tests:** the 16:00, overtime and End day rules (with a fake clock), the "same evening"
+  catch-up, the goal and done counts, the arrival and overtime lines, and that the log entry
+  is rewritten rather than appended twice.
 
 ## Phase 13: Comfort (v0.15)
 
