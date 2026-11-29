@@ -4,6 +4,7 @@ Separate from the quest data on purpose: losing or resetting this file never
 touches a quest, and undo/redo never changes it. Pure Python (no Qt)."""
 import os
 import json
+import datetime
 
 from .config import MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
 
@@ -16,7 +17,29 @@ DEFAULTS = {
     "mini_show_done": True,     # "Done today" section at the bottom of the mini window
     "mini_done_folded": False,  # that section collapsed to its header
     "calm_mode": False,         # card animations off (for slow PCs)
+    # reminders (Phase 8)
+    "reminders_on": True,
+    "remind_due_morning": True, # on the day a quest is due
+    "morning_time": "09:00",
+    "remind_before_min": 60,    # before a due time; 0 = off
+    "summary_on": True,         # daily list of overdue quests
+    "summary_time": "09:00",
+    "work_start": "08:00",      # automatic reminders wait for working hours
+    "work_end": "18:00",
+    "work_weekends": False,
+    "reminder_popup": True,     # also open the Reminders window (besides the Windows notification)
+    "close_to_tray": True,      # closing the window keeps Questline running in the tray
+    "tray_hint_shown": False,
 }
+BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
+
+
+def _valid_time(s):
+    try:
+        datetime.datetime.strptime(s, "%H:%M")
+        return True
+    except (TypeError, ValueError):
+        return False
 
 
 class Settings:
@@ -48,8 +71,17 @@ class Settings:
             v["mini_rows"] = DEFAULTS["mini_rows"]
         if v["mini_opacity"] not in MINI_OPACITY_CHOICES:
             v["mini_opacity"] = DEFAULTS["mini_opacity"]
-        for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode"):
+        for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
+                  "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
+                  "reminder_popup", "close_to_tray", "tray_hint_shown"):
             v[k] = bool(v[k])
+        for k in ("morning_time", "summary_time", "work_start", "work_end"):
+            if not _valid_time(v[k]):
+                v[k] = DEFAULTS[k]
+        if v["remind_before_min"] not in BEFORE_MIN_CHOICES:
+            v["remind_before_min"] = DEFAULTS["remind_before_min"]
+        if v["work_end"] <= v["work_start"]:
+            v["work_start"], v["work_end"] = DEFAULTS["work_start"], DEFAULTS["work_end"]
 
     def get(self, key):
         return self.values[key]

@@ -175,7 +175,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 5 | Long titles fit on the cards (done) | Top | v0.7 |
 | 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
-| 8 | Reminders | Medium | v0.10 |
+| 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.11 |
 | 10 | Calendar view | Low | v0.12 |
 | 11 | Standalone .exe (final) | Optional | v1.0 |
@@ -377,7 +377,34 @@ plain-text paste creates one quest per line, Ctrl+C in a text box doesn't copy q
 bulk edits apply to all selected quests and undo in one step, selection box picks the right cards,
 Alt-snap lands exactly on the neighbour's row/column within the threshold and not outside it.
 
-## Phase 8: Reminders (v0.10)
+## Done: v0.10, Phase 8: Reminders (format v6)
+
+Built as planned below, with these details:
+- **Data format v6:** `remind_at` per quest, plus a `reminded` list of reminders already shown.
+  That list is saved in quests.json but is not part of undo, so undo/redo never shows a
+  reminder twice. Old records are forgotten after 45 days. v5 files are upgraded automatically
+  (the original is kept as `quests.json.v5.bak`).
+- **Setting a reminder:** a "Remind me..." button under the deadline in the panel, right-click →
+  Remind me (also for several selected quests), or the **R** key. Quick picks plus a date/time picker.
+  Cards with a reminder coming show a small bell on the top edge.
+- **Automatic reminders:** the morning a quest is due (09:00), 1 hour before a due time, and a
+  daily list of overdue quests (09:00). If both "morning" and "1 hour before" apply, only the
+  closer one is shown. These wait for working hours (08:00-18:00, Mon-Fri, all adjustable).
+  Reminders you set yourself always come at their time.
+- **When one comes:** a Windows notification from the tray icon, and the **Reminders window**
+  (always on top, bottom-right, doesn't take the keyboard). Each row: Open, Done, Snooze
+  (10 min / 1 hour / tomorrow or Monday morning / pick), dismiss. Rows stay until handled.
+  A bell button in the top bar opens it and shows how many are waiting.
+- **Tray:** closing the main window keeps Questline in the tray (a one-time hint says so);
+  tray menu: Show, Mini window, Reminders, Reminder settings, Quit. Can be switched to "quit".
+- **Settings dialog** (Reminders window → Settings, or the tray menu), saved in settings.json.
+- **`start_questline.bat`** starts Questline with pythonw (no console); a shortcut to it in
+  `shell:startup` starts it at log-in, if IT allows.
+- Checked every 20 seconds and 1.5 s after start-up (reminders missed while closed show then).
+- Tests: `tests/test_reminders.py` (17 tests: rules with fixed clocks, format, window, tray, settings).
+
+(Original plan:)
+
 
 Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notifications) plus a `QTimer`.
 

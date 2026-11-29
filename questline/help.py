@@ -12,6 +12,7 @@ SHORTCUTS = [
         ("D", "Set / change the deadline of the selected quest(s)"),
         ("1  2  3  4", "Importance of the selected quest(s): Low / Normal / High / Critical"),
         ("J", "Mark / unmark the selected quest(s) as Jira tasks"),
+        ("R", "Remind me about the selected quest(s) at a date and time"),
         ("Ctrl+C  /  Ctrl+X", "Copy / cut the selected quests (their side quests come along). "
                               "The titles also go on the normal clipboard, for an email or Jira"),
         ("Ctrl+V", "Paste at the mouse, in any chapter. Links between the copied quests are kept; "
@@ -66,6 +67,22 @@ SHORTCUTS = [
         ("Ctrl+click on | J", "Open the Jira link in your web browser (on the map or in the mini "
                               "window). Without a link it asks you to paste one"),
         ("Right-click a quest", "Deadline → Today / Tomorrow / Friday / Next Monday / Pick..., Importance"),
+    ]),
+    ("Reminders", [
+        ("Remind me...", "Panel button under the deadline, right-click → Remind me, or R. "
+                         "Quick picks: in 10 minutes, in 1 hour, this afternoon, tomorrow morning"),
+        ("Bell on a card", "That quest has a reminder coming (the time is in the tooltip)"),
+        ("Automatic", "On the morning a quest is due, and 1 hour before its due time. Plus a daily "
+                      "list of overdue quests. These wait for working hours"),
+        ("When one comes", "A Windows notification and the Reminders window: Open, Done, Snooze "
+                           "(10 min, 1 hour, tomorrow morning, pick), or ✕ to dismiss"),
+        ("Bell button (top bar)", "Opens the Reminders window; shows how many are waiting"),
+        ("Closing the window", "Questline keeps running in the tray (bottom-right, by the clock) so "
+                               "reminders still come. Right-click the tray icon → Quit to close it"),
+        ("Settings", "Reminders window → Settings, or the tray menu: times, working hours, "
+                     "weekends, close-to-tray"),
+        ("Only while running", "Reminders missed while Questline was closed show up when it starts. "
+                               "start_questline.bat can start it with Windows"),
     ]),
     ("Mini window (Ctrl+M or the “Mini” button)", [
         ("What it shows", "Every quest you can do right now (not locked, not done), most urgent first"),

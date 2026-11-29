@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPat
 
 from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
+from .icons import draw_bell
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
@@ -122,11 +123,14 @@ class QuestNode(QGraphicsItem):
         """Recompute everything that depends on the clock (called on build and every minute).
         Returns True if anything visible changed."""
         st, qid = self.store, self.qid
-        old = (getattr(self, "due_state", None), getattr(self, "due_label", None))
+        old = (getattr(self, "due_state", None), getattr(self, "due_label", None),
+               getattr(self, "remind_label", None))
         self.due_state = st.due_state(qid, now)
         self.due_label = st.due_label(qid, now) if self.due_state != "none" else ""
         self.days_left = st.days_left(qid, now)
         self.at_risk = st.at_risk(qid, now)
+        self.remind_label = (st.short_stamp(st.quests[qid]["remind_at"], now)
+                             if st.reminder_waiting(qid) else "")
         tip = [self.title, STATUS_STYLE[self.status][2] + (" (side quest)" if self.kind == "side" else "")]
         if st.quests[qid]["due"]:
             tip.append(st.due_long(qid, now))
@@ -141,8 +145,10 @@ class QuestNode(QGraphicsItem):
         if self.jira:
             tip.append(("Jira: " + self.jira_url + "   (Ctrl+click | J to open)") if self.jira_url
                        else "Jira task, no link yet (Ctrl+click | J to add one)")
+        if self.remind_label:
+            tip.append("Reminder: " + st.long_stamp(st.quests[qid]["remind_at"]))
         self.setToolTip("\n".join(tip))
-        changed = old != (self.due_state, self.due_label)
+        changed = old != (self.due_state, self.due_label, self.remind_label)
         if changed:
             self.update()
         return changed
@@ -345,6 +351,12 @@ class QuestNode(QGraphicsItem):
 
         if self.due_label:
             self.paint_due_badge(p, r)
+        if self.remind_label:               # small bell on the top edge, left: a reminder is set
+            box = QRectF(r.left() + 12, r.top() - 8, 18, 14)
+            p.setPen(QPen(QColor(AMBER), 1.2))
+            p.setBrush(QColor(BG))
+            p.drawRoundedRect(box, 7, 7)
+            draw_bell(p, box.adjusted(4, 2, -4, -2), AMBER, 1.1)
         self.paint_ports(p, border)
 
     def paint_due_badge(self, p, r):

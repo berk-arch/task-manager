@@ -91,7 +91,17 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "importance": DEFAULT_IMPORTANCE,   # index into IMPORTANCE   (format v4)
     "jira": False,              # this quest is also a Jira task           (format v5)
     "jira_url": "",             # its web address (http/https) or ""       (format v5)
+    "remind_at": "",            # "YYYY-MM-DDTHH:MM" or "": a reminder you set   (format v6)
 }
+REMINDED_KEEP_DAYS = 45         # fired-reminder records older than this are forgotten
+
+
+def parse_stamp(s):
+    """'YYYY-MM-DDTHH:MM' -> datetime, anything else -> None."""
+    try:
+        return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M")
+    except (TypeError, ValueError):
+        return None
 
 
 class NewerFormatError(Exception):
@@ -114,6 +124,7 @@ def migrate(data):
                          % (ver, SCHEMA_VERSION))
     # v1 -> v2: categories + waiting flags.   v2 -> v3: created / done_at timestamps.
     # v3 -> v4: due / due_time / importance.  v4 -> v5: jira / jira_url.
+    # v5 -> v6: remind_at per quest, plus "reminded" (which reminders have already been shown).
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -150,6 +161,8 @@ def migrate(data):
         q["jira"] = bool(q["jira"])
         url = q["jira_url"].strip() if isinstance(q["jira_url"], str) else ""
         q["jira_url"] = url if valid_url(url) else ""
+        if parse_stamp(q["remind_at"]) is None:
+            q["remind_at"] = ""
         quests[q["id"]] = q
     for q in quests.values():           # drop links to quests that no longer exist
         deps = []
@@ -160,6 +173,9 @@ def migrate(data):
         if q["kind"] == "side" and len(q["deps"]) > 1:
             q["deps"] = q["deps"][:1]
     data["quests"] = list(quests.values())
+    rem = data.get("reminded")
+    data["reminded"] = ({k: v for k, v in rem.items() if isinstance(k, str) and isinstance(v, str)}
+                        if isinstance(rem, dict) else {})
     data["version"] = SCHEMA_VERSION
     return data
 
@@ -172,6 +188,7 @@ class Store:
         self.chapters = []
         self.quests = {}
         self.categories = []
+        self.reminded = {}          # reminder key -> when it was shown (never part of undo)
         self.load_warning = ""      # shown to the user once after start-up
         self.load()
 
@@ -204,18 +221,62 @@ class Store:
             self.load_state(data)
 
     def load_state(self, data):
+        has_reminded = "reminded" in data   # undo snapshots leave it out: keep what was shown
         data = migrate(data)
+        if has_reminded:
+            self.reminded = data["reminded"]
         self.chapters = data["chapters"]
         self.quests = {q["id"]: q for q in data["quests"]}
         self.categories = [dict(c) for c in data["categories"]]
         self.ensure_special()
 
-    def to_dict(self):
-        return {"version": SCHEMA_VERSION, "categories": self.categories,
-                "chapters": self.chapters, "quests": list(self.quests.values())}
+    def to_dict(self, with_reminded=True):
+        d = {"version": SCHEMA_VERSION, "categories": self.categories,
+             "chapters": self.chapters, "quests": list(self.quests.values())}
+        if with_reminded:
+            d["reminded"] = self.reminded
+        return d
 
     def snapshot(self):
-        return json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False)
+        """Undo state. Leaves out which reminders were shown, so undo never shows one again."""
+        return json.dumps(self.to_dict(with_reminded=False), sort_keys=True, ensure_ascii=False)
+
+    def mark_reminded(self, keys, now=None):
+        now = now or datetime.datetime.now()
+        stamp = now.replace(microsecond=0).isoformat()
+        for k in keys:
+            self.reminded[k] = stamp
+        old = (now - datetime.timedelta(days=REMINDED_KEEP_DAYS)).isoformat()
+        self.reminded = {k: v for k, v in self.reminded.items() if v >= old}
+
+    def reminder_waiting(self, qid):
+        """True while the quest has a reminder that has not come up yet."""
+        q = self.quests[qid]
+        return (bool(q["remind_at"]) and not q["done"]
+                and "at:%s:%s" % (qid, q["remind_at"]) not in self.reminded)
+
+    def short_stamp(self, stamp, now=None):
+        """'2026-11-30T09:00' -> 'Tomorrow 09:00' / 'Tue 09:00' / '5 Dec 09:00'."""
+        t = parse_stamp(stamp)
+        if t is None:
+            return ""
+        today = (now or datetime.datetime.now()).date()
+        return "%s %s" % (nice_date(t.date(), today), t.strftime("%H:%M"))
+
+    def long_stamp(self, stamp):
+        t = parse_stamp(stamp)
+        if t is None:
+            return ""
+        return "%s %d %s %d, %s" % (DAY_ABBR[t.weekday()], t.day, MONTH_ABBR[t.month - 1], t.year,
+                                    t.strftime("%H:%M"))
+
+    def set_reminder(self, qid, when):
+        """when: datetime, 'YYYY-MM-DDTHH:MM' or '' / None to remove."""
+        if isinstance(when, datetime.datetime):
+            when = when.strftime("%Y-%m-%dT%H:%M")
+        if when and parse_stamp(when) is None:
+            raise ValueError("not a reminder time: %r" % when)
+        self.quests[qid]["remind_at"] = when or ""
 
     # On Windows, antivirus / the search indexer / editors watching the folder can hold the
     # file open for a moment right after a save. Renaming over it then fails with

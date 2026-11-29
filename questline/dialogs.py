@@ -60,13 +60,15 @@ class DeadlineDialog(QDialog):
     """Pick a date and an optional time. After exec(): self.result_value is
     (date_str, time_str) on OK, ("", "") for 'Remove deadline', or None if cancelled."""
 
-    def __init__(self, parent, title, due="", due_time=""):
+    def __init__(self, parent, title, due="", due_time="", reminder=False):
         super().__init__(parent)
-        self.setWindowTitle("Deadline")
+        self.reminder = reminder        # same picker, used for "Remind me at..." (time required)
+        self.setWindowTitle("Reminder" if reminder else "Deadline")
         self.setStyleSheet("QDialog{background:%s;}" % PANEL)
         self.result_value = None
         v = QVBoxLayout(self)
-        head = QLabel("Deadline for: <b>%s</b>" % title.replace("<", "&lt;"))
+        head = QLabel(("Remind me about: <b>%s</b>" if reminder else "Deadline for: <b>%s</b>")
+                      % title.replace("<", "&lt;"))
         head.setWordWrap(True)
         v.addWidget(head)
 
@@ -94,7 +96,8 @@ class DeadlineDialog(QDialog):
         self.time.setMinimumWidth(90)
         t = parse_time(due_time)
         self.time.setTime(QTime(t.hour, t.minute) if t else QTime(17, 0))
-        self.use_time.setChecked(t is not None)
+        self.use_time.setChecked(t is not None or reminder)
+        self.use_time.setVisible(not reminder)       # a reminder always has a time
         self.time.touched.connect(lambda: self.use_time.setChecked(True))
         self.use_time.toggled.connect(self.update_time_look)
         trow.addWidget(self.use_time)
@@ -110,14 +113,14 @@ class DeadlineDialog(QDialog):
 
         brow = QHBoxLayout()
         if due:
-            rm = QPushButton("Remove deadline")
+            rm = QPushButton("Remove reminder" if reminder else "Remove deadline")
             rm.setObjectName("danger")
             rm.clicked.connect(self.remove)
             brow.addWidget(rm)
         brow.addStretch(1)
         cancel = QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
-        ok = QPushButton("Set deadline")
+        ok = QPushButton("Set reminder" if reminder else "Set deadline")
         ok.setObjectName("primary")
         ok.setDefault(True)
         ok.clicked.connect(self.accept_value)
@@ -144,6 +147,20 @@ class DeadlineDialog(QDialog):
     def remove(self):
         self.result_value = ("", "")
         self.accept()
+
+
+def ask_reminder(parent, title, remind_at=""):
+    """'YYYY-MM-DDTHH:MM' on OK, '' for 'Remove reminder', None if cancelled."""
+    d, t = (remind_at.split("T") + [""])[:2] if remind_at else ("", "")
+    if not t:
+        now = datetime.datetime.now() + datetime.timedelta(hours=1)
+        t = now.strftime("%H:00")
+    dlg = DeadlineDialog(parent, title, d, t, reminder=True)
+    dlg.exec()
+    r = dlg.result_value
+    if r is None:
+        return None
+    return "%sT%s" % r if r[0] else ""
 
 
 def ask_deadline(parent, quest):

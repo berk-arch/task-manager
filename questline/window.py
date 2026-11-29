@@ -3,6 +3,7 @@ import json
 
 import os
 import math
+import datetime
 
 from PySide6.QtCore import Qt, QTimer, QSize, QPoint, QUrl
 from PySide6.QtGui import (QColor, QPen, QAction, QKeySequence, QShortcut, QDesktopServices,
@@ -11,7 +12,8 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QLineEdit, QPlainTextEdit, QListWidget, QListWidgetItem, QComboBox,
     QProgressBar, QStackedWidget, QMenu, QInputDialog, QMessageBox, QCheckBox,
-    QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem, QGraphicsLineItem)
+    QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem, QGraphicsLineItem,
+    QSystemTrayIcon, QApplication)
 
 from .config import (VERSION, GRID, INBOX, DESC_SAVE_DELAY_MS, PORT_MATCH, PORT_SNAP,
                      IMPORTANCE, DUE_WEEK_DAYS, SETTINGS_FILE, NODE_W, NODE_H)
@@ -22,9 +24,11 @@ from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT
                     IMPORTANCE_STYLE, swatch)
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
-from .icons import TrashButton
+from .icons import TrashButton, bell_icon, app_icon
+from .reminders import pending, summary, remind_choices
+from .reminders_ui import ReminderWindow, ReminderSettingsDialog
 from .help import show_help
-from .dialogs import ask_deadline, quick_dates
+from .dialogs import ask_deadline, ask_reminder, quick_dates
 from .templates import TEMPLATES
 
 
@@ -32,6 +36,8 @@ class MainWindow(QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
+        self.setWindowIcon(app_icon())
+        self._quitting = False          # True while "Quit" really closes (not just to the tray)
         self.resize(1280, 780)
         self.store = Store(data_file)
         self.settings = Settings(os.path.join(os.path.dirname(os.path.abspath(data_file)), SETTINGS_FILE))
@@ -59,6 +65,8 @@ class MainWindow(QMainWindow):
         self.save_retry.timeout.connect(self.save)
         self.build_ui()
         self.mini = MiniWindow(self)    # always-on-top "next quests" window (hidden until asked)
+        self.rem_win = ReminderWindow(self)
+        self.tray = self.make_tray()    # None where Windows has no tray (or in tests)
         self.save()                     # writes the file in the current format right away
         self.update_undo_buttons()
         self.refresh_all()
@@ -69,6 +77,10 @@ class MainWindow(QMainWindow):
         self.clock = QTimer(self)       # deadlines change state as time passes
         self.clock.timeout.connect(self.refresh_due_states)
         self.clock.start(60 * 1000)
+        self.remind_timer = QTimer(self)    # reminders are checked every 20 s
+        self.remind_timer.timeout.connect(self.check_reminders)
+        self.remind_timer.start(20 * 1000)
+        QTimer.singleShot(1500, self.check_reminders)   # missed while closed: shown at start-up
 
     # ---- saving / undo / redo
     def save(self):
@@ -163,6 +175,17 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev):
         self.flush_panel_edits()
+        if self.tray is not None and self.settings.get("close_to_tray") and not self._quitting:
+            ev.ignore()                     # keep running in the tray so reminders still come
+            self.hide()
+            if not self.settings.get("tray_hint_shown"):
+                self.tray.showMessage("Questline is still running",
+                                      "It stays here so your reminders keep working.\n"
+                                      "Right-click this icon > Quit to close it.",
+                                      QSystemTrayIcon.MessageIcon.Information, 8000)
+                self.settings.set("tray_hint_shown", True)
+                self.settings.save()
+            return
         if self._save_failed and not self.save():
             ans = QMessageBox.question(
                 self, "Unsaved changes",
@@ -174,10 +197,175 @@ class MainWindow(QMainWindow):
         self.timer.stop()
         self.save_retry.stop()
         self.clock.stop()
+        self.remind_timer.stop()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()
+        self.rem_win.close()
+        if self.tray is not None:
+            self.tray.hide()
         super().closeEvent(ev)
+        if self._quitting and self.tray is not None:
+            QTimer.singleShot(0, QApplication.instance().quit)
+
+    def quit_app(self):
+        """Tray > Quit: really close (closing the window only hides it to the tray)."""
+        self._quitting = True
+        self.close()
+        if self.isVisible():                # cancelled (unsaved changes)
+            self._quitting = False
+
+    # ---- tray icon and reminders
+    def make_tray(self):
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return None
+        tray = QSystemTrayIcon(app_icon(), self)
+        tray.setToolTip("Questline")
+        m = QMenu(self)
+        m.addAction("Show Questline", self.bring_to_front)
+        m.addAction("Mini window  (Ctrl+M)", self.toggle_mini)
+        m.addAction("Reminders", self.show_reminders)
+        m.addSeparator()
+        m.addAction("Reminder settings...", self.reminder_settings)
+        m.addSeparator()
+        m.addAction("Quit Questline", self.quit_app)
+        tray.setContextMenu(m)
+        self._tray_menu = m
+        tray.activated.connect(lambda reason: self.bring_to_front()
+                               if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
+        tray.messageClicked.connect(self.show_reminders)
+        tray.show()
+        QApplication.instance().setQuitOnLastWindowClosed(False)   # the tray keeps it alive
+        return tray
+
+    def show_reminders(self):
+        self.rem_win.show_quietly()
+        self.rem_win.activateWindow()
+
+    def update_bell(self):
+        b = getattr(self, "btn_bell", None)
+        if b is None:
+            return
+        n = self.rem_win.count() if getattr(self, "rem_win", None) is not None else 0
+        b.setText(" %d" % n if n else "")
+        b.setToolTip("Reminders: %d waiting for you" % n if n else "Reminders (none right now)")
+        b.setProperty("hot", bool(n))
+        b.style().unpolish(b)
+        b.style().polish(b)
+
+    def check_reminders(self, now=None):
+        """Every 20 s (and at start-up): show reminders that came due. Each is shown once."""
+        now = now or datetime.datetime.now()
+        cfg = self.settings.values
+        show, quiet = pending(self.store, now, cfg)
+        summ = summary(self.store, now, cfg)
+        keys = [r.key for r in show] + quiet + ([summ[0]] if summ else [])
+        if not keys:
+            return []
+        self.store.mark_reminded(keys, now)
+        try:
+            self.store.save()           # not an undo step: undo must never bring one back
+        except OSError:
+            pass                        # the normal save retry will write it later
+        late = summ[1] if summ else []
+        if not show and not late:
+            return []
+        self.rem_win.add(show, late)
+        self.notify(show, late)
+        return show
+
+    def notify(self, show, late):
+        st = self.store
+        lines = ["%s - %s" % (st.quests[r.qid]["title"], r.text) for r in show[:3]]
+        if len(show) > 3:
+            lines.append("... and %d more" % (len(show) - 3))
+        if late:
+            lines.append("%d quest%s overdue" % (len(late), " is" if len(late) == 1 else "s are"))
+        title = "Questline reminder" if len(show) + bool(late) == 1 else "Questline: %d reminders" % (
+            len(show) + bool(late))
+        if self.tray is not None:
+            self.tray.showMessage(title, "\n".join(lines), QSystemTrayIcon.MessageIcon.Information, 10000)
+        if self.settings.get("reminder_popup") or self.tray is None:
+            self.rem_win.show_quietly()
+
+    def reminder_settings(self):
+        if ReminderSettingsDialog(self.rem_win if self.rem_win.isVisible() else self, self.settings,
+                                  self.tray is not None).exec():
+            self.statusBar().showMessage("Reminder settings saved.", 3000)
+            self.check_reminders()
+
+    def set_reminder(self, ids, when, quiet=False):
+        """when: datetime / 'YYYY-MM-DDTHH:MM' / '' (remove). One undo step for all ids."""
+        ids = [i for i in ids if i in self.store.quests]
+        for qid in ids:
+            self.store.set_reminder(qid, when)
+        self.schedule_refresh()
+        if not quiet and ids:
+            if when:
+                w = when if isinstance(when, str) else when.strftime("%Y-%m-%dT%H:%M")
+                self.statusBar().showMessage("Reminder set for %s.  (Ctrl+Z to undo)"
+                                             % w.replace("T", " "), 4000)
+            else:
+                self.statusBar().showMessage("Reminder removed.", 3000)
+
+    def fill_remind_menu(self, menu, ids, add):
+        now = datetime.datetime.now()
+        for label, when in remind_choices(now, self.settings.values):
+            add("%s   (%s)" % (label, when.strftime("%a %H:%M")),
+                lambda when=when: self.set_reminder(ids, when), menu)
+        menu.addSeparator()
+        add("Pick date and time...  (R)", lambda: self.pick_reminder(ids), menu)
+        if any(self.store.quests[i]["remind_at"] for i in ids if i in self.store.quests):
+            add("Remove reminder", lambda: self.set_reminder(ids, ""), menu)
+
+    def pick_reminder(self, ids=None):
+        ids = ids if ids is not None else self.sel_ids()
+        ids = [i for i in ids if i in self.store.quests]
+        if not ids:
+            self.statusBar().showMessage("Select a quest first.", 3000)
+            return
+        q = self.store.quests[ids[0]]
+        title = q["title"] if len(ids) == 1 else "%d quests" % len(ids)
+        r = ask_reminder(self, title, q["remind_at"] if len(ids) == 1 else "")
+        if r is not None:
+            self.set_reminder(ids, r)
+
+    def remind_button_menu(self):
+        q = self.current_quest()
+        if q is None:
+            return
+        m = QMenu(self)
+        acts = {}
+
+        def add(text, fn, parent):
+            a = parent.addAction(text)
+            acts[a] = fn
+            return a
+        self.fill_remind_menu(m, [q["id"]], add)
+        chosen = m.exec(self.remind_btn.mapToGlobal(self.remind_btn.rect().bottomLeft()))
+        if chosen in acts:
+            acts[chosen]()
+
+    def complete_from_reminder(self, qid):
+        q = self.store.quests.get(qid)
+        if q is None:
+            return True
+        if self.store.status(qid) == "locked":
+            self.statusBar().showMessage("Locked - finish the quests it requires first.", 4000)
+            self.open_quest(qid)
+            return False
+        self.set_done(qid, True)
+        self.statusBar().showMessage('Completed "%s".  (Ctrl+Z to undo)' % q["title"], 4000)
+        return True
+
+    def show_overdue(self):
+        late = [qid for qid in self.store.quests if self.store.due_state(qid) == "overdue"]
+        if late:
+            self.open_quest(sorted(late, key=self.store.urgency_key)[0])
+        self.filter_cat = "__overdue__"
+        self.refresh_filter()
+        self.apply_filter()
+        self.bring_to_front()
 
     # ---- UI construction
     def build_ui(self):
@@ -224,6 +412,10 @@ class MainWindow(QMainWindow):
         self.btn_calm.setChecked(self.calm)
         self.btn_calm.setToolTip("Calm mode: turn off card animations (smoother on slow PCs)")
         self.btn_calm.toggled.connect(self.set_calm)
+        self.btn_bell = QPushButton("")
+        self.btn_bell.setObjectName("bell")
+        self.btn_bell.setIcon(bell_icon())
+        self.btn_bell.clicked.connect(self.show_reminders)
         b_help = QPushButton("?")
         b_help.setToolTip("Shortcuts & controls  (F1)")
         b_help.setFixedWidth(40)
@@ -232,7 +424,7 @@ class MainWindow(QMainWindow):
             tl.addWidget(w)
         tl.addStretch(1)
         for w in (self.filter_combo, self.btn_undo, self.btn_redo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, b_mini, self.btn_calm, b_help):
+                  self.overall_bar, b_quick, b_new, b_mini, self.btn_calm, self.btn_bell, b_help):
             tl.addWidget(w)
         root.addWidget(top)
 
@@ -265,6 +457,7 @@ class MainWindow(QMainWindow):
                     (Qt.Key.Key_Escape, self.cancel_link),                # in fields is safe
                     (Qt.Key.Key_D, self.pick_deadline_selected),
                     (Qt.Key.Key_J, self.jira_key),
+                    (Qt.Key.Key_R, lambda: self.pick_reminder()),
                     ("Ctrl+C", self.copy_selected), ("Ctrl+X", self.cut_selected),
                     ("Ctrl+V", self.paste), ("Ctrl+D", self.duplicate_selected),
                     ("Ctrl+A", self.select_all)]
@@ -326,6 +519,10 @@ class MainWindow(QMainWindow):
         due_row = QHBoxLayout()
         due_row.setSpacing(8)
         due_row.addWidget(self.due_btn, 1)
+        self.remind_btn = QPushButton("")
+        self.remind_btn.setObjectName("remindBtn")
+        self.remind_btn.setIcon(bell_icon(MUTED))
+        self.remind_btn.clicked.connect(self.remind_button_menu)
         due_row.addWidget(self.imp_combo)
         self.wait_check = QCheckBox("Needs input from someone else")
         self.wait_check.clicked.connect(self.on_wait_clicked)
@@ -376,7 +573,7 @@ class MainWindow(QMainWindow):
         for wdg in (self.tag, self.title_edit):
             v.addWidget(wdg)
         v.addLayout(due_row)
-        for wdg in (self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
+        for wdg in (self.remind_btn, self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
             v.addWidget(wdg)
         self.jira_box = QWidget()           # link box + Open: only shown for Jira tasks
         jira_row.setContentsMargins(0, 0, 0, 0)
@@ -461,6 +658,8 @@ class MainWindow(QMainWindow):
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
         if self.mini is not None:
             self.mini.refresh()
+        if getattr(self, "rem_win", None) is not None:
+            self.rem_win.prune()
 
     # ---- mini window
     def toggle_mini(self):
@@ -636,6 +835,7 @@ class MainWindow(QMainWindow):
         if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
             self.desc_edit.setPlainText(q["desc"])
         self.refresh_due_button(q)
+        self.refresh_remind_button(q)
         self.imp_combo.setCurrentIndex(q["importance"])
         self.imp_combo.setStyleSheet("color:%s;" % IMPORTANCE_STYLE[q["importance"]][1]
                                      if q["importance"] != 1 else "")
@@ -673,6 +873,17 @@ class MainWindow(QMainWindow):
         self.btn_complete.setText("Reopen quest" if q["done"] else "Complete quest")
         self.btn_complete.setEnabled(q["done"] or st != "locked")
         self._loading = False
+
+    def refresh_remind_button(self, q):
+        live = self.store.reminder_waiting(q["id"])
+        b = self.remind_btn
+        b.setIcon(bell_icon(AMBER if live else MUTED))
+        b.setProperty("live", bool(live))
+        b.style().unpolish(b)
+        b.style().polish(b)
+        b.setText("  Reminder: " + self.store.short_stamp(q["remind_at"]) if live else "  Remind me...")
+        b.setToolTip(("Reminder: %s  (click to change)" % self.store.long_stamp(q["remind_at"])) if live
+                     else "Remind me about this quest...  (R on the map)")
 
     def refresh_due_button(self, q, btn=None):
         btn = btn or self.due_btn
@@ -1014,6 +1225,9 @@ class MainWindow(QMainWindow):
             add("Pick date and time...  (D)", lambda: self.pick_deadline(qid), sub)
             if q["due"]:
                 add("Remove deadline", lambda: self.set_due(qid, ""), sub)
+            sub = menu.addMenu("Remind me..." if not q["remind_at"] else
+                               "Reminder: " + st.short_stamp(q["remind_at"]))
+            self.fill_remind_menu(sub, [qid], add)
             sub = menu.addMenu("Importance: " + IMPORTANCE[q["importance"]])
             for i, name in enumerate(IMPORTANCE):
                 a = add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_importance(qid, i), sub)
@@ -1100,6 +1314,8 @@ class MainWindow(QMainWindow):
         sub = menu.addMenu("Importance...")
         for i, name in enumerate(IMPORTANCE):
             add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_all(lambda q: st.set_importance(q, i), ids), sub)
+        sub = menu.addMenu("Remind me...")
+        self.fill_remind_menu(sub, ids, add)
         a = add("Jira tasks  (J)", lambda: self.toggle_flag_selected("jira", ids))
         a.setCheckable(True)
         a.setChecked(all(q["jira"] for q in qs))

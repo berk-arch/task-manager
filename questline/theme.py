@@ -80,12 +80,20 @@ QPushButton#primary:disabled {{ background:#3a4656; color:#8d98a6; }}
 QPushButton#danger {{ color:#ff8a80; }}
 QPushButton#trash {{ border:1px solid {RED}; padding:7px; min-width:30px; max-width:30px; min-height:28px; }}
 QPushButton#trash:hover {{ background:{RED}; }}
+QPushButton#bell {{ padding:8px 10px; }}
+QPushButton#bell[hot="true"] {{ border-color:{AMBER}; color:{AMBER}; font-weight:700; }}
+QPushButton#remindBtn {{ text-align:left; padding:6px 10px; color:{MUTED}; }}
+QPushButton#remindBtn[live="true"] {{ color:{AMBER}; }}
 QLineEdit, QPlainTextEdit, QComboBox {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; padding:6px; }}
 QLineEdit:disabled {{ color:#5a6676; }}
 QComboBox QAbstractItemView {{ background:{PANEL}; border:1px solid {BORDER}; selection-background-color:{CARD}; }}
 QCheckBox {{ background:transparent; spacing:8px; }}
 QCheckBox::indicator {{ width:16px; height:16px; border:1.5px solid #5a6676; border-radius:4px; background:{CARD}; }}
 QCheckBox::indicator:checked {{ background:{BLUE}; border-color:{BLUE}; }}
+QRadioButton {{ background:transparent; spacing:8px; }}
+QRadioButton::indicator {{ width:14px; height:14px; border:1.5px solid #5a6676; border-radius:8px; background:{CARD}; }}
+QRadioButton::indicator:checked {{ background:{BLUE}; border:4px solid {CARD}; outline:none; }}
+QRadioButton:disabled {{ color:#5a6676; }}
 QListWidget {{ background:transparent; border:0; outline:0; }}
 QListWidget::item {{ border-radius:8px; border:1px solid transparent; }}
 QListWidget::item:selected {{ background:{CARD}; border-color:{BORDER}; }}
