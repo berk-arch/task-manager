@@ -24,7 +24,9 @@ from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT
                     IMPORTANCE_STYLE, swatch)
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
-from .icons import TrashButton, bell_icon, app_icon
+from .icons import TrashButton, bell_icon, app_icon, link_icon
+from . import links_ui
+from .links_ui import WAITS, BLOCKS
 from .reminders import pending, summary, remind_choices
 from .reminders_ui import ReminderWindow, ReminderSettingsDialog
 from .help import show_help
@@ -458,6 +460,7 @@ class MainWindow(QMainWindow):
                     (Qt.Key.Key_D, self.pick_deadline_selected),
                     (Qt.Key.Key_J, self.jira_key),
                     (Qt.Key.Key_R, lambda: self.pick_reminder()),
+                    (Qt.Key.Key_L, lambda: self.pick_links()),
                     ("Ctrl+C", self.copy_selected), ("Ctrl+X", self.cut_selected),
                     ("Ctrl+V", self.paste), ("Ctrl+D", self.duplicate_selected),
                     ("Ctrl+A", self.select_all)]
@@ -549,9 +552,29 @@ class MainWindow(QMainWindow):
         self.desc_edit.setPlaceholderText("Notes / description")
         self.desc_edit.setFixedHeight(72)
         self.desc_edit.textChanged.connect(self.on_desc_changed)
-        self.req_label = QLabel("")
+        self.req_label = QLabel("")         # side quests: "Optional. Hangs under: ..."
         self.req_label.setObjectName("muted")
         self.req_label.setWordWrap(True)
+        self.links_box = QWidget()          # main quests: what it waits for / what waits for it
+        self.links_box.setObjectName("linksBox")
+        lv = QVBoxLayout(self.links_box)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(2)
+        head = QHBoxLayout()
+        head.setSpacing(4)
+        self.links_head = QLabel("WAITS FOR")
+        self.links_head.setObjectName("h")
+        self.links_add = QPushButton("+ Waits for...")
+        self.links_add.setObjectName("linkBtn")
+        self.links_add.setToolTip("Make this quest wait for other quests, in any chapter  (L on the map)")
+        self.links_add.clicked.connect(lambda: self.pick_links())
+        head.addWidget(self.links_head)
+        head.addStretch(1)
+        head.addWidget(self.links_add)
+        lv.addLayout(head)
+        self.links_rows = QVBoxLayout()
+        self.links_rows.setSpacing(1)
+        lv.addLayout(self.links_rows)
         self.sub_list = QListWidget()
         self.sub_list.setWordWrap(True)     # long task names wrap instead of scrolling sideways
         self.sub_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -576,10 +599,11 @@ class MainWindow(QMainWindow):
         for wdg in (self.remind_btn, self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
             v.addWidget(wdg)
         self.jira_box = QWidget()           # link box + Open: only shown for Jira tasks
+        self.jira_box.setObjectName("jiraBox")
         jira_row.setContentsMargins(0, 0, 0, 0)
         self.jira_box.setLayout(jira_row)
         v.addWidget(self.jira_box)
-        for wdg in (self.desc_edit, self.req_label):
+        for wdg in (self.desc_edit, self.req_label, self.links_box):
             v.addWidget(wdg)
         hh = QLabel("TASKS")
         hh.setObjectName("h")
@@ -619,8 +643,12 @@ class MainWindow(QMainWindow):
         self.m_wait.clicked.connect(lambda _c: self.toggle_flag_selected("waiting"))
         self.m_jira = QCheckBox("Jira tasks")
         self.m_jira.clicked.connect(lambda _c: self.toggle_flag_selected("jira"))
-        hint = QLabel("Right-click one of the selected quests for more: move to a chapter, "
-                      "align, copy, duplicate.\nCtrl+click adds or removes a quest.")
+        self.m_links = QPushButton("  All wait for...")
+        self.m_links.setIcon(link_icon())
+        self.m_links.setToolTip("Make all selected quests wait for other quests, in any chapter  (L)")
+        self.m_links.clicked.connect(lambda: self.pick_links())
+        hint = QLabel("Right-click one of the selected quests for more: links, arrange, "
+                      "move to a chapter, copy.\nCtrl+click adds or removes a quest.")
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         self.m_complete = QPushButton("Complete all")
@@ -635,7 +663,7 @@ class MainWindow(QMainWindow):
         for wdg in (self.m_head, self.m_names, self.m_cat):
             v.addWidget(wdg)
         v.addLayout(due_row)
-        for wdg in (self.m_wait, self.m_jira, hint):
+        for wdg in (self.m_wait, self.m_jira, self.m_links, hint):
             v.addWidget(wdg)
         v.addStretch(1)
         v.addLayout(end_row)
@@ -857,13 +885,14 @@ class MainWindow(QMainWindow):
         self.jira_open.setEnabled(bool(q["jira_url"]))
         self.check_jira_text(q["jira_url"])
 
-        if q["kind"] == "side":
+        side = q["kind"] == "side"
+        self.req_label.setVisible(side)
+        self.links_box.setVisible(not side)
+        if side:
             p = self.store.quests.get(q["deps"][0]) if q["deps"] else None
             self.req_label.setText("Optional. Hangs under: " + (p["title"] if p else "-"))
         else:
-            names = [self.store.quests[d]["title"] for d in q["deps"]
-                     if d in self.store.quests and self.store.quests[d]["kind"] != "side"]
-            self.req_label.setText("Requires: " + (", ".join(names) if names else "nothing"))
+            self.refresh_links(q)
         self.sub_list.clear()
         for s in q["subtasks"]:
             it = QListWidgetItem(s["text"])
@@ -1188,7 +1217,6 @@ class MainWindow(QMainWindow):
         return t.strip() if ok and t.strip() else None
 
     def show_context(self, item, gpos, spos):
-        st = self.store
         menu = QMenu(self)
         acts = {}
 
@@ -1200,72 +1228,7 @@ class MainWindow(QMainWindow):
         if isinstance(item, QuestNode) and item.isSelected() and self.several():
             self.bulk_menu(menu, add)
         elif isinstance(item, QuestNode):
-            qid = item.qid
-            q = st.quests[qid]
-            stat = st.status(qid)
-            if q["done"]:
-                add("Reopen quest", lambda: self.set_done(qid, False))
-            elif stat != "locked":
-                add("Mark complete", lambda: self.set_done(qid, True))
-            if not q["done"]:
-                if q["waiting"]:
-                    add("Input received (clear waiting)", lambda: self.set_waiting(qid, False))
-                else:
-                    add("Needs input from someone else", lambda: self.set_waiting(qid, True))
-            sub = menu.addMenu("Category...")
-            add("No category", lambda: self.set_category(qid, ""), sub)
-            for c in st.categories:
-                a = add(c["name"], lambda n=c["name"]: self.set_category(qid, n), sub)
-                a.setIcon(swatch(c["color"]))
-            sub = menu.addMenu("Deadline..." if not q["due"] else "Deadline: " + st.due_label(qid))
-            for label, d in quick_dates():
-                add("%s  (%s)" % (label, d.strftime("%d.%m")),
-                    lambda d=d: self.set_due(qid, d.isoformat(), q["due_time"]), sub)
-            sub.addSeparator()
-            add("Pick date and time...  (D)", lambda: self.pick_deadline(qid), sub)
-            if q["due"]:
-                add("Remove deadline", lambda: self.set_due(qid, ""), sub)
-            sub = menu.addMenu("Remind me..." if not q["remind_at"] else
-                               "Reminder: " + st.short_stamp(q["remind_at"]))
-            self.fill_remind_menu(sub, [qid], add)
-            sub = menu.addMenu("Importance: " + IMPORTANCE[q["importance"]])
-            for i, name in enumerate(IMPORTANCE):
-                a = add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_importance(qid, i), sub)
-                a.setCheckable(True)
-                a.setChecked(i == q["importance"])
-            a = add("Jira task  (J)", lambda: self.set_jira(qid, not q["jira"]))
-            a.setCheckable(True)
-            a.setChecked(q["jira"])
-            if q["jira"]:
-                add("Open Jira link" if q["jira_url"] else "Add Jira link...",
-                    lambda: self.open_jira(qid))
-            menu.addSeparator()
-            if q["kind"] == "main":
-                add("Add next quest  →", lambda: self.add_with_title(st.add_next, qid, "Next quest"))
-                add("Add required sub-quest  ←", lambda: self.add_with_title(st.add_required, qid, "Required sub-quest"))
-            add("Add side quest  ↓", lambda: self.add_with_title(st.add_side, qid, "Side quest"))
-            if q["kind"] == "main":
-                cand = [o for o in st.chapter_quests(q["chapter"])
-                        if o["kind"] == "main" and st.can_link(qid, o["id"])]
-                if cand:
-                    sub = menu.addMenu("Depends on...")
-                    for o in cand:
-                        add(o["title"], lambda o=o: self.link(qid, o["id"]), sub)
-                have = [d for d in q["deps"] if d in st.quests and st.quests[d]["kind"] != "side"]
-                if have:
-                    sub = menu.addMenu("Remove dependency on...")
-                    for d in have:
-                        add(st.quests[d]["title"], lambda d=d: self.unlink(d, qid), sub)
-            others = [c for c in st.user_chapters_in_order() if c["id"] != q["chapter"]]
-            if others:
-                sub = menu.addMenu("Move to chapter...")
-                for c in others:
-                    add(c["name"], lambda c=c: self.move(qid, c["id"]), sub)
-            menu.addSeparator()
-            add("Copy  (Ctrl+C)", lambda: self.copy_selected([qid]))
-            add("Duplicate  (Ctrl+D)", lambda: self.duplicate_selected([qid]))
-            menu.addSeparator()
-            add("Delete quest", lambda: self.delete_quest(qid))
+            self.quest_menu(menu, add, item.qid)
         elif isinstance(item, Edge):
             a, b = item.src.qid, item.dst.qid
             if item.kind == "main":
@@ -1275,14 +1238,77 @@ class MainWindow(QMainWindow):
                 add("Detach side quest (make it a main quest)", lambda: self.detach_side(b))
         else:
             add("New quest here", lambda: self.new_quest_at(spos.x(), spos.y()))
-            add("Quick add to Inbox", self.quick_add)
+            add("Quick add to Inbox\tCtrl+N", self.quick_add)
             if self.clip or QGuiApplication.clipboard().text().strip():
-                add("Paste here  (Ctrl+V)", lambda: self.paste(
+                add("Paste here\tCtrl+V", lambda: self.paste(
                     (round(spos.x() / GRID) * GRID, round(spos.y() / GRID) * GRID)))
         if acts:
             chosen = menu.exec(gpos)
             if chosen in acts:
                 acts[chosen]()
+
+    # Both quest menus follow the same order, so things are always in the same place:
+    #   1. complete / reopen
+    #   2. the properties (deadline, reminder, importance, category, flags), each a submenu
+    #      whose title shows the current value
+    #   3. structure: add quests, links, arrange, move to chapter
+    #   4. clipboard, then delete
+    def quest_menu(self, menu, add, qid):
+        st = self.store
+        q = st.quests[qid]
+        if q["done"]:
+            add("Reopen quest\tSpace", lambda: self.set_done(qid, False))
+        elif st.status(qid) != "locked":
+            add("Mark complete\tSpace", lambda: self.set_done(qid, True))
+        else:
+            a = menu.addAction("Locked: waits for unfinished quests")
+            a.setEnabled(False)
+        menu.addSeparator()
+        sub = menu.addMenu("Deadline: " + st.due_label(qid) if q["due"] else "Deadline")
+        for label, d in quick_dates():
+            add("%s\t%s" % (label, d.strftime("%d.%m")),
+                lambda d=d: self.set_due(qid, d.isoformat(), q["due_time"]), sub)
+        sub.addSeparator()
+        add("Pick date and time...\tD", lambda: self.pick_deadline(qid), sub)
+        if q["due"]:
+            add("Remove deadline", lambda: self.set_due(qid, ""), sub)
+        sub = menu.addMenu("Reminder: " + st.short_stamp(q["remind_at"])
+                           if st.reminder_waiting(qid) else "Remind me")
+        self.fill_remind_menu(sub, [qid], add)
+        sub = menu.addMenu("Importance: " + IMPORTANCE[q["importance"]])
+        for i, name in enumerate(IMPORTANCE):
+            a = add("%s\t%d" % (name, i + 1), lambda i=i: self.set_importance(qid, i), sub)
+            a.setCheckable(True)
+            a.setChecked(i == q["importance"])
+        self.category_menu(menu, add, [qid])
+        sub = menu.addMenu("Mark as")
+        if not q["done"]:
+            a = add("Needs input from someone else", lambda: self.set_waiting(qid, not q["waiting"]), sub)
+            a.setCheckable(True)
+            a.setChecked(q["waiting"])
+        a = add("Jira task\tJ", lambda: self.set_jira(qid, not q["jira"]), sub)
+        a.setCheckable(True)
+        a.setChecked(q["jira"])
+        if q["jira"]:
+            add("Open Jira link" if q["jira_url"] else "Add Jira link...",
+                lambda: self.open_jira(qid), sub)
+        menu.addSeparator()
+        sub = menu.addMenu("Add quest")
+        if q["kind"] == "main":
+            add("Next quest  →", lambda: self.add_with_title(st.add_next, qid, "Next quest"), sub)
+            add("Required sub-quest  ←", lambda: self.add_with_title(st.add_required, qid, "Required sub-quest"), sub)
+        add("Side quest  ↓", lambda: self.add_with_title(st.add_side, qid, "Side quest"), sub)
+        if q["kind"] == "main":
+            self.links_menu(menu, add, [qid])
+        else:
+            add("Make it a main quest", lambda: self.detach_side(qid))
+        self.chapter_move_menu(menu, add, [qid], q["chapter"])
+        menu.addSeparator()
+        add("Copy\tCtrl+C", lambda: self.copy_selected([qid]))
+        add("Cut\tCtrl+X", lambda: self.cut_selected([qid]))
+        add("Duplicate\tCtrl+D", lambda: self.duplicate_selected([qid]))
+        menu.addSeparator()
+        add("Delete quest\tDel", lambda: self.delete_quest(qid))
 
     def bulk_menu(self, menu, add):
         """Right-click on one of several selected quests: every choice applies to all of them."""
@@ -1291,50 +1317,114 @@ class MainWindow(QMainWindow):
         head = menu.addAction("%d quests selected" % len(ids))
         head.setEnabled(False)
         if not all(q["done"] for q in qs):
-            add("Complete all  (Space)", lambda: self.complete_or_reopen([i for i in ids if not st.quests[i]["done"]]))
+            add("Complete all\tSpace", lambda: self.complete_or_reopen([i for i in ids if not st.quests[i]["done"]]))
         if any(q["done"] for q in qs):
             add("Reopen all", lambda: self.set_all(lambda i: st.set_done(i, False), ids))
-        all_wait = all(q["waiting"] for q in qs)
-        add("Input received (clear waiting)" if all_wait else "Need input from someone else",
-            lambda: self.toggle_flag_selected("waiting", ids))
-        sub = menu.addMenu("Category...")
-        add("No category", lambda: self.set_all(lambda i: st.quests[i].__setitem__("category", ""), ids), sub)
-        for c in st.categories:
-            a = add(c["name"], lambda n=c["name"]: self.set_all(
-                lambda i: st.quests[i].__setitem__("category", n), ids), sub)
-            a.setIcon(swatch(c["color"]))
-        sub = menu.addMenu("Deadline...")
+        menu.addSeparator()
+        sub = menu.addMenu("Deadline")
         for label, d in quick_dates():
-            add("%s  (%s)" % (label, d.strftime("%d.%m")),
+            add("%s\t%s" % (label, d.strftime("%d.%m")),
                 lambda d=d: self.set_all(lambda i: st.set_due(i, d.isoformat(), st.quests[i]["due_time"]), ids), sub)
         sub.addSeparator()
-        add("Pick date and time...  (D)", self.pick_deadline_selected, sub)
+        add("Pick date and time...\tD", self.pick_deadline_selected, sub)
         if any(q["due"] for q in qs):
             add("Remove deadlines", lambda: self.set_all(lambda i: st.set_due(i, ""), ids), sub)
-        sub = menu.addMenu("Importance...")
-        for i, name in enumerate(IMPORTANCE):
-            add("%s   (%d)" % (name, i + 1), lambda i=i: self.set_all(lambda q: st.set_importance(q, i), ids), sub)
-        sub = menu.addMenu("Remind me...")
+        sub = menu.addMenu("Remind me")
         self.fill_remind_menu(sub, ids, add)
-        a = add("Jira tasks  (J)", lambda: self.toggle_flag_selected("jira", ids))
+        sub = menu.addMenu("Importance")
+        for i, name in enumerate(IMPORTANCE):
+            add("%s\t%d" % (name, i + 1), lambda i=i: self.set_all(lambda q: st.set_importance(q, i), ids), sub)
+        self.category_menu(menu, add, ids)
+        sub = menu.addMenu("Mark as")
+        a = add("Need input from someone else", lambda: self.toggle_flag_selected("waiting", ids), sub)
+        a.setCheckable(True)
+        a.setChecked(all(q["waiting"] for q in qs))
+        a = add("Jira tasks\tJ", lambda: self.toggle_flag_selected("jira", ids), sub)
         a.setCheckable(True)
         a.setChecked(all(q["jira"] for q in qs))
         menu.addSeparator()
-        add("Copy  (Ctrl+C)", lambda: self.copy_selected(ids))
-        add("Cut  (Ctrl+X)", lambda: self.cut_selected(ids))
-        add("Duplicate  (Ctrl+D)", lambda: self.duplicate_selected(ids))
-        menu.addSeparator()
-        add("Align in a row", lambda: self.align_selected("row", ids))
-        add("Align in a column", lambda: self.align_selected("column", ids))
+        if any(q["kind"] == "main" for q in qs):
+            self.links_menu(menu, add, [i for i in ids if st.quests[i]["kind"] == "main"])
+        sub = menu.addMenu("Arrange")
+        add("Align in a row", lambda: self.align_selected("row", ids), sub)
+        add("Align in a column", lambda: self.align_selected("column", ids), sub)
         if len(ids) >= 3:
-            add("Space evenly", lambda: self.align_selected("even", ids))
-        others = [c for c in st.user_chapters_in_order() if c["id"] != self.cur]
-        if others:
-            sub = menu.addMenu("Move to chapter...")
-            for c in others:
-                add(c["name"], lambda c=c: self.move_many(ids, c["id"]), sub)
+            add("Space evenly", lambda: self.align_selected("even", ids), sub)
+        self.chapter_move_menu(menu, add, ids, self.cur, many=True)
         menu.addSeparator()
-        add("Delete %d quests  (Del)" % len(ids), lambda: self.delete_many(ids))
+        add("Copy\tCtrl+C", lambda: self.copy_selected(ids))
+        add("Cut\tCtrl+X", lambda: self.cut_selected(ids))
+        add("Duplicate\tCtrl+D", lambda: self.duplicate_selected(ids))
+        menu.addSeparator()
+        add("Delete %d quests\tDel" % len(ids), lambda: self.delete_many(ids))
+
+    def category_menu(self, menu, add, ids):
+        st = self.store
+        names = {st.quests[i]["category"] for i in ids}
+        cur = names.pop() if len(names) == 1 else None
+        sub = menu.addMenu("Category: " + cur if cur else "Category")
+        opts = [("No category", "", None)] + [(c["name"], c["name"], c["color"]) for c in st.categories]
+        for text, name, color in opts:
+            a = add(text, lambda n=name: self.set_all(
+                lambda i: st.quests[i].__setitem__("category", n), ids), sub)
+            if color:
+                a.setIcon(swatch(color))
+            if len(ids) == 1:
+                a.setCheckable(True)
+                a.setChecked(name == cur)
+
+    def chapter_move_menu(self, menu, add, ids, here, many=False):
+        others = [c for c in self.store.user_chapters_in_order() if c["id"] != here]
+        if not others:
+            return
+        sub = menu.addMenu("Move to chapter")
+        for c in others:
+            if many:
+                add(c["name"], lambda c=c: self.move_many(ids, c["id"]), sub)
+            else:
+                add(c["name"], lambda c=c: self.move(ids[0], c["id"]), sub)
+
+    def link_line(self, other, here_cid):
+        """'○ Title · Chapter' for menus and the panel (the chapter only if it is another one)."""
+        st = self.store
+        o = st.quests[other]
+        mark = "✓" if o["done"] else "○"
+        text = "%s  %s" % (mark, o["title"])
+        if o["chapter"] != here_cid:
+            text += "   · " + st.chapter_name(other)
+        return text
+
+    def links_menu(self, menu, add, ids):
+        """'Links' submenu: add links (any chapter), go to or remove existing ones."""
+        st = self.store
+        one = len(ids) == 1
+        n = len(st.waits_for(ids[0])) + len(st.blocks(ids[0])) if one else 0
+        sub = menu.addMenu(link_icon(), "Links (%d)" % n if n else "Links")
+        add(("Waits for...\tL" if one else "All wait for...\tL"), lambda: self.pick_links(ids, WAITS), sub)
+        add("Make others wait for this..." if one else "Make others wait for these...",
+            lambda: self.pick_links(ids, BLOCKS), sub)
+        if not one:
+            add("Chain them left to right", lambda: self.chain_selected(ids), sub)
+            return
+        qid = ids[0]
+        here = st.quests[qid]["chapter"]
+        waits, blocks = st.waits_for(qid), st.blocks(qid)
+        if not waits and not blocks:
+            return
+        sub.addSeparator()
+        go = sub.addMenu("Go to")
+        rm = sub.addMenu("Remove link")
+        for title, items, remove in (("Waits for", waits, lambda o: self.unlink(o, qid)),
+                                     ("Blocks", blocks, lambda o: self.unlink(qid, o))):
+            if not items:
+                continue
+            for m in (go, rm):
+                h = m.addAction(title + ":")
+                h.setEnabled(False)
+            for o in items:
+                line = "   " + self.link_line(o, here)
+                add(line, lambda o=o: self.open_quest(o), go)
+                add(line, lambda o=o, remove=remove: remove(o), rm)
 
     def add_with_title(self, fn, qid, default):
         t = self.ask("New quest", text=default)
@@ -1356,6 +1446,115 @@ class MainWindow(QMainWindow):
     def unlink(self, dep, qid):
         self.store.unlink(dep, qid)
         self.schedule_refresh()
+
+    def link_targets(self, ids=None):
+        """Main quests among ids (default: the selection)."""
+        ids = self.sel_ids() if ids is None else ids
+        return [i for i in ids if i in self.store.quests and self.store.quests[i]["kind"] == "main"]
+
+    def pick_links(self, ids=None, mode=WAITS):
+        """Pick quests from any chapter: the given quests wait for them (WAITS), or they wait
+        for the given quests (BLOCKS)."""
+        self.flush_panel_edits()
+        ids = self.link_targets(ids)
+        if not ids:
+            self.statusBar().showMessage("Select a main quest first (side quests can't wait for others).", 4000)
+            return 0
+        picked = links_ui.pick_links(self, self.store, ids, mode, self.cur)
+        if not picked:
+            return 0
+        if mode == WAITS:
+            n = self.store.link_many(ids, picked)
+        else:
+            n = self.store.link_many(picked, ids)
+        if n:
+            self.schedule_refresh()
+        return n
+
+    def chain_selected(self, ids=None):
+        """Each selected main quest waits for the one on its left (top first on a tie)."""
+        st = self.store
+        ids = sorted(self.link_targets(ids), key=lambda i: (st.quests[i]["x"], st.quests[i]["y"]))
+        n = sum(st.link_many([b], [a]) for a, b in zip(ids, ids[1:]))
+        if n:
+            self.schedule_refresh()
+        return n
+
+    def link_badge(self, qid, gpos=None):
+        """Click on a card's link badge: jump to the linked quest in another chapter
+        (a small menu if there are several)."""
+        st = self.store
+        if qid not in st.quests:
+            return
+        waits, blocks = st.outside_links(qid)
+        items = [("Waits for", o) for o in waits] + [("Blocks", o) for o in blocks]
+        if not items:
+            return
+        if len(items) == 1:
+            self.open_quest(items[0][1])
+            return
+        menu = QMenu(self)
+        acts = {}
+        here = st.quests[qid]["chapter"]
+        last = None
+        for kind, o in items:
+            if kind != last:
+                h = menu.addAction(kind + ":")
+                h.setEnabled(False)
+                last = kind
+            acts[menu.addAction("   " + self.link_line(o, here))] = o
+        chosen = menu.exec(gpos or QCursor.pos())
+        if chosen in acts:
+            self.open_quest(acts[chosen])
+
+    def refresh_links(self, q):
+        """The 'Waits for' / 'Blocks' lines in the panel."""
+        lay = self.links_rows
+        while lay.count():
+            it = lay.takeAt(0)
+            if it.widget() is not None:
+                it.widget().deleteLater()
+        st, qid = self.store, q["id"]
+        waits, blocks = st.waits_for(qid), st.blocks(qid)
+        if not waits:
+            none = QLabel("nothing: it can be done any time")
+            none.setObjectName("muted")
+            lay.addWidget(none)
+        for o in waits:
+            lay.addWidget(self.link_row(o, q["chapter"], lambda o=o: self.unlink(o, qid),
+                                        "Stop waiting for this quest"))
+        if blocks:
+            h = QLabel("BLOCKS")
+            h.setObjectName("h")
+            h.setToolTip("These quests wait for this one")
+            lay.addWidget(h)
+            for o in blocks:
+                lay.addWidget(self.link_row(o, q["chapter"], lambda o=o: self.unlink(qid, o),
+                                            "That quest stops waiting for this one"))
+
+    def link_row(self, other, here_cid, remove, remove_tip):
+        st = self.store
+        row = QWidget()
+        row.setObjectName("linkRow")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(2)
+        full = self.link_line(other, here_cid)
+        jump = QPushButton()
+        jump.setObjectName("linkJump")
+        o = st.quests[other]
+        jump.setProperty("done", bool(o["done"]))
+        jump.setText(jump.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, 220))
+        jump.setToolTip("%s\n%s · %s\nClick to go there" % (
+            o["title"], st.chapter_name(other), "done" if o["done"] else STATUS_STYLE[st.status(other)][2]))
+        jump.clicked.connect(lambda: self.open_quest(other))
+        x = QPushButton("✕")
+        x.setObjectName("linkX")
+        x.setToolTip(remove_tip)
+        x.clicked.connect(lambda _c=False: remove())
+        h.addWidget(jump, 1)
+        h.addWidget(x)
+        return row
 
     def move(self, qid, cid):
         self.store.move_to_chapter(qid, cid)

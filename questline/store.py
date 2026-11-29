@@ -390,6 +390,48 @@ class Store:
     def dependents(self, qid):
         return [q["id"] for q in self.quests.values() if qid in q["deps"]]
 
+    # ---- "waits for" links (any chapter)
+    def waits_for(self, qid):
+        """The quests this main quest waits for (in any chapter), in link order."""
+        q = self.quests.get(qid)
+        if q is None or q["kind"] == "side":
+            return []
+        return [d for d in q["deps"] if d in self.quests and self.quests[d]["kind"] != "side"]
+
+    def blocks(self, qid):
+        """Main quests (in any chapter) that wait for this one."""
+        if qid not in self.quests or self.quests[qid]["kind"] == "side":
+            return []
+        return [q["id"] for q in self.quests.values()
+                if q["kind"] == "main" and qid in q["deps"]]
+
+    def outside_links(self, qid):
+        """(waits_for, blocks) limited to quests in other chapters than qid's."""
+        cid = self.quests[qid]["chapter"]
+        return ([d for d in self.waits_for(qid) if self.quests[d]["chapter"] != cid],
+                [b for b in self.blocks(qid) if self.quests[b]["chapter"] != cid])
+
+    def can_wait(self, qid, dep):
+        """May main quest qid wait for main quest dep (any chapter, no loops)?"""
+        return (qid in self.quests and dep in self.quests
+                and self.quests[qid]["kind"] == "main" and self.quests[dep]["kind"] == "main"
+                and self.can_link(qid, dep))
+
+    def link_many(self, ids, deps):
+        """Every quest in ids waits for every quest in deps, where allowed.
+        Returns how many links were added."""
+        n = 0
+        for qid in ids:
+            for dep in deps:
+                if self.can_wait(qid, dep):
+                    self.quests[qid]["deps"].append(dep)
+                    n += 1
+        return n
+
+    def chapter_name(self, qid):
+        c = self.chapter(self.quests[qid]["chapter"])
+        return c["name"] if c else ""
+
     def descendants(self, qid):
         out, stack = set(), [qid]
         while stack:
@@ -750,21 +792,18 @@ class Store:
 
     def move_many(self, ids, cid):
         """Move several quests (with their side quests) to chapter cid as one group: their
-        layout and the links between them are kept, links to quests left behind are dropped."""
+        layout and all their "waits for" links are kept (links work across chapters). A side
+        quest whose parent stays behind becomes a main quest."""
         moved = set()
         for qid in ids:
             if qid in self.quests:
                 moved |= {qid} | self.side_tree(qid)
         if not moved:
             return
-        for other in self.quests.values():
-            if other["id"] not in moved:
-                other["deps"] = [d for d in other["deps"] if d not in moved]
         for m in moved:
             q = self.quests[m]
-            q["deps"] = [d for d in q["deps"] if d in moved]
-            if q["kind"] == "side" and not q["deps"]:
-                q["kind"] = "main"
+            if q["kind"] == "side" and not (q["deps"] and q["deps"][0] in moved):
+                q["kind"], q["deps"] = "main", []
         x0 = min(self.quests[m]["x"] for m in moved)
         y0 = min(self.quests[m]["y"] for m in moved)
         x, y = self.free_spot(cid, 0, self.next_free_row(cid), ignore=moved)
@@ -777,10 +816,8 @@ class Store:
         q = self.quests[qid]
         moved = {qid} | self.side_tree(qid)
         dx0, dy0 = q["x"], q["y"]
-        for other in self.quests.values():
-            if other["id"] not in moved:
-                other["deps"] = [d for d in other["deps"] if d not in moved]
-        q["deps"], q["kind"] = [], "main"
+        if q["kind"] == "side":                 # leaves its parent: becomes a main quest
+            q["deps"], q["kind"] = [], "main"
         x, y = self.free_spot(cid, 0, self.next_free_row(cid))
         for m in moved:
             mq = self.quests[m]

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPat
 
 from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
-from .icons import draw_bell
+from .icons import draw_bell, draw_link
 from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
@@ -92,6 +92,8 @@ class QuestNode(QGraphicsItem):
         self.importance = q["importance"]
         self.jira, self.jira_url = bool(q.get("jira")), q.get("jira_url", "")
         self.jira_hot = False       # Ctrl held while the cursor is over "| J"
+        # links to quests in other chapters (Phase 9): shown as a small badge on the top edge
+        self.out_waits, self.out_blocks = store.outside_links(qid)
         self.title_fit = fit_card_title(self.title, self.jira)
         self.layout_title()
         self.setPos(q["x"], q["y"])
@@ -147,6 +149,16 @@ class QuestNode(QGraphicsItem):
                        else "Jira task, no link yet (Ctrl+click | J to add one)")
         if self.remind_label:
             tip.append("Reminder: " + st.long_stamp(st.quests[qid]["remind_at"]))
+        for head, ids in (("Waits for (other chapter):", self.out_waits),
+                          ("Blocks (other chapter):", self.out_blocks)):
+            if ids:
+                tip.append(head)
+                for o in ids:
+                    oq = st.quests[o]
+                    tip.append("   %s %s  · %s" % ("✓" if oq["done"] else "○", oq["title"],
+                                                   st.chapter_name(o)))
+        if self.out_waits or self.out_blocks:
+            tip.append("(click the link badge to go there)")
         self.setToolTip("\n".join(tip))
         changed = old != (self.due_state, self.due_label, self.remind_label)
         if changed:
@@ -156,9 +168,23 @@ class QuestNode(QGraphicsItem):
     def boundingRect(self):
         return QRectF(-PORT_HIT - 2, -PORT_HIT - 2, NODE_W + 2 * PORT_HIT + 4, NODE_H + 2 * PORT_HIT + 4)
 
+    def link_count(self):
+        return len(self.out_waits) + len(self.out_blocks)
+
+    def badge_rect(self, g=0.0):
+        """Where the link badge sits (top edge, left, after the bell), or None."""
+        n = self.link_count()
+        if not n:
+            return None
+        x = 12 + (24 if self.remind_label else 0) - g
+        return QRectF(x, -8 - g, 22 + 7 * len(str(n)), 14)
+
     def shape(self):                    # the card plus its connection dots
         path = QPainterPath()
         path.addRoundedRect(QRectF(0, 0, NODE_W, NODE_H), 10, 10)
+        b = self.badge_rect()
+        if b is not None:
+            path.addRoundedRect(b, 7, 7)
         for p in self.ports:
             path.addEllipse(PORT_POS[p], PORT_HIT, PORT_HIT)
         return path
@@ -211,6 +237,12 @@ class QuestNode(QGraphicsItem):
             self.update()
 
     def mousePressEvent(self, ev):
+        b = self.badge_rect()
+        if ev.button() == Qt.MouseButton.LeftButton and b is not None and b.contains(ev.pos()):
+            ev.accept()                 # link badge: go to the quest in the other chapter
+            qid, ctl, gpos = self.qid, self.ctl, ev.screenPos()
+            QTimer.singleShot(0, lambda: ctl.link_badge(qid, gpos))
+            return
         if (ev.button() == Qt.MouseButton.LeftButton and self.over_jira(ev.pos())
                 and ev.modifiers() & Qt.KeyboardModifier.ControlModifier):
             ev.accept()                 # Ctrl+click on "| J": open the Jira link (after the click,
@@ -357,6 +389,19 @@ class QuestNode(QGraphicsItem):
             p.setBrush(QColor(BG))
             p.drawRoundedRect(box, 7, 7)
             draw_bell(p, box.adjusted(4, 2, -4, -2), AMBER, 1.1)
+        box = self.badge_rect(g)
+        if box is not None:                 # link badge: linked to quests in other chapters
+            p.setPen(QPen(QColor(TEAL), 1.2))
+            p.setBrush(QColor(BG))
+            p.drawRoundedRect(box, 7, 7)
+            draw_link(p, QRectF(box.left() + 5, box.top() + 3, 11, 8), TEAL, 1.1)
+            f = QFont("Segoe UI")
+            f.setPointSizeF(7)
+            f.setBold(True)
+            p.setFont(f)
+            p.setPen(QColor(TEAL))
+            p.drawText(QRectF(box.left() + 16, box.top(), box.width() - 18, box.height()),
+                       Qt.AlignmentFlag.AlignCenter, str(self.link_count()))
         self.paint_ports(p, border)
 
     def paint_due_badge(self, p, r):

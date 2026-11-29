@@ -102,6 +102,18 @@ QProgressBar::chunk {{ background:{TEAL}; border-radius:3px; }}
 QMenu {{ background:{PANEL}; border:1px solid {BORDER}; padding:4px; }}
 QMenu::item {{ padding:6px 22px; border-radius:4px; }}
 QMenu::item:selected {{ background:{CARD}; }}
+QMenu::item:disabled {{ color:#6b7685; }}
+QMenu::separator {{ height:1px; background:{BORDER}; margin:4px 10px; }}
+#linksBox, #linkRow, #jiraBox {{ background:transparent; }}
+QTreeWidget {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; outline:0; }}
+QTreeWidget::item {{ padding:4px 2px; }}
+QTreeWidget::item:selected {{ background:#24405a; color:{TEXT}; }}
+QTreeWidget::item:hover {{ background:#263040; }}
+QPushButton#linkJump {{ border:0; background:transparent; text-align:left; padding:3px 4px; color:{TEXT}; }}
+QPushButton#linkJump[done="true"] {{ color:{TEAL}; }}
+QPushButton#linkJump:hover {{ background:{CARD}; }}
+QPushButton#linkX {{ border:0; background:transparent; color:{MUTED}; padding:2px 6px; }}
+QPushButton#linkX:hover {{ color:{RED}; background:transparent; }}
 #detail QListWidget {{ background:{CARD}; border:1px solid {BORDER}; border-radius:6px; }}
 QPushButton#dueBtn {{ text-align:left; padding:6px 10px; }}
 QCalendarWidget QWidget {{ alternate-background-color:{CARD}; }}

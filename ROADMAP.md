@@ -176,7 +176,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders (done) | Medium | v0.10 |
-| 9 | Dependencies across chapters | High | v0.11 |
+| 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
 | 10 | Comfort (search, shortcuts, fold-away chapter list, tidy-ups) | Medium | v0.12 |
 | 11 | Calendar view | Low | v0.13 |
 | 12 | Milestones and a milestone chart (chart type to be chosen) | Medium | v0.14 |
@@ -425,7 +425,33 @@ Offline, without extra libraries: `QSystemTrayIcon.showMessage` (Windows notific
   if the work PC's IT policy allows it.
 - **Settings:** working hours (no reminders outside them), and a daily summary time.
 
-## Phase 9: Dependencies across chapters (v0.11) - high priority
+## Done: v0.11, Phase 9: Dependencies across chapters and a tidier right-click menu
+
+Built as planned below, with these details:
+- **No data format change** (still v6): `deps` could already point to any quest.
+- **Panel:** a WAITS FOR list (and BLOCKS when something waits for this quest) under the notes.
+  Each line: ✓ done / ○ not yet, the title, and the chapter if it is another one. Click = go
+  there, ✕ = remove the link. "+ Waits for..." opens the picker. Side quests show "Hangs under"
+  as before (they never wait for anything).
+- **Picker:** every main quest in every chapter (current chapter first), with a search box and
+  its state (Open / Locked / Done). Already-linked quests and ones that would make a loop are
+  greyed out with the reason in the tooltip. Ctrl/Shift+click picks several.
+- **L** on the map opens the picker. With several selected: "All wait for...", and
+  "Chain them left to right" (each waits for the one on its left).
+- **Link badge** on cards linked to other chapters (a chain icon and the count, next to the
+  bell). Tooltip lists them; clicking it jumps there (a small menu if several).
+- **Moving quests to another chapter now keeps their links** (before, they were cut).
+  A side quest moved without its parent becomes a main quest, as before.
+- **Right-click menu regrouped** (asked for in this phase): one order for one or many quests:
+  complete / reopen; then the settings as submenus whose titles show the current value
+  (Deadline, Remind me, Importance, Category, **Mark as** = waiting / Jira); then structure
+  (**Add quest**, **Links**, **Arrange** for several, Move to chapter); then Copy / Cut /
+  Duplicate; then Delete. Shortcuts are shown right-aligned. Locked quests say so at the top.
+  Single quest: up to 17 top-level entries before, 13 now (with Cut added).
+- Tests: `tests/test_links.py` (20 tests).
+
+(Original plan:)
+
 
 Today a quest can only wait for quests in the same chapter (you draw the arrow on the map).
 This lets any quest wait for any other quest, in any chapter (Inbox and Loose included).

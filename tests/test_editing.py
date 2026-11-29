@@ -142,8 +142,8 @@ class TestStoreEditing(unittest.TestCase):
         s.move_many([a, b], self.ch2)
         self.assertEqual({s.quests[i]["chapter"] for i in (a, b, side)}, {self.ch2})
         self.assertEqual(s.quests[b]["deps"], [a])
-        self.assertEqual(s.quests[a]["deps"], [])
-        self.assertEqual(s.quests[after]["deps"], [])
+        self.assertEqual(s.quests[a]["deps"], [out])           # links across chapters stay
+        self.assertEqual(s.quests[after]["deps"], [b])
         self.assertEqual(s.quests[b]["x"] - s.quests[a]["x"], 300)
 
 

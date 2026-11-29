@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt, QRectF, QPointF, QSize
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QPushButton
 
-from .theme import RED, BG, AMBER
+from .theme import RED, BG, AMBER, TEAL
 
 
 def draw_bell(p, r, color, width=1.4):
@@ -33,6 +33,31 @@ def bell_icon(color=AMBER, size=18, dpr=2.0):
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     draw_bell(p, QRectF(1, 1, size - 2, size - 2), color, 1.6 * size / 18.0)
+    p.end()
+    return QIcon(pm)
+
+
+def draw_link(p, r, color, width=1.4):
+    """Two chain links side by side, inside rect r: "linked to a quest in another chapter"."""
+    w, h = r.width(), r.height()
+    x, y = r.left(), r.top()
+    p.save()
+    p.setPen(QPen(QColor(color), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                  Qt.PenJoinStyle.RoundJoin))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    lw, lh = 0.58 * w, 0.56 * h
+    p.drawRoundedRect(QRectF(x, y + 0.22 * h, lw, lh), lh / 2, lh / 2)
+    p.drawRoundedRect(QRectF(x + w - lw, y + 0.22 * h, lw, lh), lh / 2, lh / 2)
+    p.restore()
+
+
+def link_icon(color=TEAL, size=18, dpr=2.0):
+    pm = QPixmap(int(size * dpr), int(size * dpr))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    draw_link(p, QRectF(1, 2, size - 2, size - 4), color, 1.6 * size / 18.0)
     p.end()
     return QIcon(pm)
 

@@ -13,6 +13,7 @@ SHORTCUTS = [
         ("1  2  3  4", "Importance of the selected quest(s): Low / Normal / High / Critical"),
         ("J", "Mark / unmark the selected quest(s) as Jira tasks"),
         ("R", "Remind me about the selected quest(s) at a date and time"),
+        ("L", "Links: pick quests (any chapter) the selected quest(s) must wait for"),
         ("Ctrl+C  /  Ctrl+X", "Copy / cut the selected quests (their side quests come along). "
                               "The titles also go on the normal clipboard, for an email or Jira"),
         ("Ctrl+V", "Paste at the mouse, in any chapter. Links between the copied quests are kept; "
@@ -47,7 +48,22 @@ SHORTCUTS = [
         ("Several selected", "The right panel and the right-click menu change all of them: "
                              "category, deadline, importance, Jira, waiting, complete, move, "
                              "align in a row / column, space evenly, delete"),
-        ("Right-click", "Actions for a quest, a line, or empty space"),
+        ("Right-click", "Actions for a quest, a line, or empty space. The quest menu is grouped: "
+                        "complete, then the settings (deadline, reminder, importance, category, "
+                        "Mark as), then Add quest / Links / Move to chapter, then copy and delete"),
+    ]),
+    ("Links across chapters", [
+        ("Waits for...", "Panel: “+ Waits for...” under the notes, right-click → Links → Waits for, "
+                         "or L. Pick quests from any chapter (search box; Ctrl+click picks several). "
+                         "The quest stays locked until they are done"),
+        ("Make others wait", "Right-click → Links → Make others wait for this..."),
+        ("Greyed out in the picker", "Already linked, or it would make a loop"),
+        ("Panel: WAITS FOR / BLOCKS", "✓ = done, ○ = not yet. Click a line to go to that quest; "
+                                      "✕ removes the link"),
+        ("Link badge on a card", "Linked to quests in other chapters (the number). The tooltip "
+                                 "lists them; click the badge to go there"),
+        ("Several selected", "Right-click → Links: all wait for..., or chain them left to right"),
+        ("Moving to a chapter", "Keeps the links"),
     ]),
     ("Deadlines & importance", [
         ("Card colour",

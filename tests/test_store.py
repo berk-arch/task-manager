@@ -186,7 +186,7 @@ class TestRules(TempDirCase):
         self.assertEqual(s.quests[a_side2]["chapter"], other)
         self.assertEqual(s.quests[b]["chapter"], self.ch)        # used to be dragged along
         self.assertEqual(s.quests[b_side]["chapter"], self.ch)
-        self.assertEqual(s.quests[b]["deps"], [])
+        self.assertEqual(s.quests[b]["deps"], [a])                # still waits for A
 
     def test_delete_chapter_cleans_links_from_other_chapters(self):
         s = self.empty_store()
