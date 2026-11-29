@@ -280,6 +280,12 @@ class MiniWindow(QWidget):
         b_close.setObjectName("miniBtn")
         b_close.setToolTip("Hide the mini window  (Ctrl+M)")
         b_close.clicked.connect(self.main.toggle_mini)
+        self.hide_wait = QCheckBox("Hide waiting")
+        self.hide_wait.setObjectName("miniTick")
+        self.hide_wait.setToolTip("Leave out quests that need input from someone else "
+                                  "(the count shows how many are hidden)")
+        self.hide_wait.setChecked(self.settings.get("mini_hide_waiting"))
+        self.hide_wait.toggled.connect(lambda on: self.set_option("mini_hide_waiting", bool(on)))
         for w in (t, self.count):
             hh.addWidget(w)
         hh.addStretch(1)
@@ -295,7 +301,11 @@ class MiniWindow(QWidget):
         self.quick = QLineEdit()
         self.quick.setPlaceholderText("Quick add to Inbox... (Enter)")
         self.quick.returnPressed.connect(self.quick_add)
-        body.addWidget(self.quick)
+        qrow = QHBoxLayout()
+        qrow.setSpacing(8)
+        qrow.addWidget(self.quick, 1)
+        qrow.addWidget(self.hide_wait)
+        body.addLayout(qrow)
 
         self.list_host = QWidget()
         lh = QVBoxLayout(self.list_host)
@@ -378,16 +388,23 @@ class MiniWindow(QWidget):
             r.deleteLater()
         self.rows = []
         ids = self.store.next_quests()
+        hidden = 0
+        if self.settings.get("mini_hide_waiting"):
+            keep = [qid for qid in ids if not self.store.quests[qid]["waiting"]]
+            hidden, ids = len(ids) - len(keep), keep
         size = self.settings.get("mini_rows")
         late = sum(1 for qid in ids if self.store.due_state(qid) == "overdue")
         self.count.setText("%d to do" % len(ids) + (
-            "  <span style='color:%s'>· %d overdue</span>" % (RED, late) if late else ""))
+            "  <span style='color:%s'>· %d overdue</span>" % (RED, late) if late else "") + (
+            "  <span style='color:%s'>· %d hidden</span>" % (BLUE, hidden) if hidden else ""))
+        self.count.setToolTip("%d waiting for someone else (hidden)" % hidden if hidden else "")
 
         # --- one page of quests to do
         self.pages = max(1, (len(ids) + size - 1) // size)
         self.page = min(max(self.page, 0), self.pages - 1)     # keep the page, but never past the end
         if not ids:
-            empty = QLabel("All clear - nothing is available right now.")
+            empty = QLabel("Only quests waiting for someone else are left (hidden)." if hidden
+                           else "All clear - nothing is available right now.")
             empty.setObjectName("muted")
             empty.setWordWrap(True)
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)

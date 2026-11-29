@@ -22,6 +22,7 @@ SHORTCUTS = [
         ("Ctrl+A", "Select every quest in this chapter"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
+        ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
         ("Esc", "Cancel a link you are dragging"),
@@ -51,6 +52,21 @@ SHORTCUTS = [
         ("Right-click", "Actions for a quest, a line, or empty space. The quest menu is grouped: "
                         "complete, then the settings (deadline, reminder, importance, category, "
                         "Mark as), then Add quest / Links / Move to chapter, then copy and delete"),
+    ]),
+    ("Quest panel (right side)", [
+        ("Quest name", "Wraps onto up to 3 lines.  Enter or clicking elsewhere saves; Esc undoes "
+                       "the typing"),
+        ("Tasks", "Each task is a box: blue = open, dim green = done.  Click the small box to tick"),
+        ("Rename a task", "Double-click it, or select it and press F2.  Enter saves, Esc cancels"),
+        ("Move a task", "Press, hold and drag it up or down (a blue line shows where it lands).  "
+                        "Or Alt+Up / Alt+Down"),
+        ("Task keys", "Space = tick / untick, Del = delete.  Right-click a task for the same actions"),
+    ]),
+    ("Chapters (left column)", [
+        ("Rename", "Double-click a chapter, F2, or right-click → Rename chapter"),
+        ("Reorder", "Drag a chapter up or down, Alt+Up / Alt+Down, or right-click → Move up / down.  "
+                    "Inbox stays first and Loose quests last"),
+        ("«  /  »", "Fold the list to a thin strip and back (Ctrl+B).  Remembered"),
     ]),
     ("Links across chapters", [
         ("Waits for...", "Panel: “+ Waits for...” under the notes, right-click → Links → Waits for, "
@@ -105,6 +121,8 @@ SHORTCUTS = [
         ("Tick the box", "Complete the quest  (Ctrl+Z undoes it, in either window)"),
         ("Double-click a quest", "Open it on the map in the main window"),
         ("Type + Enter at the top", "Quick add to the Inbox"),
+        ("Hide waiting (tick)", "Leave out quests that need input from someone else.  The header "
+                                "shows how many are hidden.  Remembered"),
         ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),
         ("‹  2 / 3  ›", "More quests than fit: click the arrows, scroll the wheel over the list, "
                                   "or press PgUp / PgDn"),

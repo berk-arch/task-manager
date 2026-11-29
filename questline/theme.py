@@ -144,4 +144,9 @@ QPushButton#doneHead:hover {{ background:transparent; color:#7fe0c4; }}
 QPushButton#linkBtn {{ border:0; color:{MUTED}; text-align:left; padding:2px 8px; font-size:11px; }}
 QPushButton#linkBtn:hover {{ color:{TEXT}; background:transparent; }}
 QCheckBox::indicator:hover {{ border-color:{TEAL}; }}
+QPushButton#foldBtn {{ border:0; padding:0px 6px; color:{MUTED}; font-size:15px; border-radius:6px; }}
+QPushButton#foldBtn:hover {{ color:{TEXT}; background:{CARD}; }}
+#detail QListWidget#taskList {{ background:transparent; border:0; }}
+QCheckBox#miniTick {{ font-size:11px; color:{MUTED}; spacing:5px; }}
+QCheckBox#miniTick::indicator {{ width:13px; height:13px; }}
 """

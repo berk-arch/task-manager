@@ -177,7 +177,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
 | 8 | Reminders (done) | Medium | v0.10 |
 | 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
-| 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" | High | v0.12 |
+| 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
 | 11 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.13 |
 | 12 | Calendar view | Low | v0.14 |
 | 13 | Milestones and a milestone timeline | Medium | v0.15 |
@@ -480,7 +480,27 @@ This lets any quest wait for any other quest, in any chapter (Inbox and Loose in
   correctly; undo covers all of it.
 - **Tests:** cross-chapter lock and unlock, loop refusal across chapters, delete and move cases.
 
-## Phase 10: Everyday editing (v0.12) - high priority
+## Done: v0.12, Phase 10: Everyday editing
+
+Built as planned below, with these details:
+- **No data format change** (still v6). Chapter order is the order of the chapter list in
+  quests.json; task order was already a list.
+- **Title box:** `questline/editors.py` `TitleEdit`, a wrapping box with the same small API as
+  the old one-line box. Pasted line breaks become spaces.
+- **Tasks:** `TaskList` paints each task as a box (open = slate blue, done = dim green with a
+  green tick). The tick only reacts to the small box, so clicking the text just selects it.
+  Drag starts after 6 px of movement; a drag never ticks. Right-click: Mark done, Rename,
+  Move up / down, Delete. The moved or renamed task stays selected.
+- **Chapters:** `ChapterList` (same drag code as tasks, `ReorderList`). Inbox and Loose quests
+  can't be dragged and nothing can be dropped above Inbox or below Loose. Store:
+  `move_chapter`, `rename_chapter`, `move_task`.
+- **Fold:** `«` next to CHAPTERS, `»` on the strip, Ctrl+B; `chapters_folded` in settings.json.
+- **Mini:** the "Hide waiting" tick sits beside the quick-add box (the header had no room); the
+  header count adds "· N hidden". `mini_hide_waiting` in settings.json.
+- Tests: `tests/test_phase10.py` (22 tests, real mouse drags and keys offscreen).
+
+(Original plan:)
+
 
 **Bigger title box in the panel** (the quest name at the top of the right-hand panel)
 - Today it is a single line that only shows about 25 characters of a title at a time.

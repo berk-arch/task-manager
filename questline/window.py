@@ -10,7 +10,7 @@ from PySide6.QtGui import (QColor, QPen, QAction, QKeySequence, QShortcut, QDesk
                            QCursor, QGuiApplication)
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QLineEdit, QPlainTextEdit, QListWidget, QListWidgetItem, QComboBox,
+    QPushButton, QLineEdit, QPlainTextEdit, QListWidgetItem, QComboBox,
     QProgressBar, QStackedWidget, QMenu, QInputDialog, QMessageBox, QCheckBox,
     QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsPathItem, QGraphicsLineItem,
     QSystemTrayIcon, QApplication)
@@ -25,6 +25,7 @@ from .theme import (PANEL, MUTED, BLUE, AMBER, TEAL, RED, STATUS_STYLE, DUE_TEXT
 from .map_items import QuestNode, Edge, QuestView, PORT_DIR, port_curve
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
 from .icons import TrashButton, bell_icon, app_icon, link_icon
+from .editors import TitleEdit, TaskList, ChapterList
 from . import links_ui
 from .links_ui import WAITS, BLOCKS
 from .reminders import pending, summary, remind_choices
@@ -52,6 +53,7 @@ class MainWindow(QMainWindow):
         self.guides = []                # Alt-snap guide lines while dragging
         self._snap_axes = (False, False)
         self.panel_qid = None           # quest whose fields are currently shown in the panel
+        self._task_row = None           # task to keep selected after the next panel refresh
         self.nodes, self.edges = {}, []
         self.link_drag = None           # state of a link being dragged between dots
         self._loading = False
@@ -435,21 +437,48 @@ class MainWindow(QMainWindow):
         side = QFrame()
         side.setObjectName("side")
         side.setFixedWidth(230)
+        self.side = side
         sl = QVBoxLayout(side)
-        sl.setContentsMargins(12, 16, 12, 12)
+        sl.setContentsMargins(12, 10, 12, 12)
+        hrow = QHBoxLayout()
+        hrow.setContentsMargins(0, 0, 0, 0)
         h = QLabel("CHAPTERS")
         h.setObjectName("h")
-        sl.addWidget(h)
-        self.chap_list = QListWidget()
+        self.btn_fold = QPushButton("«")
+        self.btn_fold.setObjectName("foldBtn")
+        self.btn_fold.setToolTip("Fold the chapter list away  (Ctrl+B)")
+        self.btn_fold.clicked.connect(lambda: self.set_chapters_folded(True))
+        hrow.addWidget(h)
+        hrow.addStretch(1)
+        hrow.addWidget(self.btn_fold)
+        sl.addLayout(hrow)
+        self.chap_list = ChapterList()
+        self.chap_list.setToolTip("Drag to reorder.  Double-click (F2) to rename.  Right-click for more.")
         self.chap_list.currentItemChanged.connect(self.on_chapter_selected)
         self.chap_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.chap_list.customContextMenuRequested.connect(self.chapter_menu)
+        self.chap_list.moved.connect(self.on_chapter_moved)
+        self.chap_list.rename_requested.connect(
+            lambda row: self.rename_chapter(self.chap_list.item(row).data(Qt.ItemDataRole.UserRole)))
         sl.addWidget(self.chap_list, 1)
         self.b_chap = QPushButton("+ Chapter")
         self.b_chap.setToolTip("New empty chapter, or a ready-made questline from a template")
         self.b_chap.clicked.connect(self.chapter_add_menu)
         sl.addWidget(self.b_chap)
         body.addWidget(side)
+        self.side_strip = QFrame()          # what is left while the chapter list is folded
+        self.side_strip.setObjectName("side")
+        self.side_strip.setFixedWidth(34)
+        ss = QVBoxLayout(self.side_strip)
+        ss.setContentsMargins(3, 10, 3, 10)
+        self.btn_unfold = QPushButton("»")
+        self.btn_unfold.setObjectName("foldBtn")
+        self.btn_unfold.setToolTip("Show the chapter list  (Ctrl+B)")
+        self.btn_unfold.clicked.connect(lambda: self.set_chapters_folded(False))
+        ss.addWidget(self.btn_unfold)
+        ss.addStretch(1)
+        body.addWidget(self.side_strip)
+        self.set_chapters_folded(self.settings.get("chapters_folded"), save=False)
 
         self.scene = QGraphicsScene(self)
         self.scene.selectionChanged.connect(self.on_selection)
@@ -493,7 +522,8 @@ class MainWindow(QMainWindow):
         act.triggered.connect(self.quick_add)
         self.addAction(act)
         for seq, fn in (("Ctrl+Z", self.undo), ("Ctrl+Y", self.redo), ("Ctrl+Shift+Z", self.redo),
-                        ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini)):
+                        ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini),
+                        ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)
             sc2.activated.connect(fn)
 
@@ -505,7 +535,7 @@ class MainWindow(QMainWindow):
         v.setContentsMargins(18, 18, 18, 18)
         v.setSpacing(10)
         self.tag = QLabel("")
-        self.title_edit = QLineEdit()
+        self.title_edit = TitleEdit()       # wraps onto up to 3 lines (Phase 10)
         self.title_edit.setStyleSheet("font-size:16px;font-weight:600;")
         self.title_edit.editingFinished.connect(self.on_title_edited)
         self.cat_combo = QComboBox()
@@ -575,10 +605,11 @@ class MainWindow(QMainWindow):
         self.links_rows = QVBoxLayout()
         self.links_rows.setSpacing(1)
         lv.addLayout(self.links_rows)
-        self.sub_list = QListWidget()
-        self.sub_list.setWordWrap(True)     # long task names wrap instead of scrolling sideways
-        self.sub_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.sub_list.itemChanged.connect(self.on_subtask_changed)
+        self.sub_list = TaskList()          # each task in its own box (Phase 10)
+        self.sub_list.toggled.connect(self.on_task_toggled)
+        self.sub_list.renamed.connect(self.on_task_renamed)
+        self.sub_list.moved.connect(self.on_task_moved)
+        self.sub_list.deleted.connect(self.on_task_deleted)
         self.sub_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.sub_list.customContextMenuRequested.connect(self.subtask_menu)
         self.sub_add = QLineEdit()
@@ -762,6 +793,8 @@ class MainWindow(QMainWindow):
             self.chap_list.setItemWidget(item, w)
             if c["id"] == self.cur:
                 row = i
+        self.chap_list.fixed = {i for i, c in enumerate(self.store.user_chapters_in_order())
+                                if c.get("special")}         # Inbox and Loose stay put
         self.chap_list.setCurrentRow(row)
         self.chap_list.blockSignals(False)
 
@@ -849,6 +882,7 @@ class MainWindow(QMainWindow):
                 self.stack.setCurrentIndex(0)
             return
         self._loading = True
+        same_quest = self.panel_qid == q["id"]
         self.panel_qid = q["id"]
         self.stack.setCurrentIndex(1)
         st = self.store.status(q["id"])
@@ -893,12 +927,10 @@ class MainWindow(QMainWindow):
             self.req_label.setText("Optional. Hangs under: " + (p["title"] if p else "-"))
         else:
             self.refresh_links(q)
-        self.sub_list.clear()
-        for s in q["subtasks"]:
-            it = QListWidgetItem(s["text"])
-            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Checked if s["done"] else Qt.CheckState.Unchecked)
-            self.sub_list.addItem(it)
+        keep = self._task_row if self._task_row is not None else (
+            self.sub_list.currentRow() if same_quest else -1)
+        self._task_row = None
+        self.sub_list.set_tasks(q["subtasks"], keep)
         self.btn_complete.setText("Reopen quest" if q["done"] else "Complete quest")
         self.btn_complete.setEnabled(q["done"] or st != "locked")
         self._loading = False
@@ -1162,14 +1194,22 @@ class MainWindow(QMainWindow):
         ch = self.store.chapter(cid)
         if ch.get("special"):
             return
+        users = [c["id"] for c in self.store.chapters if not c.get("special")]
+        i = users.index(cid)
         menu = QMenu(self)
-        a_ren, a_del = menu.addAction("Rename chapter"), menu.addAction("Delete chapter and its quests")
+        a_ren = menu.addAction("Rename chapter\tF2")
+        menu.addSeparator()
+        a_up = menu.addAction("Move up\tAlt+Up")
+        a_down = menu.addAction("Move down\tAlt+Down")
+        a_up.setEnabled(i > 0)
+        a_down.setEnabled(i < len(users) - 1)
+        menu.addSeparator()
+        a_del = menu.addAction("Delete chapter and its quests")
         chosen = menu.exec(self.chap_list.mapToGlobal(pos))
         if chosen is a_ren:
-            name, ok = QInputDialog.getText(self, "Rename chapter", "Name:", text=ch["name"])
-            if ok and name.strip():
-                ch["name"] = name.strip()
-                self.schedule_refresh()
+            self.rename_chapter(cid)
+        elif chosen in (a_up, a_down):
+            self.move_chapter(cid, i + (-1 if chosen is a_up else 1))
         elif chosen is a_del:
             if QMessageBox.question(self, "Delete chapter", "Delete '%s' and all its quests?" % ch["name"]) \
                     == QMessageBox.StandardButton.Yes:
@@ -1178,6 +1218,38 @@ class MainWindow(QMainWindow):
                     self.cur = INBOX
                     self.selected = None
                 self.schedule_refresh()
+
+    def rename_chapter(self, cid):
+        ch = self.store.chapter(cid)
+        if ch is None or ch.get("special"):
+            self.statusBar().showMessage("Inbox and Loose quests can't be renamed.", 3000)
+            return
+        name, ok = QInputDialog.getText(self, "Rename chapter", "Name:", text=ch["name"])
+        if ok and self.store.rename_chapter(cid, name):
+            self.schedule_refresh()
+
+    def move_chapter(self, cid, to):
+        """to: position among your own chapters (0 = first, under the Inbox). One undo step."""
+        self.flush_panel_edits()
+        if self.store.move_chapter(cid, to):
+            self.schedule_refresh()
+
+    def on_chapter_moved(self, frm, to):
+        """Dragged (or Alt+arrow) in the list: rows -> position among the user chapters."""
+        cid = self.chap_list.item(frm).data(Qt.ItemDataRole.UserRole)
+        target = self.chap_list.item(to).data(Qt.ItemDataRole.UserRole)
+        users = [c["id"] for c in self.store.chapters if not c.get("special")]
+        if cid in users and target in users:
+            self.move_chapter(cid, users.index(target))
+
+    def set_chapters_folded(self, folded, save=True):
+        """Fold the CHAPTERS column to a thin strip (the map gets the width), or bring it back."""
+        folded = bool(folded)
+        self.side.setVisible(not folded)
+        self.side_strip.setVisible(folded)
+        if save:
+            self.settings.set("chapters_folded", folded)
+            self.settings.save()
 
     def add_chapter(self):
         name, ok = QInputDialog.getText(self, "New chapter", "Chapter name:")
@@ -2034,20 +2106,60 @@ class MainWindow(QMainWindow):
             self.sub_add.clear()
             self.schedule_refresh()
 
-    def on_subtask_changed(self, item):
+    def task_changed(self, row):
+        """After a task edit: keep that task selected, record one undo step, redraw."""
+        self._task_row = row
+        self.schedule_refresh()
+
+    def on_task_toggled(self, row, done):
         q = self.current_quest()
-        if q and not self._loading:
-            row = self.sub_list.row(item)
-            q["subtasks"][row]["done"] = item.checkState() == Qt.CheckState.Checked
-            self.schedule_refresh()
+        if q and 0 <= row < len(q["subtasks"]):
+            q["subtasks"][row]["done"] = bool(done)
+            self.task_changed(row)
+
+    def on_task_renamed(self, row, text):
+        q = self.current_quest()
+        if q and 0 <= row < len(q["subtasks"]) and text:
+            q["subtasks"][row]["text"] = text
+            self.task_changed(row)
+
+    def on_task_moved(self, frm, to):
+        q = self.current_quest()
+        if q and self.store.move_task(q, frm, to):
+            self.task_changed(to)
+
+    def on_task_deleted(self, row):
+        q = self.current_quest()
+        if q and 0 <= row < len(q["subtasks"]):
+            del q["subtasks"][row]
+            self.task_changed(min(row, len(q["subtasks"]) - 1))
 
     def subtask_menu(self, pos):
         item = self.sub_list.itemAt(pos)
         q = self.current_quest()
         if item is None or q is None:
             return
+        row = self.sub_list.row(item)
+        n = len(q["subtasks"])
         menu = QMenu(self)
-        a = menu.addAction("Delete task")
-        if menu.exec(self.sub_list.mapToGlobal(pos)) is a:
-            del q["subtasks"][self.sub_list.row(item)]
-            self.schedule_refresh()
+        done = q["subtasks"][row]["done"]
+        a_tick = menu.addAction("Mark not done\tSpace" if done else "Mark done\tSpace")
+        a_ren = menu.addAction("Rename\tF2")
+        menu.addSeparator()
+        a_up = menu.addAction("Move up\tAlt+Up")
+        a_down = menu.addAction("Move down\tAlt+Down")
+        a_up.setEnabled(row > 0)
+        a_down.setEnabled(row < n - 1)
+        menu.addSeparator()
+        a_del = menu.addAction("Delete task\tDel")
+        chosen = menu.exec(self.sub_list.mapToGlobal(pos))
+        if chosen is a_tick:
+            self.on_task_toggled(row, not done)
+        elif chosen is a_ren:
+            self.sub_list.rename(row)
+        elif chosen is a_up:
+            self.on_task_moved(row, row - 1)
+        elif chosen is a_down:
+            self.on_task_moved(row, row + 1)
+        elif chosen is a_del:
+            self.on_task_deleted(row)

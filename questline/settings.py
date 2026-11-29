@@ -17,6 +17,8 @@ DEFAULTS = {
     "mini_show_done": True,     # "Done today" section at the bottom of the mini window
     "mini_done_folded": False,  # that section collapsed to its header
     "calm_mode": False,         # card animations off (for slow PCs)
+    "chapters_folded": False,   # CHAPTERS column folded to a thin strip (Ctrl+B)
+    "mini_hide_waiting": False, # mini window: leave out quests waiting for someone else
     # reminders (Phase 8)
     "reminders_on": True,
     "remind_due_morning": True, # on the day a quest is due
@@ -72,6 +74,7 @@ class Settings:
         if v["mini_opacity"] not in MINI_OPACITY_CHOICES:
             v["mini_opacity"] = DEFAULTS["mini_opacity"]
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
+                  "chapters_folded", "mini_hide_waiting",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
                   "reminder_popup", "close_to_tray", "tray_hint_shown"):
             v[k] = bool(v[k])

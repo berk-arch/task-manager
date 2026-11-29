@@ -830,6 +830,39 @@ class Store:
         self.chapters.insert(idx, {"id": cid, "name": name, "special": False})
         return cid
 
+    def move_chapter(self, cid, to):
+        """Put a user chapter at position `to` among the user chapters (0 = first, right
+        under the Inbox). Inbox and Loose quests never move. Returns True if it moved."""
+        users = [c for c in self.chapters if not c.get("special")]
+        ch = self.chapter(cid)
+        if ch is None or ch.get("special"):
+            return False
+        frm = users.index(ch)
+        to = min(max(int(to), 0), len(users) - 1)
+        if to == frm:
+            return False
+        users.insert(to, users.pop(frm))
+        it = iter(users)                    # specials keep their slots in the list
+        self.chapters = [c if c.get("special") else next(it) for c in self.chapters]
+        return True
+
+    def rename_chapter(self, cid, name):
+        ch = self.chapter(cid)
+        name = " ".join((name or "").split())
+        if ch is None or ch.get("special") or not name or name == ch["name"]:
+            return False
+        ch["name"] = name
+        return True
+
+    @staticmethod
+    def move_task(q, frm, to):
+        """Move task number frm to position to in quest q. Returns True if it moved."""
+        subs = q["subtasks"]
+        if not (0 <= frm < len(subs)) or not (0 <= to < len(subs)) or frm == to:
+            return False
+        subs.insert(to, subs.pop(frm))
+        return True
+
     def add_template(self, tpl, name=None, today=None):
         """Insert a ready-made questline (see templates.py) as a new chapter. Returns its id."""
         from .templates import COL_W, ROW_H, SIDE_DY
