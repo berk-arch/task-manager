@@ -840,6 +840,19 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
       replacing it.
     - After saving: **Open the file** or **Open the folder**.
   - **Opens with Ctrl+E and from the tray icon's menu**; no new top bar button.
+  - **Your name and the date on every sheet (added 2026-12):** top right of each sheet
+    ("Your Name · Tuesday 01 December 2026"), and in the printed page header.
+  - **Export at the end of the day (added 2026-12):** the finish window ("How was your
+    day?") gets a tick **"Also save the Excel report"**. When it is ticked, Save also writes
+    the report, so you don't have to remember to export it yourself.
+    - Same folder and same chapters as your last export from Ctrl+E (both remembered).
+    - The tick is remembered too: tick it once and it stays on every day.
+    - It replaces that day's file without asking (it's the same day's report, just newer),
+      so answering again later (overtime) keeps one up-to-date file per day.
+    - If the folder isn't there (USB stick or network drive not plugged in), the day is
+      still saved; a message says the report couldn't be written and where to fix it.
+    - If you never exported with Ctrl+E yet, the first time it asks for the folder once.
+    - Not done by itself at midnight for unanswered days: only when you press Save.
   - Still to confirm: how the sample looks when opened in real Excel at work.
 - **Tests:** the file opens as a valid workbook, every open quest is in it once, dates and
   colours are right, Turkish and Arabic characters survive, an empty list still works.
