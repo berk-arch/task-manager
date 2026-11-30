@@ -830,6 +830,15 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
     (all ticked at first; Inbox and Loose quests too), plus your name for the title (typed
     once, remembered in settings.json). The file name defaults to
     `Open quests YYYY-MM-DD.xlsx`; "Open the file now" afterwards.
+  - **Export folder you choose (added 2026-12):** the window shows the folder the file goes
+    to, with a **Change folder…** button (the normal Windows folder picker). The folder is
+    remembered in settings.json, so next time it is already set. The first time it is your
+    Documents folder.
+    - If the folder no longer exists (a USB stick or network drive that isn't plugged in),
+      Questline says so and asks for another folder; it never saves somewhere unexpected.
+    - If a file with the same name is already there (exporting twice a day), it asks before
+      replacing it.
+    - After saving: **Open the file** or **Open the folder**.
   - **Opens with Ctrl+E and from the tray icon's menu**; no new top bar button.
   - Still to confirm: how the sample looks when opened in real Excel at work.
 - **Tests:** the file opens as a valid workbook, every open quest is in it once, dates and
