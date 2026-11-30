@@ -181,12 +181,13 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
 | 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
 | 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done; v0.14.2-v0.14.4 small fixes) | High | v0.14.1 |
-| 13 | Open quests report as an Excel file, for your supervisor (format decided) | **Top** | v0.15 |
-| 14 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.16 |
-| 15 | Calendar view | Low | v0.17 |
-| 16 | Milestones and a milestone timeline (format v8) | Medium | v0.18 |
-| 17 | Standalone .exe (final) | Optional | v1.0 |
-| 18 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
+| 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
+| 14 | Program icon, a name for every part of the window (to talk about it), maybe a new program name | **Top** | v0.16 |
+| 15 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.17 |
+| 16 | Calendar view | Low | v0.18 |
+| 17 | Milestones and a milestone timeline (format v8) | Medium | v0.19 |
+| 18 | Standalone .exe (final) | Optional | v1.0 |
+| 19 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -794,7 +795,30 @@ the new answer set (old answers still logged), message pools and no repeats.
   and every half hour after. Now Later never asks earlier than planned (16:00 or the
   overtime time), and closing it after the day was answered doesn't bring it back.
 
-## Phase 13: Open quests report for your supervisor, as an Excel file (v0.15) - top priority
+## Done: v0.15, Phase 13: Open quests report for your supervisor, as an Excel file
+
+Built as planned below, plus the supervisor's columns (requested while building). Notes:
+- **Written with openpyxl** (agreed 2026-12; the work PC has Excel, and the library is
+  installed there by hand, see README.md "Installing openpyxl"). Questline still starts
+  without it; only the export then says it needs openpyxl.
+- New modules: `questline/report.py` (the numbers and the workbook, no Qt) and
+  `questline/report_ui.py` (the export window).
+- **For the supervisor (Open quests sheet):** a yellow **"Supervisor's priority ✎"** column
+  next to Importance (a list: Low / Normal / High / Critical), a yellow **"Supervisor's
+  comments ✎"** column at the end, and 10 empty yellow rows at the bottom for new quests.
+  - Everything else is locked (Excel's sheet protection, **no password**: it stops accidental
+    changes; anyone who really wants can still unprotect it from Excel's Review tab).
+  - The filter arrows keep working; sorting doesn't (Excel can't sort locked cells).
+  - It explains itself: a "How to use this file" box on the Summary, a one-line hint above
+    the table, and a tip that pops up when she clicks a yellow cell.
+  - Her changes stay in the file only; Questline doesn't read them back (could be a later
+    idea: import her priorities and comments).
+- The file opens on the "Open quests" sheet. It is A4, landscape, one page wide.
+- Saving never leaves a half-written file: it is written next to it first, then swapped in.
+- Checked in LibreOffice here (this PC has no Excel); **to confirm in Excel at work.**
+- 19 new tests in `tests/test_phase13.py` (254 in total).
+
+(Plan, as agreed before building:)
 
 Requested 2026-12. One click saves your open quests as a good-looking Excel file
 (`.xlsx`) that your supervisor can open on her own computer, without you or Questline.
@@ -857,7 +881,21 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
 - **Tests:** the file opens as a valid workbook, every open quest is in it once, dates and
   colours are right, Turkish and Arabic characters survive, an empty list still works.
 
-## Phase 14: Comfort (v0.16)
+## Phase 14: Program icon, names for every part, maybe a new name (v0.16) - next
+
+Requested 2026-12, to be planned with the owner before building.
+
+- **A program icon:** for the window, the taskbar, the tray and (later) the .exe. A few
+  designs to choose from, drawn in code (no image files to install).
+- **A name for every part of the window,** so we can talk about it precisely when
+  something needs fixing ("the Focus tab of the mini window", "the quest panel's task
+  list"...). A labelled picture of the window in the F1 help, and the same names in the
+  code, the tooltips and this roadmap.
+- **Maybe a new name for the program** (instead of "Questline"): a short list of ideas to
+  pick from. Changing it touches the window titles, the help, the report and the README;
+  the data files stay as they are, so nothing is lost.
+
+## Phase 15: Comfort (v0.17)
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
 - More keyboard shortcuts (Enter = next quest, F2 = rename the selected quest).
@@ -868,7 +906,7 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
   menus. It goes here because the redraw work touches the same code. The behaviour stays the
   same, and all tests must pass before and after.
 
-## Phase 15: Calendar view (v0.17) - low priority
+## Phase 16: Calendar view (v0.18) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -881,7 +919,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 16: Milestones and a milestone timeline (v0.18)
+## Phase 17: Milestones and a milestone timeline (v0.19)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v8 (`milestone: false`), upgraded
@@ -899,7 +937,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 17 (final): Standalone .exe (v1.0)
+## Phase 18 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
@@ -924,7 +962,7 @@ This would add double-click start **without Spyder**.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
-## Phase 18 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
+## Phase 19 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
 
 **⚠ Needs internet or a network**, which the offline work PC doesn't have. It would only work on
 the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:
@@ -988,8 +1026,8 @@ touched). Fast home PC; the work PC may be 2-3x slower:
 | If this happens | Then |
 | --- | --- |
 | Saving gets slow (about 1,500+ quests) | Save compact JSON (about half the size), or move quests done long ago into a yearly archive file |
-| Big chapters feel slow | Redraw only what changed (Phase 14) |
-| `window.py` keeps growing | Split it by area (Phase 14) |
+| Big chapters feel slow | Redraw only what changed (Phase 15) |
+| `window.py` keeps growing | Split it by area (Phase 15) |
 | The top bar gets crowded | Group the less-used buttons in a menu |
 
 **Not possible offline with only Python + PySide6:** syncing between PCs, sharing with

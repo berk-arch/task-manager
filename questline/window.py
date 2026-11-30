@@ -37,6 +37,7 @@ from .focus import morning_due
 from .focus_ui import FocusDialog, FocusSettingsDialog
 from . import endday
 from .endday_ui import EndDayDialog, EndDaySettingsDialog
+from .report_ui import ExportDialog, save_report
 
 
 class MainWindow(QMainWindow):
@@ -66,6 +67,7 @@ class MainWindow(QMainWindow):
         self.filter_cat = ""
         self.focus_dlg = None           # the morning window while it is open
         self.end_dlg = None             # the finish window ("How was your day?") while it is open
+        self.export_dlg = None          # the Excel export window while it is open
         self.now_fn = datetime.datetime.now     # tests put a fake clock here
         self.log_file = endday.log_path(data_file)
         self.new_day(datetime.date.today())     # a new day: empty focus list, carry the rest
@@ -214,6 +216,8 @@ class MainWindow(QMainWindow):
             self.focus_dlg.close()
         if self.end_dlg is not None:
             self.end_dlg.close()
+        if self.export_dlg is not None:
+            self.export_dlg.close()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()
@@ -242,6 +246,7 @@ class MainWindow(QMainWindow):
         m.addAction("Show Questline", self.bring_to_front)
         m.addAction("Mini window  (Ctrl+M)", self.toggle_mini)
         m.addAction("Reminders", self.show_reminders)
+        m.addAction("Export to Excel...  (Ctrl+E)", lambda: self.open_export())
         m.addSeparator()
         m.addAction("Reminder settings...", self.reminder_settings)
         m.addSeparator()
@@ -545,6 +550,7 @@ class MainWindow(QMainWindow):
         self.addAction(act)
         for seq, fn in (("Ctrl+Z", self.undo), ("Ctrl+Y", self.redo), ("Ctrl+Shift+Z", self.redo),
                         ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini),
+                        ("Ctrl+E", lambda: self.open_export()),
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)
             sc2.activated.connect(fn)
@@ -863,14 +869,53 @@ class MainWindow(QMainWindow):
                 endday.write_entry(self.log_file, dlg.day, endday.entry_for(self.store, dlg.day))
             except OSError as e:
                 msg = "Could not write the day log (%s)." % e
-            self.statusBar().showMessage(msg, 6000)
+            if self.settings.get("end_report") != dlg.report_box.isChecked():
+                self.settings.set("end_report", dlg.report_box.isChecked())
+                self.settings.save()
+            if dlg.report_box.isChecked():
+                msg += "  " + self.end_report(now)
+            self.statusBar().showMessage(msg, 8000)
         self.save()                         # what was asked today is kept over a restart
         dlg.deleteLater()
+
+    def end_report(self, now):
+        """The finish window's "Also save the Excel report": same folder and chapters as the
+        last export. The first time (no folder yet) the export window opens instead."""
+        if not self.settings.get("report_folder"):
+            self.open_export(now, note="Choose the folder for your daily report once; "
+                                       "it's remembered for the next days.")
+            return "Choose the report's folder in the export window."
+        _, msg = save_report(self.store, self.settings, now)
+        return msg
+
+    # ---- Excel report (Phase 13)
+    def open_export(self, now=None, note=""):
+        if self.export_dlg is not None:
+            self.export_dlg.show()
+            self.export_dlg.raise_()
+            self.export_dlg.activateWindow()
+            return self.export_dlg
+        self.flush_panel_edits()
+        dlg = ExportDialog(self.store, self.settings, now or self.now_fn(), note=note)
+        dlg.exported.connect(lambda path: self.statusBar().showMessage(
+            "Excel report saved: %s" % path, 8000))
+        dlg.finished.connect(lambda _r, d=dlg: self.export_closed(d))
+        self.export_dlg = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        return dlg
+
+    def export_closed(self, dlg):
+        if dlg is self.export_dlg:
+            self.export_dlg = None
+            dlg.deleteLater()
 
     def end_menu(self, pos):
         m = QMenu(self)
         m.addAction("How was your day?...", lambda: self.open_end())
         m.addAction("Open the day log", self.open_log)
+        m.addAction("Export to Excel...  (Ctrl+E)", lambda: self.open_export())
         m.addAction("End of day settings...", self.end_settings)
         m.exec(self.btn_end.mapToGlobal(pos))
 

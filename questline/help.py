@@ -22,6 +22,7 @@ SHORTCUTS = [
         ("Ctrl+A", "Select every quest in this chapter"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
+        ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
@@ -145,6 +146,20 @@ SHORTCUTS = [
                     "day with your productivity and feeling, focus done, arrival, overtime, note and the quests "
                     "closed.  Answering again updates the entry.  A day left unanswered is "
                     "logged as “no answer”"),
+        ("Also save the Excel report", "Tick in the finish window: Save also writes today's "
+                                       "Excel report (same folder and chapters as your last "
+                                       "Ctrl+E export).  The tick is remembered"),
+    ]),
+    ("Excel report (Ctrl+E, or the tray menu)", [
+        ("What it is", "“Open quests YYYY-MM-DD.xlsx”: a Summary, every open quest and what "
+                       "you closed in the last 30 days.  Your notes are never included"),
+        ("In the export window", "Your name, the chapters to include and the folder "
+                                 "(“Change folder…”).  All three are remembered"),
+        ("Your supervisor", "Can pick her own priority and write comments in the yellow "
+                            "columns, and add quests in the yellow rows at the bottom.  "
+                            "Everything else is locked; the filters still work"),
+        ("Needs openpyxl", "A small Python library, installed once (see README.md).  "
+                           "Questline works without it, only the export is off"),
     ]),
     ("Mini window (Ctrl+M or the “Mini” button)", [
         ("What it shows", "Every quest you can do right now (not locked, not done), most urgent first"),

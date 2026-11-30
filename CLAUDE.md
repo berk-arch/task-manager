@@ -7,7 +7,12 @@ prefers plain language: explain what changed and why, without jargon.
 
 - **It runs on an offline work PC**: Spyder, Python **3.10**, PySide6 Essentials + Addons,
   no internet, no pip.
-  - Use only the **standard library + PySide6**.
+  - Use only the **standard library + PySide6 + openpyxl** (openpyxl only for the Excel report,
+    imported when exporting; the app must still start without it).
+  - **Before using any other library, ask the owner** and say whether it makes the code
+    simpler; the owner decides and installs it on the offline PC by hand.
+  - The work PC has Excel (Microsoft Office). This dev PC has only LibreOffice: check Excel
+    files there, and ask the owner to confirm in real Excel.
   - Keep the code Python 3.10 compatible.
   - The app must still start with F5 in Spyder: reuse an existing QApplication, and never call
     `sys.exit`.
@@ -35,6 +40,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `editors.py`: the title box and the task / chapter lists.
   - `focus.py` + `focus_ui.py`: daily focus.
   - `endday.py` + `endday_ui.py`: end of day and the day log (`questline_log.txt`).
+  - `report.py` + `report_ui.py`: the Excel report (Ctrl+E), written with openpyxl.
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
   - `help.py`: the F1 window. Add new shortcuts there.

@@ -45,6 +45,11 @@ DEFAULTS = {
     "ot1_ask": "18:45",         # ... asks again at 18:45
     "ot2_leave": "21:00",
     "ot2_ask": "20:30",
+    # the Excel report (Phase 13)
+    "report_folder": "",        # where it is saved ("" = not chosen yet: Documents is offered)
+    "report_name": "",          # your name on the report
+    "report_skip": [],          # chapter ids left out (new chapters are included)
+    "end_report": False,        # the finish window's "Also save the Excel report" tick
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -96,7 +101,7 @@ class Settings:
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
                   "chapters_folded", "mini_hide_waiting",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
-                  "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on", "end_on"):
+                  "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on", "end_on", "end_report"):
             v[k] = bool(v[k])
         for k in ("morning_time", "summary_time", "work_start", "work_end",
                   "focus_ask_time", "focus_ask_until", "arrive_default",
@@ -105,6 +110,11 @@ class Settings:
                 v[k] = DEFAULTS[k]
         if v["remind_before_min"] not in BEFORE_MIN_CHOICES:
             v["remind_before_min"] = DEFAULTS["remind_before_min"]
+        for k in ("report_folder", "report_name"):
+            if not isinstance(v[k], str):
+                v[k] = ""
+        if not (isinstance(v["report_skip"], list) and all(isinstance(x, str) for x in v["report_skip"])):
+            v["report_skip"] = []
         if v["mini_tab"] not in ("all", "focus"):
             v["mini_tab"] = "all"
         if v["focus_ask_until"] <= v["focus_ask_time"]:

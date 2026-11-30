@@ -112,7 +112,12 @@ class EndDayDialog(QDialog):
         srow.addWidget(self.btn_no_ot)
         v.addLayout(srow)
 
+        self.report_box = QCheckBox("Also save the Excel report")
+        self.report_box.setToolTip("Save writes today's open quests report too, in the same folder "
+                                   "and with the same chapters as your last export (Ctrl+E)")
+        self.report_box.setChecked(settings.get("end_report"))
         foot = QHBoxLayout()
+        foot.addWidget(self.report_box)
         foot.addStretch(1)
         b_later = QPushButton("Later")
         b_later.setToolTip("Ask again in %d minutes" % LATER_MIN)
