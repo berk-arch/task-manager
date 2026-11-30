@@ -181,7 +181,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
 | 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
 | 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done; v0.14.2-v0.14.4 small fixes) | High | v0.14.1 |
-| 13 | Open quests report as an Excel file, for your supervisor (format being decided) | **Top** | v0.15 |
+| 13 | Open quests report as an Excel file, for your supervisor (format decided) | **Top** | v0.15 |
 | 14 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.16 |
 | 15 | Calendar view | Low | v0.17 |
 | 16 | Milestones and a milestone timeline (format v8) | Medium | v0.18 |
@@ -815,16 +815,23 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
     the same counts and a progress %.
   - **Sheet 2 "Open quests":** one row per open quest, grouped by chapter, most urgent first.
     Columns: Chapter · Quest · Category · Importance · Deadline · Days left · Status (ready /
-    blocked / waiting for someone) · Tasks done · Jira · Notes.
+    blocked / waiting for someone) · Tasks done · Jira (a link). **No notes column.**
   - **Look:** dark header row with filter arrows, header stays visible when scrolling,
     zebra rows, wrapped long titles, deadline colours like in Questline (red overdue,
     amber soon), category colours as small tags.
   - **Printing:** landscape, fits one page wide, the header repeats on every page, page
     numbers in the footer.
-  - **Optional sheet 3 "Done recently":** what you closed in the last 7 or 30 days.
-- **Open questions:** see the sample file. Which columns, include notes or not (they may
-  hold private remarks), which chapters (Inbox / Loose too?), a "done recently" sheet, and
-  where the button goes (Ctrl+E plus a menu, since the top bar is nearly full).
+  - **Sheet 3 "Done (30 days)":** what you closed in the last 30 days, newest first.
+- **Decided with the owner (2026-12):**
+  - A sample file with made-up quests was made (`demo/`, not committed) and approved in shape.
+  - **Notes are left out**, so private remarks never reach the supervisor.
+  - **All three sheets.**
+  - **Chapters are picked when saving:** a small window lists the chapters with tick boxes
+    (all ticked at first; Inbox and Loose quests too), plus your name for the title (typed
+    once, remembered in settings.json). The file name defaults to
+    `Open quests YYYY-MM-DD.xlsx`; "Open the file now" afterwards.
+  - **Opens with Ctrl+E and from the tray icon's menu**; no new top bar button.
+  - Still to confirm: how the sample looks when opened in real Excel at work.
 - **Tests:** the file opens as a valid workbook, every open quest is in it once, dates and
   colours are right, Turkish and Arabic characters survive, an empty list still works.
 
