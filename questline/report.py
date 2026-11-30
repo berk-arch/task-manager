@@ -194,6 +194,14 @@ HOW_TO = [
     "•  Use the ▾ arrows in the header row to filter (for example only one chapter).",
     "•  Red = overdue.  Amber = due within 2 days.  “Blocked” = waits for another quest first.",
 ]
+TELL = "Changed or added something? Please tell %s"     # % name: Questline can't see this file
+
+
+def tell_line(name):
+    """The reminder to let the sender know about changes (the file isn't watched)."""
+    return (TELL % (name or "the person who sent you this file")
+            + " (a short e-mail or message is enough), because nobody is notified "
+              "automatically.")
 
 
 def write_xlsx(path, data, name=""):
@@ -322,9 +330,12 @@ def write_xlsx(path, data, name=""):
             italic=True, color=MUTED)
         r += 1
     r += 1
-    for i, line in enumerate(HOW_TO):
+    lines = HOW_TO + ["•  " + tell_line(name)]
+    for i, line in enumerate(lines):
         c = ws.cell(row=r + i, column=2, value=line)
-        c.font = F(size=12 if i == 0 else 10, bold=i == 0, color=INK if i == 0 else MUTED)
+        last_line = i == len(lines) - 1
+        c.font = F(size=12 if i == 0 else 10, bold=i == 0 or last_line,
+                   color=INK if i == 0 else (YOU_HEAD if last_line else MUTED))
         for col in range(2, 8):
             ws.cell(row=r + i, column=col).fill = fill(YOU_BG)
     lock(ws, filters=False)
@@ -341,7 +352,7 @@ def write_xlsx(path, data, name=""):
     title_row(ws, "Open quests", len(cols))
     hint = ws.cell(row=2, column=1, value=(
         "✎ The yellow columns and the yellow rows at the bottom are for your changes; "
-        "everything else is locked.  Use the ▾ arrows to filter."))
+        "everything else is locked.  Use the ▾ arrows to filter.  " + tell_line(name)))
     hint.font = F(size=10, italic=True, color=YOU_HEAD)
     ws.row_dimensions[2].height = 20
     head(ws, H, cols, centre=centre, mine=(P - 1, C - 1))
@@ -423,7 +434,9 @@ def write_xlsx(path, data, name=""):
     levels = '"%s"' % ",".join(IMPORTANCE)
     dv = DataValidation(type="list", formula1=levels, allow_blank=True)
     dv.promptTitle = "Supervisor's priority"
-    dv.prompt = "Pick Low, Normal, High or Critical from the list (or leave it empty)."
+    who = name or "the sender"
+    dv.prompt = ("Pick Low, Normal, High or Critical from the list (or leave it empty). "
+                 "Please tell %s when you change something." % who)
     dv.errorTitle = "Priority"
     dv.error = "Please pick Low, Normal, High or Critical from the list."
     dv.showInputMessage = dv.showErrorMessage = True
@@ -432,7 +445,8 @@ def write_xlsx(path, data, name=""):
     dv.add("D%d:D%d" % (new_first, new_last))          # Importance of a new quest
     note = DataValidation(allow_blank=True)
     note.promptTitle = "Supervisor's comments"
-    note.prompt = "Type a comment for this quest. It is only in this file."
+    note.prompt = ("Type a comment for this quest. It is only in this file, so please "
+                   "tell %s when you add one." % who)
     note.showInputMessage = True
     ws.add_data_validation(note)
     note.add("%s%d:%s%d" % (get_column_letter(C), H + 1, get_column_letter(C), new_last))

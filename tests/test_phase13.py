@@ -168,6 +168,19 @@ class TestWorkbook(StoreCase):
         self.assertIn("D%d:D%d" % (sep + 1, sep + R.NEW_ROWS), ranges)
         self.assertTrue(lists[0].prompt)                            # explains itself
 
+    def test_reminds_her_to_tell_you(self):
+        """She'll change the file without you watching it: the file asks her to tell you."""
+        _, wb = self.write()
+        summary = [c.value for row in wb["Summary"].iter_rows() for c in row
+                   if isinstance(c.value, str)]
+        self.assertTrue(any("Please tell Test Name" in v for v in summary))
+        ws = wb["Open quests"]
+        self.assertIn("Please tell Test Name", ws["A2"].value)
+        for dv in ws.data_validations.dataValidation:
+            self.assertIn("tell Test Name", dv.prompt)
+            self.assertLessEqual(len(dv.prompt), 255)               # Excel's limit
+        self.assertIn("the person who sent you this file", R.tell_line(""))
+
     def test_empty_report_and_replacing(self):
         path, wb = self.write(skip=[c["id"] for c in self.s.chapters])
         self.assertIn("No quests", wb["Summary"]["B10"].value)

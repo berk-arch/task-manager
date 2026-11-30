@@ -813,6 +813,9 @@ Built as planned below, plus the supervisor's columns (requested while building)
     the table, and a tip that pops up when she clicks a yellow cell.
   - Her changes stay in the file only; Questline doesn't read them back (could be a later
     idea: import her priorities and comments).
+  - **It asks her to tell you** when she changes or adds something ("Please tell <your
+    name>…, because nobody is notified automatically"): in bold in the "How to use" box, on
+    the hint line above the table, and in the tip on every yellow cell.
 - The file opens on the "Open quests" sheet. It is A4, landscape, one page wide.
 - Saving never leaves a half-written file: it is written next to it first, then swapped in.
 - Checked in LibreOffice here (this PC has no Excel); **to confirm in Excel at work.**
