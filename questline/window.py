@@ -852,7 +852,7 @@ class MainWindow(QMainWindow):
         self.end_dlg = None
         now, d, cfg = self.now_fn(), self.store.daily, self.settings.values
         if dlg.action == "later":
-            endday.snooze(d, dlg.day, now)
+            endday.snooze(d, cfg, dlg.day, now)
         else:
             endday.answer(d, cfg, dlg.day, now, dlg.mood(), dlg.note.text(), dlg.overtime,
                           dlg.feel())

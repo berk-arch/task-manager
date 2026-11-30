@@ -55,13 +55,26 @@ class TestRules(unittest.TestCase):
 
     def test_later_asks_again_in_30_minutes(self):
         d, daily = TODAY, {}
-        E.snooze(daily, d, at(d, 16, 0))
+        E.snooze(daily, CFG, d, at(d, 16, 0))
         self.assertEqual(daily["end_next"], "16:30")
         self.assertFalse(E.end_due(at(d, 16, 29), CFG, daily))
         self.assertTrue(E.end_due(at(d, 16, 30), CFG, daily))
-        E.snooze(daily, d, at(d, 23, 45))                        # past midnight: not again
+        E.snooze(daily, CFG, d, at(d, 23, 45))                        # past midnight: not again
         self.assertEqual(daily["end_next"], "")
         self.assertFalse(E.end_due(at(d, 23, 59), CFG, daily))
+
+    def test_later_never_earlier_than_planned(self):            # bug found 2026-12 (v0.14.4)
+        d, daily = TODAY, {}
+        E.snooze(daily, CFG, d, at(d, 10, 0))                    # 🌙 at 10:00, then Later / ✕
+        self.assertEqual(daily["end_next"], "16:00")             # was 10:30: popped all day
+        self.assertFalse(E.end_due(at(d, 10, 30), CFG, daily))
+        self.assertTrue(E.end_due(at(d, 16, 0), CFG, daily))
+        E.answer(daily, CFG, d, at(d, 16, 0), "steady", "", "19:30")    # overtime: back at 18:45
+        E.snooze(daily, CFG, d, at(d, 17, 0))                    # 🌙 at 17:00, then ✕
+        self.assertEqual(daily["end_next"], "18:45")
+        E.answer(daily, CFG, d, at(d, 18, 45), "steady", "", "19:30")   # answered for good
+        E.snooze(daily, CFG, d, at(d, 19, 0))                    # 🌙 again, then ✕
+        self.assertEqual(daily["end_next"], "")                  # doesn't come back
 
     def test_save_stops_asking(self):
         d, daily = TODAY, {}
@@ -321,6 +334,17 @@ class TestFinishWindow(WindowCase):
         pump()
         self.assertIn("😴 Very slow", self.log())
         self.assertFalse(self.w.check_day(at(self.day, 16, 0)))      # skipped the rest of the day
+
+    def test_end_day_button_early_then_closed(self):             # the reported bug
+        self.start_day()
+        self.clock = at(self.day, 10, 0)
+        QTest.mouseClick(self.w.btn_end, LEFT)
+        pump()
+        self.w.end_dlg.close()                                   # ✕ (same as Later)
+        pump()
+        for hh, mm in ((10, 30), (11, 0), (13, 0), (15, 59)):
+            self.assertFalse(self.w.check_day(at(self.day, hh, mm)), "%02d:%02d" % (hh, mm))
+        self.assertTrue(self.w.check_day(at(self.day, 16, 0)))      # asks at the normal time
 
     def test_catch_up_on_next_start_that_evening(self):
         self.start_day()

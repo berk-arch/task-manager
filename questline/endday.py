@@ -105,12 +105,18 @@ def _today(daily, day):
                      end_mood="", end_feel="", end_note="", end_overtime="")
 
 
-def snooze(daily, day, now, minutes=LATER_MIN):
-    """Later (or the window was closed): ask again in 30 minutes. Past midnight: not again
-    (the day is then logged as it stands)."""
+def snooze(daily, cfg, day, now, minutes=LATER_MIN):
+    """Later (or the window was closed): ask again in 30 minutes, but never earlier than it
+    would have asked anyway. So closing a window opened early with 🌙 waits for 16:00 (or the
+    overtime time), and closing it after the day was answered doesn't bring it back.
+    Past midnight: not again (the day is then logged as it stands)."""
+    pending = next_ask(cfg, daily, day)         # "" = it wasn't going to ask again today
     _today(daily, day)
     later = now + datetime.timedelta(minutes=minutes)
-    daily["end_next"] = hhmm(later.time()) if later.date() == day else ""
+    if not pending or later.date() != day:
+        daily["end_next"] = ""
+    else:
+        daily["end_next"] = max(hhmm(later.time()), pending)
 
 
 def answer(daily, cfg, day, now, mood, note, overtime, feel=""):
