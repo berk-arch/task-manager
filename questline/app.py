@@ -9,16 +9,34 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .theme import QSS
+from .icons import app_icon
 from .store import NewerFormatError
 from .window import MainWindow
 
 _window = None      # module-level reference so the window is not garbage-collected in Spyder
+TASKBAR_ID = "Questline.TaskTracker"
+
+
+def use_own_taskbar_icon():
+    """Windows shows Python's (or Spyder's) icon in the taskbar, because Questline runs inside
+    python.exe. Giving this process its own ID makes Windows use Questline's window icon.
+    Windows only; does nothing elsewhere or if Windows refuses."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(TASKBAR_ID)
+        return True
+    except (AttributeError, OSError):
+        return False
 
 
 def main(data_file):
     global _window
+    use_own_taskbar_icon()                  # before the first window appears
     app = QApplication.instance() or QApplication(sys.argv)
     app.setStyleSheet(QSS)
+    app.setWindowIcon(app_icon())           # every window and dialog gets Questline's icon
     try:
         _window = MainWindow(data_file)
     except NewerFormatError as e:

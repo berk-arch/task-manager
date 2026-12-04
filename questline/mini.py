@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel
                                QLineEdit, QCheckBox, QSizeGrip, QMenu, QScrollArea, QSizePolicy,
                                QButtonGroup)
 
+from . import parts
+from .parts_ui import name_mini, name_row
 from .config import IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
 from .settings import fit_on_screen
 from .textfit import wrap, suffix_x
@@ -183,6 +185,7 @@ class MiniRow(QFrame):
         tip.append("")
         tip.append("Double-click to open it in the main window")
         self.setToolTip("\n".join(tip))
+        name_row(self, self.check, self.due if q["due"] else None)
 
     def on_check(self, checked):
         if checked:     # defer: completing rebuilds the list, which deletes this row
@@ -234,7 +237,7 @@ class MiniWindow(QWidget):
         self.main, self.store, self.settings = main, main.store, main.settings
         self.setObjectName("mini")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setWindowTitle("Questline - next quests")
+        self.setWindowTitle("Questline - Mini window")
         self.setMinimumSize(240, 150)
         self._drag = None
         self._quitting = False
@@ -396,6 +399,7 @@ class MiniWindow(QWidget):
             QShortcut(QKeySequence(seq), self).activated.connect(fn)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: self.options_menu(self.mapToGlobal(pos)))
+        name_mini(self)                         # part names (Phase 14)
 
     # ---- content
     def refresh(self):
@@ -424,7 +428,8 @@ class MiniWindow(QWidget):
         self.count.setText("%d to do" % len(ids) + (
             "  <span style='color:%s'>· %d overdue</span>" % (RED, late) if late else "") + (
             "  <span style='color:%s'>· %d hidden</span>" % (BLUE, hidden) if hidden else ""))
-        self.count.setToolTip("%d waiting for someone else (hidden)" % hidden if hidden else "")
+        self.count.setToolTip(parts.tip("quest_count", "%d waiting for someone else (hidden)" % hidden
+                                        if hidden else None))
 
         # --- one page of quests to do
         self.pages = max(1, (len(ids) + size - 1) // size)
@@ -473,7 +478,7 @@ class MiniWindow(QWidget):
         open_ = [qid for qid in ids if not st.quests[qid]["done"]]
         items = [(qid, False) for qid in open_] + [(qid, True) for qid in ids if st.quests[qid]["done"]]
         self.count.setText("Focus: %d of %d done" % (done, total) if total else "No focus yet")
-        self.count.setToolTip("")
+        self.count.setToolTip(parts.tip("quest_count", "Today's focus quests: done / picked"))
         size = self.settings.get("mini_rows")
         self.pages = max(1, (len(items) + size - 1) // size)
         self.page = min(max(self.page, 0), self.pages - 1)

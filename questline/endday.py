@@ -75,11 +75,21 @@ def overtime_options(cfg):
             (cfg.get("ot2_leave", "21:00"), cfg.get("ot2_ask", "20:30"))]
 
 
+CUSTOM_ASK_BEFORE = 45          # your own leave time ("Other time…"): ask again this many minutes before
+
+
 def ask_time_for(cfg, overtime):
+    """When the finish window comes back for this leave time: the set time for the two overtime
+    buttons, otherwise 45 minutes before your own time ('' if that can't be read)."""
     for leave, ask in overtime_options(cfg):
         if leave == overtime:
             return ask
-    return ""
+    try:
+        t = datetime.datetime.strptime(overtime, "%H:%M")
+    except (TypeError, ValueError):
+        return ""
+    ask = t - datetime.timedelta(minutes=CUSTOM_ASK_BEFORE)
+    return hhmm(ask.time()) if ask.date() == t.date() else ""
 
 
 def next_ask(cfg, daily, day):

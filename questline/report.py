@@ -133,12 +133,14 @@ def collect(store, skip=(), now=None):
             continue
         per_chapter.append({
             "name": name, "open": len(rows),
+            "available": sum(1 for r in rows if not r["blocked"]),
             "overdue": sum(1 for r in rows if r["state"] == "overdue"),
             "week": sum(1 for r in rows if r["state"] != "overdue" and r["days"] is not None
                         and r["days"] <= WEEK_DAYS),
             "done30": sum(1 for r in done_rows if r["cid"] == cid),
             "progress": done / total})
     totals = {"open": len(open_rows),
+              "available": sum(1 for r in open_rows if not r["blocked"]),
               "overdue": sum(1 for r in open_rows if r["state"] == "overdue"),
               "week": sum(c["week"] for c in per_chapter),
               "waiting": sum(1 for r in open_rows if r["waiting"]),
@@ -276,7 +278,7 @@ def write_xlsx(path, data, name=""):
     ws = wb.active
     ws.title = "Summary"
     page(ws, "Open quests report", landscape=False)
-    for col, w in zip("ABCDEFG", (3, 30, 13, 13, 15, 15, 20)):
+    for col, w in zip("ABCDEFGH", (3, 30, 13, 13, 13, 15, 15, 20)):
         ws.column_dimensions[col].width = w
     ws["B2"] = "Open quests report"
     ws["B2"].font = F(size=20, bold=True, color=INK)
@@ -284,7 +286,9 @@ def write_xlsx(path, data, name=""):
                                            ("prepared by %s  ·  " % name) if name else "")
     ws["B3"].font = F(size=10, color=MUTED)
     t = data["totals"]
-    kpis = [("Open quests", t["open"], GREY_BG, INK), ("Overdue", t["overdue"], RED_BG, RED_FG),
+    kpis = [("Open quests", t["open"], GREY_BG, INK),
+            ("Available now", t["available"], GREY_BG, INK),
+            ("Overdue", t["overdue"], RED_BG, RED_FG),
             ("Due this week", t["week"], AMB_BG, AMB_FG),
             ("Waiting on others", t["waiting"], BLUE_BG, BLUE_FG),
             ("Done, last 30 days", t["done30"], TEAL_BG, TEAL_FG)]
@@ -300,7 +304,8 @@ def write_xlsx(path, data, name=""):
     ws.row_dimensions[6].height = 18
     ws["B8"] = "By chapter"
     ws["B8"].font = F(size=13, bold=True, color=INK)
-    for i, h in enumerate(["Chapter", "Open", "Overdue", "Due this week", "Done (30 days)",
+    for i, h in enumerate(["Chapter", "Open", "Available", "Overdue", "Due this week",
+                           "Done (30 days)",
                            "Progress"]):
         c = ws.cell(row=9, column=2 + i, value=h)
         c.font = F(bold=True, color=HEAD_FG)
@@ -309,7 +314,8 @@ def write_xlsx(path, data, name=""):
     ws.row_dimensions[9].height = 22
     r = 10
     for n, ch in enumerate(data["chapters"]):
-        vals = [ch["name"], ch["open"], ch["overdue"], ch["week"], ch["done30"], ch["progress"]]
+        vals = [ch["name"], ch["open"], ch["available"], ch["overdue"], ch["week"], ch["done30"],
+                ch["progress"]]
         for i, val in enumerate(vals):
             c = ws.cell(row=r, column=2 + i, value=val)
             c.border = bottom
@@ -317,13 +323,13 @@ def write_xlsx(path, data, name=""):
             if n % 2:
                 c.fill = fill(ZEBRA)
         if ch["overdue"]:
-            ws.cell(row=r, column=4).font = F(bold=True, color=RED_FG)
-        ws.cell(row=r, column=7).number_format = "0%"
+            ws.cell(row=r, column=5).font = F(bold=True, color=RED_FG)
+        ws.cell(row=r, column=8).number_format = "0%"
         ws.row_dimensions[r].height = 20
         r += 1
     if data["chapters"]:
         ws.conditional_formatting.add(
-            "G10:G%d" % (r - 1), DataBarRule(start_type="num", start_value=0, end_type="num",
+            "H10:H%d" % (r - 1), DataBarRule(start_type="num", start_value=0, end_type="num",
                                             end_value=1, color=BAR))
     else:
         ws.cell(row=r, column=2, value="No quests in the chosen chapters.").font = F(
@@ -336,7 +342,7 @@ def write_xlsx(path, data, name=""):
         last_line = i == len(lines) - 1
         c.font = F(size=12 if i == 0 else 10, bold=i == 0 or last_line,
                    color=INK if i == 0 else (YOU_HEAD if last_line else MUTED))
-        for col in range(2, 8):
+        for col in range(2, 9):
             ws.cell(row=r + i, column=col).fill = fill(YOU_BG)
     lock(ws, filters=False)
 

@@ -44,6 +44,8 @@ prefers plain language: explain what changed and why, without jargon.
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
   - `help.py`: the F1 window. Add new shortcuts there.
+  - `parts.py` + `parts_ui.py`: the name of every part (tooltips, the F1 "Parts" page).
+    New widgets that are a visible part get a name there (`parts.label`).
 - `tools/size_check.py`: times saving, undo and redraw on fake data (2,000 quests by default).
 - **Data format:** `config.SCHEMA_VERSION`. When the layout of quests.json changes:
   - bump it;
@@ -81,7 +83,7 @@ The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, cli
 - **New features go in their own module** (like `focus.py` + `focus_ui.py`); `window.py` only
   wires them in.
   - When a file passes about **2,500 lines**, propose splitting it before adding more.
-  - `window.py` was about 2,250 lines at the time of writing.
+  - `window.py` was about 2,380 lines at the time of writing (v0.16).
 - **Top bar is nearly full.** Before adding another button, consider a menu or the right-click menu.
 - **Run `python tools/size_check.py`** after a phase that touches saving, undo, the map or the
   mini window, and report any SLOW line.

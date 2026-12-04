@@ -182,7 +182,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
 | 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done; v0.14.2-v0.14.4 small fixes) | High | v0.14.1 |
 | 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
-| 14 | Program icon, a name for every part of the window (to talk about it), maybe a new program name | **Top** | v0.16 |
+| 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
 | 15 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.17 |
 | 16 | Calendar view | Low | v0.18 |
 | 17 | Milestones and a milestone timeline (format v8) | Medium | v0.19 |
@@ -880,23 +880,222 @@ Requested 2026-12. One click saves your open quests as a good-looking Excel file
       still saved; a message says the report couldn't be written and where to fix it.
     - If you never exported with Ctrl+E yet, the first time it asks for the folder once.
     - Not done by itself at midnight for unanswered days: only when you press Save.
-  - Still to confirm: how the sample looks when opened in real Excel at work.
+  - Confirmed 2026-12-03: openpyxl is installed on the work PC and the report looks right in real Excel.
 - **Tests:** the file opens as a valid workbook, every open quest is in it once, dates and
   colours are right, Turkish and Arabic characters survive, an empty list still works.
 
-## Phase 14: Program icon, names for every part, maybe a new name (v0.16) - next
+## Done: v0.16, Phase 14: Program icon, names for every part (name kept)
 
-Requested 2026-12, to be planned with the owner before building.
+Requested 2026-12. Planned with the owner on 2026-12-03.
 
-- **A program icon:** for the window, the taskbar, the tray and (later) the .exe. A few
-  designs to choose from, drawn in code (no image files to install).
-- **A name for every part of the window,** so we can talk about it precisely when
-  something needs fixing ("the Focus tab of the mini window", "the quest panel's task
-  list"...). A labelled picture of the window in the F1 help, and the same names in the
-  code, the tooltips and this roadmap.
-- **Maybe a new name for the program** (instead of "Questline"): a short list of ideas to
-  pick from. Changing it touches the window titles, the help, the report and the README;
-  the data files stay as they are, so nothing is lost.
+**Owner's choices (2026-12-04):** keep today's icon (amber square with a tick), but make the
+taskbar show it instead of Python's; keep the name "Questline"; the part names below are
+approved as proposed.
+
+### 14.0 Two small additions first (requested 2026-12-04)
+
+- **Excel report: how many quests are available.** Next to "Open quests", the Summary sheet
+  gets an **"Available now"** box (open quests not blocked by other unfinished quests; waiting
+  ones count too, they are shown in their own box) and an **"Available"** column in the
+  "By chapter" table.
+- **End-of-day window: your own leave time.** Next to "I'll leave at 19:30" and "... 21:00",
+  an **"Other time…"** button shows a time box and a **"Leave then"** button. Like the other two,
+  the window comes back 45 minutes before that time (if that's still ahead), and the day log
+  shows "Overtime: until HH:MM".
+
+### 14.1 Program icon (chosen: keep today's)
+
+Drawn in code with QPainter (no image files), in the app's own colours. Used for the window,
+the taskbar, the tray, and later the .exe (Phase 18 can save the same drawing as a .ico).
+All were tried at 128, 64, 48, 32, 24 and 16 pixels, on a dark and a light taskbar.
+
+| Design | What it shows |
+| --- | --- |
+| **A · Quest chain** | Three stops on a line: done (teal), now (amber), next (open ring). |
+| **B · Goal flag** | An amber flag at the end of a dotted path. |
+| **C · Two cards** | A done card with an arrow to the next card, like the map. No tile behind it. |
+| **D · Quest marker** | An amber waypoint diamond with a tick, on a dark tile. |
+| **E · Rising steps** | Three steps (two done, one now) climbing to a star. |
+| *(keep)* | Today's icon: an amber square with a tick. |
+
+Also in this step: **the taskbar shows Questline's own icon, not Python's.** Today Windows
+groups the window under pythonw / Spyder and shows their icon. One standard-library call
+(`ctypes`, Windows only, skipped elsewhere) gives Questline its own taskbar entry.
+Check on the work PC that it also works when started from Spyder.
+
+### 14.2 A name for every part (names approved)
+
+The labelled pictures (main window, map and cards, quest panel, mini window, and 6 pop-up
+windows) give each part a short name. The full list is in **"Parts of the window"** below.
+Once the names are approved:
+- **F1 help gets a "Parts" page** with a labelled picture. The picture is drawn live from the
+  real window when the page opens (numbered badges on top of a screenshot), so it never goes
+  out of date and needs no image file. Nothing is drawn until you open it.
+- **Tooltips start with the part's name**, e.g. "Focus button: pick today's focus quests...".
+- **The same names in the code:** one list in a new small module `questline/parts.py`
+  (name, short description, where it is). Help, tooltips and tests all read from it.
+- **This roadmap** keeps the list below, so a fix can say exactly where: "the Row deadline in
+  the mini window", "the Status line on the card".
+
+### 14.3 Maybe a new name (chosen: keep "Questline"; nothing to change)
+
+| Name | Why |
+| --- | --- |
+| **Questline** (today) | Quests on a line that unlock each other; you already know it. |
+| **Questboard** | The map is a board of quests; plain and easy to say. |
+| **Questlog** | Like a game's quest log, and there is a day log book too. |
+| **Waypoint** | Each quest is a stop on the way; fits icon D. |
+| **Stepwise** | Steps that unlock the next step; sounds calm and professional on the report. |
+| **Trailmap** | A map of the trail of your work; fits icon B. |
+| **Unlocked** | The heart of the app: finishing one quest unlocks the next. |
+| **Taskway** | Plain "tasks + way"; says what it is to someone who never saw it. |
+
+**What a rename changes** (one name constant, `APP_NAME` in `config.py`, used everywhere):
+- The **window titles**, the **top bar**, the **tray** tooltip and menu, notifications, the
+  **F1 help** title, the start-up messages.
+- The **Excel report**: "from Questline" in the header and the file's author. The supervisor
+  sees this name.
+- **README** and the comments at the top of `quest_tracker.py` and `start_questline.bat`.
+
+**What stays the same, so nothing is lost:**
+- Your data files keep their names and place: `quests.json` (and its `.bak` copies),
+  `settings.json`, `questline_log.txt`, the `archive/` folder. They are read exactly as now.
+- The code folder `questline/` and `quest_tracker.py` keep their names, so Spyder's F5 and
+  any shortcut you made still work. (Renaming them is possible later, but gains nothing.)
+- The GitHub repository stays `task-manager`.
+
+### What was built (2026-12-04)
+
+- `questline/parts.py`: the list of part names. `questline/parts_ui.py`: puts the names on the
+  widgets (tooltip first line, accessible name) and draws the Parts page pictures.
+- **F1 help** has two tabs: "Shortcuts & controls" and **"Parts"** (main window, a card on
+  the map, the quest panel and the mini window, labelled live; then the pop-up windows, the
+  menus and the tray as lists). Open the mini window and select a quest first to see all four
+  pictures.
+- **Tooltips** start with the part's name on their own line (map, panel and top bar areas
+  have none, so they don't pop up over the cards).
+- **Pop-up window titles** use the names: "Questline - Morning window", "... End-of-day window",
+  "... Report window", "... Reminders window", "Deadline picker", "Reminder picker",
+  "Waits-for picker".
+- **Taskbar:** Questline gets its own taskbar entry and icon (`app.use_own_taskbar_icon`).
+  ❓ Still to confirm on the work PC, both from Spyder (F5) and from `start_questline.bat`.
+
+### Checks
+
+- Tests (`tests/test_phase14.py`, 10 tests; 265 in all, passing): "Available now" counts
+  and the Summary sheet; your own leave time (asks again 45 minutes before); the icon and the
+  taskbar call; every part in `parts.py` is on a widget with its name; tooltips that change
+  keep the name; the Parts page draws its four pictures; window titles.
+- Speed (`tools/size_check.py`, 2,000 quests): all OK, same as before. Nothing new on the
+  save / undo / redraw path; the Parts pictures are drawn only when that page is opened.
+- The Summary sheet was checked in LibreOffice; please also look at it in real Excel.
+
+### Parts of the window (approved 2026-12-04)
+
+**Main window**
+| # | Name | What it is |
+| --- | --- | --- |
+| 1 | Top bar | The strip across the top with the buttons. |
+| 2 | Program name | "Questline", top left. |
+| 3 | Chapter name | "Chapter: ...", which chapter the map shows. |
+| 4 | Highlight box | "All quests": highlights matching quests, the rest fade. |
+| 5 | Overall progress | "Overall 16%" and its bar: all chapters together. |
+| 6 | Quick add button | Ctrl+N: an idea straight into the Inbox. |
+| 7 | New quest button | "+ New quest". |
+| 8 | Focus button | 🎯 Opens the Morning window. |
+| 9 | End day button | 🌙 Opens the End-of-day window. |
+| 10 | Mini button | Ctrl+M: shows / hides the Mini window. |
+| 11 | Calm button | Turns the card animations off. |
+| 12 | Bell button | Opens the Reminders window; shows how many wait. |
+| 13 | Help button | "?" / F1: the Help window. |
+| 14 | Chapter list | Left side. Ctrl+B folds it away. |
+| 15 | Chapter row | One chapter: name, progress bar, "1 of 8 done · 1 overdue". |
+| 16 | Fold button | « folds the chapter list, » brings it back. |
+| 17 | + Chapter button | New chapter, or one from a template. |
+| 18 | Quest map | The middle: quest cards joined by arrows. |
+| 19 | Quest panel | Right side: the selected quest's details. |
+| - | Message line | The short message that shows at the very bottom for a few seconds. |
+
+**Quest map and cards**
+| # | Name | What it is |
+| --- | --- | --- |
+| 1 | Quest card | One quest on the map. |
+| 2 | Card title | Up to 3 lines; the font shrinks to fit. |
+| 3 | Category stripe | Coloured edge on the left: the category. |
+| 4 | Status line | Bottom row: importance · status · category. |
+| 5 | Importance mark | !! high, !!! critical, "low". |
+| 6 | Task count | Tasks done / all tasks (1/3). |
+| 7 | Jira tag | "\| J" after the title. |
+| 8 | Deadline badge | The pill on the top edge: Today, Tomorrow, "2 days late". |
+| 9 | Card bell | A reminder is set. |
+| 10 | Link badge | Linked to a quest in another chapter. |
+| 11 | Arrow | Main chain: the next quest waits for this one. |
+| 12 | Side line | Dotted line down to a side quest. |
+| 13 | Side quest card | Optional extra under its parent. |
+| 14 | Locked card | Dashed: waits for unfinished quests. |
+| 15 | Waiting card | Blue, with a clock: needs input from someone else. |
+| 16 | Done card | Teal. |
+| 17 | Overdue card | Red tint (amber = today, gold = soon). |
+| 18 | Dots | Appear when you point at a card; drag them to link quests. |
+
+**Quest panel**
+| # | Name | What it is |
+| --- | --- | --- |
+| 1 | Status tag | AVAILABLE, LOCKED, DONE, WAITING... |
+| 2 | Title box | The quest's name. |
+| 3 | Deadline button | D on the map. |
+| 4 | Importance box | Low / Normal / High / Critical. |
+| 5 | Reminder button | R on the map. |
+| 6 | Category box | |
+| 7 | Waiting tick | "Needs input from someone else", with a Who box under it. |
+| 8 | Jira tick | |
+| 9 | Jira link box | The Jira web address. |
+| 10 | Open button | Opens the Jira link. |
+| 11 | Notes box | Goal / Done when. |
+| 12 | Waits-for list | Quests this one waits for. |
+| 13 | Waits for... button | L on the map. |
+| 14 | Blocks list | Quests that wait for this one. |
+| 15 | Task list | Each task in its own box. |
+| 16 | Add-task box | |
+| 17 | Complete button | |
+| 18 | Delete button | The red bin. |
+| 19 | Group panel | Replaces the quest panel when several quests are selected. |
+
+**Mini window**
+| # | Name | What it is |
+| --- | --- | --- |
+| 1 | Mini title bar | "Next quests"; drag to move. |
+| 2 | Quest count | "6 to do · 1 overdue". |
+| 3 | Main button | Brings back the main window. |
+| 4 | Hide button | × hides the mini window. |
+| 5 | All tab | Every quest you can do now. |
+| 6 | Focus tab | Only today's focus quests. |
+| 7 | Mini quick add | Type and Enter: goes to the Inbox. |
+| 8 | Hide-waiting tick | |
+| 9 | Quest row | One quest in the list. |
+| 10 | Row tick | Completes the quest. |
+| 11 | Row deadline | |
+| 12 | Done today | The folding list of quests closed today. |
+| 13 | Page arrows | ‹ › when the list is longer than a page. |
+
+**Pop-up windows**
+| Window | How it opens | Its parts |
+| --- | --- | --- |
+| Morning window | 🎯, or by itself in the morning | Greeting, Arrival time, Focus filter box, Focus picker, Picked count, Later / Done buttons |
+| End-of-day window | 🌙, or by itself at 16:00 | Question, Productivity buttons, Feeling buttons, Day note, Overtime buttons, Excel tick, Save button |
+| Report window | Ctrl+E, or the tray menu | Your name box, Chapter picker, Folder button, File name line, Save report button |
+| Deadline picker | D, or the Deadline button | Quick days, Calendar, Time tick and time box, Quick times, Remove deadline, Set deadline |
+| Reminder picker | R, or the Reminder button | Looks like the Deadline picker |
+| Reminders window | Bell button, or by itself | Reminder row, Open / Done / Snooze, Dismiss (×), Reminder settings button, Dismiss all |
+| Waits-for picker | L, or "+ Waits for..." | Search box, Quest picker list, Add link button |
+| Quick add box | Ctrl+N, or the Quick add button | One line: "What popped up?" |
+| Help window | F1, or "?" | (gets the new Parts page) |
+| Settings windows | Right-click 🎯 / 🌙, or Settings... in the Reminders window | Focus settings, End-of-day settings, Reminder settings |
+
+**Menus and the tray** (names only): Quest menu (right-click a card), Group menu (right-click
+one of several selected cards), Map menu (right-click empty map), Arrow menu (right-click an
+arrow), Chapter menu (right-click a chapter row), + Chapter menu, Focus menu (right-click 🎯),
+End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray icon and Tray menu.
 
 ## Phase 15: Comfort (v0.17)
 

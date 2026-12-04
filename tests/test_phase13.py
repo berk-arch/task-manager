@@ -91,8 +91,8 @@ class TestCollect(StoreCase):
         self.assertEqual(d["open"][2]["status"], "Blocked by: Update the bracket drawing")
         self.assertEqual(d["open"][3]["status"], "Waiting for: supplier quote")
         self.assertEqual([r["title"] for r in d["done"]], ["Order bolts"])   # not 60 days ago
-        self.assertEqual(d["totals"], {"open": 4, "overdue": 1, "week": 2, "waiting": 1,
-                                       "done30": 1})
+        self.assertEqual(d["totals"], {"open": 4, "available": 3, "overdue": 1, "week": 2,
+                                       "waiting": 1, "done30": 1})
         sup = next(c for c in d["chapters"] if c["name"] == "Supplier & lab")
         self.assertEqual((sup["open"], sup["done30"]), (1, 1))
         self.assertAlmostEqual(sup["progress"], 2 / 3)

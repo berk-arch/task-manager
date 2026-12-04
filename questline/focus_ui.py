@@ -33,7 +33,7 @@ class FocusDialog(QDialog):
         today = self.now.date()
         self.weekend = is_weekend(today)
         self.setObjectName("focusDlg")
-        self.setWindowTitle("Questline - today's focus")
+        self.setWindowTitle("Questline - Morning window")
         self.resize(520, 640)
 
         v = QVBoxLayout(self)

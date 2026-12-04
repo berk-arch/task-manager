@@ -1,6 +1,7 @@
 """The "Shortcuts & controls" window (F1). Add new shortcuts to SHORTCUTS when you add them."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QScrollArea, QWidget
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QPushButton, QScrollArea, QWidget,
+                               QTabWidget)
 
 from .config import VERSION
 from .theme import PANEL, MUTED, AMBER, TEAL, SIDE, BORDER
@@ -27,7 +28,7 @@ SHORTCUTS = [
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
         ("Esc", "Cancel a link you are dragging"),
-        ("F1", "Show this window"),
+        ("F1", "Show this window. The Parts tab names every part of Questline, with labelled pictures"),
     ]),
     ("Templates", [
         ("+ Chapter → From a template",
@@ -210,12 +211,7 @@ def shortcuts_html():
     return "<table cellspacing='0'>%s</table>%s" % ("".join(rows), legend)
 
 
-def show_help(parent):
-    dlg = QDialog(parent)
-    dlg.setWindowTitle("Questline %s - shortcuts & controls" % VERSION)
-    dlg.resize(620, 640)
-    dlg.setStyleSheet("QDialog{background:%s;} QScrollArea{border:1px solid %s;}" % (PANEL, BORDER))
-    v = QVBoxLayout(dlg)
+def shortcuts_page():
     area = QScrollArea()
     area.setWidgetResizable(True)
     inner = QWidget()
@@ -226,9 +222,38 @@ def show_help(parent):
     lab.setAlignment(Qt.AlignmentFlag.AlignTop)
     iv.addWidget(lab)
     area.setWidget(inner)
-    v.addWidget(area, 1)
+    return area
+
+
+def help_dialog(parent, page=0):
+    """The Help window: "Shortcuts & controls" and "Parts" (the Parts page is drawn from the
+    real windows the first time you open it)."""
+    from .parts_ui import build_page            # only needed when the help opens
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Questline %s - Help" % VERSION)
+    dlg.resize(940, 760)
+    dlg.setStyleSheet("QDialog{background:%s;} QScrollArea{border:1px solid %s;}" % (PANEL, BORDER))
+    v = QVBoxLayout(dlg)
+    tabs = QTabWidget()
+    tabs.addTab(shortcuts_page(), "Shortcuts && controls")
+    holder = QWidget()
+    QVBoxLayout(holder).setContentsMargins(0, 0, 0, 0)
+    tabs.addTab(holder, "Parts")
+
+    def on_tab(i):
+        if i == 1 and holder.layout().count() == 0:
+            holder.layout().addWidget(build_page(parent))
+    tabs.currentChanged.connect(on_tab)
+    tabs.setCurrentIndex(page)
+    on_tab(page)
+    v.addWidget(tabs, 1)
     ok = QPushButton("Close")
     ok.setStyleSheet("border-color:%s;" % TEAL)
     ok.clicked.connect(dlg.accept)
     v.addWidget(ok, 0, Qt.AlignmentFlag.AlignRight)
-    dlg.exec()
+    dlg.tabs = tabs
+    return dlg
+
+
+def show_help(parent):
+    help_dialog(parent).exec()

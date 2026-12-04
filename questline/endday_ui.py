@@ -28,7 +28,7 @@ class EndDayDialog(QDialog):
         mine = d.get("end_day") == self.day.isoformat()
         self.overtime = d.get("end_overtime", "") if mine else ""
         self.setObjectName("endDlg")
-        self.setWindowTitle("Questline - end of day")
+        self.setWindowTitle("Questline - End-of-day window")
         self.resize(560, 0)
 
         v = QVBoxLayout(self)
@@ -100,8 +100,25 @@ class EndDayDialog(QDialog):
             b.clicked.connect(lambda _=False, t=leave: self.pick_overtime(t))
             self.ot_btns[leave] = b
             orow.addWidget(b)
+        self.btn_ot_other = QPushButton("Other time…")
+        self.btn_ot_other.setToolTip("Leave at a time of your own")
+        self.btn_ot_other.clicked.connect(self.show_other_time)
+        orow.addWidget(self.btn_ot_other)
         orow.addStretch(1)
         v.addLayout(orow)
+        crow = QHBoxLayout()                # "Other time…": a time box and "Leave then"
+        crow.setSpacing(8)
+        self.ot_time = TimeBox()
+        self.ot_time.setDisplayFormat("HH:mm")
+        self.ot_time.timeChanged.connect(self.update_custom_tip)
+        self.btn_ot_custom = QPushButton("Leave then")
+        self.btn_ot_custom.clicked.connect(
+            lambda: self.pick_overtime(self.ot_time.time().toString("HH:mm")))
+        for w in (self.ot_time, self.btn_ot_custom):
+            w.setVisible(False)
+            crow.addWidget(w)
+        crow.addStretch(1)
+        v.addLayout(crow)
         srow = QHBoxLayout()
         self.ot_state = QLabel("")
         self.ot_state.setObjectName("muted")
@@ -173,6 +190,22 @@ class EndDayDialog(QDialog):
         else:
             self.ot_state.setText("No overtime today.")
         self.btn_no_ot.setVisible(bool(self.overtime))
+
+    def show_other_time(self):
+        """Show the time box, starting at your current leave time or an hour from now."""
+        start = self.overtime or (self.now + datetime.timedelta(hours=1)).strftime("%H:%M")
+        self.ot_time.setTime(QTime.fromString(start, "HH:mm"))
+        for w in (self.ot_time, self.btn_ot_custom):
+            w.setVisible(True)
+        self.btn_ot_other.setVisible(False)
+        self.update_custom_tip()
+        self.ot_time.setFocus()
+
+    def update_custom_tip(self, *_):
+        leave = self.ot_time.time().toString("HH:mm")
+        ask = ask_time_for(self.settings.values, leave)
+        self.btn_ot_custom.setToolTip("Saves your answer so far; this window comes back at %s" % ask
+                                      if ask else "Saves your answer so far")
 
     def pick_overtime(self, leave):
         self.overtime = leave

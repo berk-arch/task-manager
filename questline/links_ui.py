@@ -53,7 +53,7 @@ class QuestPicker(QDialog):
     def __init__(self, parent, store, ids, mode=WAITS, cur=None):
         super().__init__(parent)
         self.store, self.ids, self.mode = store, list(ids), mode
-        self.setWindowTitle("Waits for..." if mode == WAITS else "Make others wait for this...")
+        self.setWindowTitle("Waits-for picker" if mode == WAITS else "Make others wait for this...")
         self.setStyleSheet("QDialog{background:%s;}" % PANEL)
         self.resize(460, 520)
         v = QVBoxLayout(self)

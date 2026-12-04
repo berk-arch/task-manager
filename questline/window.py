@@ -38,6 +38,8 @@ from .focus_ui import FocusDialog, FocusSettingsDialog
 from . import endday
 from .endday_ui import EndDayDialog, EndDaySettingsDialog
 from .report_ui import ExportDialog, save_report
+from . import parts
+from .parts_ui import name_main_window
 
 
 class MainWindow(QMainWindow):
@@ -270,7 +272,8 @@ class MainWindow(QMainWindow):
             return
         n = self.rem_win.count() if getattr(self, "rem_win", None) is not None else 0
         b.setText(" %d" % n if n else "")
-        b.setToolTip("Reminders: %d waiting for you" % n if n else "Reminders (none right now)")
+        b.setToolTip(parts.tip("bell_btn", "Reminders: %d waiting for you" % n if n
+                               else "Reminders (none right now)"))
         b.setProperty("hot", bool(n))
         b.style().unpolish(b)
         b.style().polish(b)
@@ -554,6 +557,7 @@ class MainWindow(QMainWindow):
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)
             sc2.activated.connect(fn)
+        name_main_window(self)              # part names (Phase 14): tooltips, help picture
 
     def build_detail(self):
         w = QWidget()
@@ -1152,8 +1156,9 @@ class MainWindow(QMainWindow):
         b.style().unpolish(b)
         b.style().polish(b)
         b.setText("  Reminder: " + self.store.short_stamp(q["remind_at"]) if live else "  Remind me...")
-        b.setToolTip(("Reminder: %s  (click to change)" % self.store.long_stamp(q["remind_at"])) if live
-                     else "Remind me about this quest...  (R on the map)")
+        b.setToolTip(parts.tip("reminder_btn", (
+            "Reminder: %s  (click to change)" % self.store.long_stamp(q["remind_at"])) if live
+            else "Remind me about this quest...  (R on the map)"))
 
     def refresh_due_button(self, q, btn=None):
         btn = btn or self.due_btn
@@ -1807,7 +1812,7 @@ class MainWindow(QMainWindow):
         if blocks:
             h = QLabel("BLOCKS")
             h.setObjectName("h")
-            h.setToolTip("These quests wait for this one")
+            parts.label(h, "blocks_list", "These quests wait for this one")
             lay.addWidget(h)
             for o in blocks:
                 lay.addWidget(self.link_row(o, q["chapter"], lambda o=o: self.unlink(qid, o),
@@ -1932,8 +1937,9 @@ class MainWindow(QMainWindow):
         """Red outline while the link box holds something that is not a web address."""
         bad = bool(text.strip()) and not valid_url(text)
         self.jira_edit.setStyleSheet("border:1px solid %s;" % RED if bad else "")
-        self.jira_edit.setToolTip("Not a web address. It must start with http:// or https://" if bad else
-                                  "Web address of the Jira task. Ctrl+click “| J” on the card to open it")
+        self.jira_edit.setToolTip(parts.tip("jira_link_box", "Not a web address. It must start with "
+                                            "http:// or https://" if bad else "Web address of the "
+                                            "Jira task. Ctrl+click “| J” on the card to open it"))
 
     def on_jira_edited(self):
         q = self.store.quests.get(self.panel_qid)

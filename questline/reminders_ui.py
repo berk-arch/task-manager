@@ -20,7 +20,7 @@ class ReminderWindow(QWidget):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
         self.main = main
         self.items = []             # dicts: {"kind": "quest", "qid", "text"} or {"kind": "summary", "qids"}
-        self.setWindowTitle("Questline reminders")
+        self.setWindowTitle("Questline - Reminders window")
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setObjectName("remWin")
         self.setStyleSheet("#remWin{background:%s;} #remRow{background:%s;border:1px solid %s;"

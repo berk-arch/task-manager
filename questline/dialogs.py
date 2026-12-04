@@ -67,7 +67,7 @@ class DeadlineDialog(QDialog):
     def __init__(self, parent, title, due="", due_time="", reminder=False):
         super().__init__(parent)
         self.reminder = reminder        # same picker, used for "Remind me at..." (time required)
-        self.setWindowTitle("Reminder" if reminder else "Deadline")
+        self.setWindowTitle("Reminder picker" if reminder else "Deadline picker")
         self.setStyleSheet("QDialog{background:%s;}" % PANEL)
         self.result_value = None
         v = QVBoxLayout(self)

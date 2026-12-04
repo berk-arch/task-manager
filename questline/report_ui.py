@@ -53,7 +53,7 @@ class ExportDialog(QDialog):
             "“%s” is already in this folder.\n\nReplace it with the new report?"
             % os.path.basename(path)) == QMessageBox.StandardButton.Yes
         self.setObjectName("exportDlg")
-        self.setWindowTitle("Questline - export to Excel")
+        self.setWindowTitle("Questline - Report window")
         self.resize(460, 640)
 
         v = QVBoxLayout(self)
