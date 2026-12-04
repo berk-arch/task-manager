@@ -50,6 +50,8 @@ DEFAULTS = {
     "report_name": "",          # your name on the report
     "report_skip": [],          # chapter ids left out (new chapters are included)
     "end_report": False,        # the finish window's "Also save the Excel report" tick
+    # Export backup (Phase 15)
+    "backup_folder": "",        # where backups go ("" = asked the first time)
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -110,7 +112,7 @@ class Settings:
                 v[k] = DEFAULTS[k]
         if v["remind_before_min"] not in BEFORE_MIN_CHOICES:
             v["remind_before_min"] = DEFAULTS["remind_before_min"]
-        for k in ("report_folder", "report_name"):
+        for k in ("report_folder", "report_name", "backup_folder"):
             if not isinstance(v[k], str):
                 v[k] = ""
         if not (isinstance(v["report_skip"], list) and all(isinstance(x, str) for x in v["report_skip"])):

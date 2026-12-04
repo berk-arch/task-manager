@@ -21,6 +21,13 @@ SHORTCUTS = [
                    "copies start not done. Text copied elsewhere becomes one quest per line"),
         ("Ctrl+D", "Duplicate the selected quests, right below them"),
         ("Ctrl+A", "Select every quest in this chapter"),
+        ("Enter", "Add the next quest to the right of the selected one (it waits for it); type "
+                  "its name, Enter again adds the one after. Nothing selected: a new quest"),
+        ("F2", "Rename the selected quest (Enter saves and goes back to the map, Esc cancels)"),
+        ("Ctrl+F", "Search every chapter (title, notes, tasks); Enter or click jumps to the quest"),
+        ("Ctrl+0", "Zoom to fit: show the whole chapter"),
+        ("Ctrl+Shift+S", "Export backup: a dated copy of all your quests, in a folder you choose "
+                         "the first time (right-click the empty map to change it)"),
         ("Ctrl+N", "Quick add an idea to the Inbox"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),

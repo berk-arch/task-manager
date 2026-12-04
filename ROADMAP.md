@@ -183,7 +183,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done; v0.14.2-v0.14.4 small fixes) | High | v0.14.1 |
 | 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
 | 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
-| 15 | Comfort (search, zoom to fit, shortcuts, faster redraw, backup) | Medium | v0.17 |
+| 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
 | 16 | Calendar view | Low | v0.18 |
 | 17 | Milestones and a milestone timeline (format v8) | Medium | v0.19 |
 | 18 | Standalone .exe (final) | Optional | v1.0 |
@@ -1097,7 +1097,7 @@ one of several selected cards), Map menu (right-click empty map), Arrow menu (ri
 arrow), Chapter menu (right-click a chapter row), + Chapter menu, Focus menu (right-click 🎯),
 End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray icon and Tray menu.
 
-## Phase 15: Comfort (v0.17)
+## Phase 15: Comfort (v0.17) - done
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
 - More keyboard shortcuts (Enter = next quest, F2 = rename the selected quest).
@@ -1107,6 +1107,30 @@ End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray i
 - **Split `window.py`** (about 2,250 lines) by area: quest panel, chapter list, map handling,
   menus. It goes here because the redraw work touches the same code. The behaviour stays the
   same, and all tests must pass before and after.
+
+**Chosen 2026-12-04:**
+- **Enter on the map = add a next quest:** a new quest to the right of the selected one, waiting
+  for it, with its name ready to type. **F2** renames the selected quest.
+- **Search (Ctrl+F):** looks in every chapter (title, notes and tasks) and shows a jump list.
+  Enter or a click jumps to the quest (switching chapter if needed).
+- **Export backup:** saves a dated copy (`quests_backup_YYYY-MM-DD_HHMM.json`) into a folder you
+  choose the first time; the folder is remembered. Ctrl+Shift+S, the empty-map right-click
+  menu (also "Change backup folder...") and the tray menu, not a new top-bar button (the bar
+  is nearly full).
+- **Zoom to fit:** a shortcut (Ctrl+0) and in the empty-map right-click menu.
+
+**What was built:**
+- The map keeps the cards that did not change and rebuilds only changed, new or removed ones.
+  Measured on 2,000 quests: redrawing after one card changed takes 17 ms instead of 41 ms for
+  all cards; one whole change (save + undo + redraw) 234 ms, under the 300 ms limit.
+- `window.py` (about 2,250 lines) split into six files by area, with no behaviour change.
+- Fixed in passing: a Reminders window that opened by itself could take the keyboard away
+  from what you were typing, and a late start-up reminder check could run after closing.
+- Search finds quests where every typed word appears (title, notes or tasks, any case). Open
+  quests come first, title hits before notes / task hits. A result shows its chapter and, for
+  notes / task hits, the piece of text that matched.
+- **Still to check on the work PC:** the shortcuts in Spyder (Enter, F2, Ctrl+F, Ctrl+0,
+  Ctrl+Shift+S) and that the backup folder picker opens.
 
 ## Phase 16: Calendar view (v0.18) - low priority
 

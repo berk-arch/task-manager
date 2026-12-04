@@ -30,6 +30,7 @@ class PanelMixin:
         self.title_edit = TitleEdit()       # wraps onto up to 3 lines (Phase 10)
         self.title_edit.setStyleSheet("font-size:16px;font-weight:600;")
         self.title_edit.editingFinished.connect(self.on_title_edited)
+        self.title_edit.returnPressed.connect(self.title_done)
         self.cat_combo = QComboBox()
         self.cat_combo.activated.connect(self.on_category_chosen)
         self.due_btn = QPushButton("No deadline")

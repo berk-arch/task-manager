@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QComboBox, QProgressBar, QStackedWidget, QMessageBox,
-                               QGraphicsScene, QSystemTrayIcon, QApplication)
+                               QGraphicsScene, QSystemTrayIcon, QApplication, QFileDialog)
 
 from .config import VERSION, INBOX, DESC_SAVE_DELAY_MS, SETTINGS_FILE
 from .store import Store, History, valid_url
@@ -57,6 +57,10 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         self.end_dlg = None             # the finish window ("How was your day?") while it is open
         self.export_dlg = None          # the Excel export window while it is open
         self.now_fn = datetime.datetime.now     # tests put a fake clock here
+        self.search_win = None          # the Search window (Ctrl+F), made the first time
+        self._rename_from_map = False   # F2 / Enter on the map: Enter in the title goes back
+        self.pick_folder_fn = lambda start: QFileDialog.getExistingDirectory(
+            self, "Where should backups go?", start)        # tests replace it
         self.log_file = endday.log_path(data_file)
         self.new_day(datetime.date.today())     # a new day: empty focus list, carry the rest
         self.history = History(self.store.snapshot())
@@ -354,7 +358,9 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
                     (Qt.Key.Key_L, lambda: self.pick_links()),
                     ("Ctrl+C", self.copy_selected), ("Ctrl+X", self.cut_selected),
                     ("Ctrl+V", self.paste), ("Ctrl+D", self.duplicate_selected),
-                    ("Ctrl+A", self.select_all)]
+                    ("Ctrl+A", self.select_all),
+                    (Qt.Key.Key_Return, self.add_next_key), (Qt.Key.Key_Enter, self.add_next_key),
+                    (Qt.Key.Key_F2, self.rename_selected)]
         for i, key in enumerate((Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4)):
             map_keys.append((key, lambda i=i: self.importance_key(i)))
         for key, fn in map_keys:
@@ -386,6 +392,8 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         for seq, fn in (("Ctrl+Z", self.undo), ("Ctrl+Y", self.redo), ("Ctrl+Shift+Z", self.redo),
                         ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini),
                         ("Ctrl+E", lambda: self.open_export()),
+                        ("Ctrl+F", self.open_search), ("Ctrl+0", self.zoom_to_fit),
+                        ("Ctrl+Shift+S", lambda: self.export_backup()),
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)
             sc2.activated.connect(fn)

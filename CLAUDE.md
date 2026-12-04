@@ -34,7 +34,11 @@ prefers plain language: explain what changed and why, without jargon.
 - `quest_tracker.py`: the file you run.
 - `questline/` modules:
   - `store.py`: data, rules, file format and migration. No Qt.
-  - `window.py`: the main window.
+  - `window.py`: the main window's core (start-up, save / undo, building the window, refresh).
+    Split by area in Phase 15; each part is a mixin class that `MainWindow` inherits:
+    `window_panel.py` (quest panel), `window_chapters.py` (chapter list), `window_map.py`
+    (map drawing, selection, keys like Enter / F2), `window_menus.py` (right-click menus),
+    `window_day.py` (tray, reminders, focus, end of day, report, backup).
   - `mini.py`: the always-on-top mini window.
   - `map_items.py`: the quest map.
   - `editors.py`: the title box and the task / chapter lists.
@@ -43,6 +47,8 @@ prefers plain language: explain what changed and why, without jargon.
   - `report.py` + `report_ui.py`: the Excel report (Ctrl+E), written with openpyxl.
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
+  - `search.py` + `search_ui.py`: search all chapters (Ctrl+F).
+  - `backup.py`: Export backup (Ctrl+Shift+S), a dated copy of quests.json.
   - `help.py`: the F1 window. Add new shortcuts there.
   - `parts.py` + `parts_ui.py`: the name of every part (tooltips, the F1 "Parts" page).
     New widgets that are a visible part get a name there (`parts.label`).
@@ -83,7 +89,8 @@ The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, cli
 - **New features go in their own module** (like `focus.py` + `focus_ui.py`); `window.py` only
   wires them in.
   - When a file passes about **2,500 lines**, propose splitting it before adding more.
-  - `window.py` was about 2,380 lines at the time of writing (v0.16).
+  - After the Phase 15 split (v0.17) the biggest window file is `window_panel.py`, about 630
+    lines; `window.py` is about 500.
 - **Top bar is nearly full.** Before adding another button, consider a menu or the right-click menu.
 - **Run `python tools/size_check.py`** after a phase that touches saving, undo, the map or the
   mini window, and report any SLOW line.
@@ -91,9 +98,9 @@ The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, cli
 **What to do when a limit is reached** (do these only when needed; ask first):
 - **Saving slow:** write compact JSON (no indent, about half the size), or move quests done long
   ago into a yearly archive file.
-- **Map slow:** redraw only the cards that changed. This is already planned in the Comfort phase.
-- **A file too big:** split it by area. For `window.py`: quest panel, chapter list, map
-  handling, menus.
+- **Map slow:** the map already redraws only the cards that changed (Phase 15, `card_key` in
+  `map_items.py`); arrows are always redrawn. Next step would be redrawing only changed arrows.
+- **A file too big:** split it by area, the way `window.py` was split in Phase 15.
 
 ## Checking work
 

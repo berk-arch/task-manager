@@ -20,6 +20,7 @@ from . import endday
 from .endday_ui import EndDayDialog, EndDaySettingsDialog
 from .report_ui import ExportDialog, save_report
 from . import parts
+from . import backup
 
 
 class DayMixin:
@@ -34,6 +35,7 @@ class DayMixin:
         m.addAction("Mini window  (Ctrl+M)", self.toggle_mini)
         m.addAction("Reminders", self.show_reminders)
         m.addAction("Export to Excel...  (Ctrl+E)", lambda: self.open_export())
+        m.addAction("Export backup  (Ctrl+Shift+S)", lambda: self.export_backup())
         m.addSeparator()
         m.addAction("Reminder settings...", self.reminder_settings)
         m.addSeparator()
@@ -340,6 +342,33 @@ class DayMixin:
         if dlg is self.export_dlg:
             self.export_dlg = None
             dlg.deleteLater()
+
+    # ---- Export backup (Phase 15)
+    def pick_backup_folder(self):
+        """Ask where backups go; remembered in settings. Returns the folder or ""."""
+        start = self.settings.get("backup_folder") or os.path.expanduser("~")
+        folder = self.pick_folder_fn(start)
+        if folder:
+            self.settings.set("backup_folder", folder)
+        return folder
+
+    def export_backup(self, choose=False):
+        """Save a dated copy of quests.json in the backup folder (asked the first time)."""
+        self.flush_panel_edits()
+        if not self.save():
+            return None
+        folder = self.settings.get("backup_folder")
+        if choose or not folder or not os.path.isdir(folder):
+            folder = self.pick_backup_folder()
+            if not folder:
+                return None
+        try:
+            path = backup.export(self.store.path, folder, self.now_fn())
+        except OSError as e:
+            self.statusBar().showMessage("Backup not saved: %s" % e, 8000)
+            return None
+        self.statusBar().showMessage("Backup saved: %s" % path, 8000)
+        return path
 
     def end_menu(self, pos):
         m = QMenu(self)

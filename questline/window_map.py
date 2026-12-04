@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QMessageBox, QGraphicsSimpleTextItem, QGraphicsPa
 
 from .config import GRID, PORT_MATCH, PORT_SNAP, DUE_WEEK_DAYS, NODE_W, NODE_H
 from .theme import MUTED, AMBER, TEAL, swatch
+from .search_ui import SearchWindow
 from .map_items import card_key, QuestNode, Edge, PORT_DIR, port_curve
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
 from .dialogs import ask_deadline
@@ -329,6 +330,53 @@ class MapMixin:
         if t:
             self.selected = self.store.add_quest(self.cur, t, 0, self.store.next_free_row(self.cur))
             self.schedule_refresh()
+
+    # ---- keyboard: Enter = next quest, F2 = rename (Phase 15)
+    def add_next_key(self):
+        """Enter on the map: a new quest to the right of the selected one, waiting for it, with
+        its name selected in the quest panel, ready to type. Nothing selected: a new quest in
+        this chapter. Enter after typing goes back to the map, so Enter again adds the next."""
+        if self.several():
+            self.statusBar().showMessage("Select one quest, then press Enter to add the next one.", 4000)
+            return None
+        self.flush_panel_edits()
+        st, q = self.store, self.current_quest()
+        if q is None:
+            new = st.add_quest(self.cur, "New quest", 0, st.next_free_row(self.cur))
+        elif q["kind"] == "side":
+            new = st.add_side(q["id"], "Side quest")        # side quests get another side quest
+        else:
+            new = st.add_next(q["id"], "Next quest")
+        self.selected = new
+        self.commit()
+        self.refresh_all()
+        node = self.nodes.get(new)
+        if node is not None:
+            self.view.ensureVisible(node, 60, 60)
+        self.rename_selected()
+        return new
+
+    def rename_selected(self):
+        """F2 on the map: type a new name in the quest panel's title box."""
+        if self.current_quest() is None or self.several():
+            self.statusBar().showMessage("Select one quest, then press F2 to rename it.", 3000)
+            return
+        self._rename_from_map = True
+        self.title_edit.setFocus()
+        self.title_edit.selectAll()
+
+    def title_done(self):
+        """Enter / Esc in the title box: back to the map if F2 / Enter started the rename."""
+        if self._rename_from_map:
+            self._rename_from_map = False
+            self.view.setFocus()
+
+    def open_search(self):
+        if self.search_win is None:
+            self.search_win = SearchWindow(self)
+        self.flush_panel_edits()
+        self.search_win.open()
+        return self.search_win
 
     def quick_add(self):
         t = self.ask("Quick add", "What popped up? (goes to your Inbox)")

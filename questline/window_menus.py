@@ -46,6 +46,11 @@ class MenuMixin:
             if self.clip or QGuiApplication.clipboard().text().strip():
                 add("Paste here\tCtrl+V", lambda: self.paste(
                     (round(spos.x() / GRID) * GRID, round(spos.y() / GRID) * GRID)))
+            menu.addSeparator()
+            add("Zoom to fit\tCtrl+0", self.zoom_to_fit)
+            add("Search all chapters...\tCtrl+F", self.open_search)
+            add("Export backup\tCtrl+Shift+S", lambda: self.export_backup())
+            add("Change backup folder...", lambda: self.export_backup(choose=True))
         if acts:
             chosen = menu.exec(gpos)
             if chosen in acts:
@@ -99,7 +104,7 @@ class MenuMixin:
         menu.addSeparator()
         sub = menu.addMenu("Add quest")
         if q["kind"] == "main":
-            add("Next quest  →", lambda: self.add_with_title(st.add_next, qid, "Next quest"), sub)
+            add("Next quest  →\tEnter", lambda: self.add_with_title(st.add_next, qid, "Next quest"), sub)
             add("Required sub-quest  ←", lambda: self.add_with_title(st.add_required, qid, "Required sub-quest"), sub)
         add("Side quest  ↓", lambda: self.add_with_title(st.add_side, qid, "Side quest"), sub)
         if q["kind"] == "main":

@@ -101,6 +101,7 @@ WINDOWS = [
     ("Reminder picker", "R, or the Reminder button", "Looks like the Deadline picker"),
     ("Reminders window", "Bell button, or by itself when a reminder comes due",
      "Reminder row, Open / Done / Snooze, Dismiss (×), Reminder settings button, Dismiss all"),
+    ("Search window", "Ctrl+F, or right-click the empty map", "Search box, Result list"),
     ("Waits-for picker", "L, or “+ Waits for...”", "Search box, Quest picker list, Add link button"),
     ("Quick add box", "Ctrl+N, or the Quick add button", "One line: “What popped up?”"),
     ("Help window", "F1, or “?”", "Shortcuts & controls, Parts"),

@@ -28,6 +28,7 @@ DONE_ROLE = Qt.ItemDataRole.UserRole + 1
 
 class TitleEdit(QPlainTextEdit):
     editingFinished = Signal()
+    returnPressed = Signal()                    # Enter (after editingFinished)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -80,9 +81,11 @@ class TitleEdit(QPlainTextEdit):
         if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._saved = self.text()
             self.editingFinished.emit()         # titles never contain line breaks
+            self.returnPressed.emit()
             return
         if k == Qt.Key.Key_Escape:
             self.setText(self._saved)
+            self.returnPressed.emit()           # also hands the keyboard back after F2
             return
         super().keyPressEvent(ev)
 
