@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication                    # noqa: E402
 app = QApplication.instance() or QApplication(sys.argv)
 
 from questline import window as W                             # noqa: E402
+from questline import window_day as WD                        # noqa: E402
 from questline.config import SCHEMA_VERSION                   # noqa: E402
 from questline.reminders import (pending, summary, in_work_time, snooze_choices,   # noqa: E402
                                  remind_choices)
@@ -213,10 +214,10 @@ class WindowCase(unittest.TestCase):
         self.w.selected = None
         self.w.schedule_refresh()
         pump()
-        self._ask = W.ask_reminder
+        self._ask = WD.ask_reminder
 
     def tearDown(self):
-        W.ask_reminder = self._ask
+        WD.ask_reminder = self._ask
         self.w.tray = None
         self.w.close()
         pump()
@@ -282,7 +283,7 @@ class TestReminderWindow(WindowCase):
         self.assertEqual(self.w.selected, self.a)
 
     def test_r_key_panel_and_card(self):
-        W.ask_reminder = lambda parent, title, remind_at="": "2030-01-02T08:15"
+        WD.ask_reminder = lambda parent, title, remind_at="": "2030-01-02T08:15"
         self.w.selected = self.a
         self.w.refresh_all()
         pump()

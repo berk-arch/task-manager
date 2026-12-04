@@ -203,12 +203,17 @@ class ReminderWindow(QWidget):
         self.main.statusBar().showMessage('Snoozed "%s" until %s' % (q["title"], when.replace("T", " ")), 5000)
 
     def show_quietly(self):
-        """Show in the bottom-right corner without taking the keyboard from what you're doing."""
+        """Show in the bottom-right corner without taking the keyboard from what you're doing.
+        (WA_ShowWithoutActivating does that on Windows; some platforms ignore it, so the window
+        that had the keyboard gets it back.)"""
+        before = QApplication.activeWindow()
         if not self.isVisible():
             scr = (self.main.screen() or QApplication.primaryScreen()).availableGeometry()
             self.move(scr.right() - self.width() - 16, scr.bottom() - self.height() - 16)
         self.show()
         self.raise_()
+        if before is not None and before is not self and QApplication.activeWindow() is self:
+            before.activateWindow()
 
 
 class ReminderSettingsDialog(QDialog):

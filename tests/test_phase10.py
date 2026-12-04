@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from PySide6.QtCore import Qt, QPoint                            # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication, QLineEdit            # noqa: E402
+from PySide6.QtWidgets import QApplication, QLineEdit, QInputDialog   # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 
@@ -310,8 +310,8 @@ class TestChapters(WindowCase):
         self.assertLess(self.ids().index(self.c3), self.ids().index(self.c2))
 
     def test_double_click_renames(self):
-        orig = W.QInputDialog.getText
-        W.QInputDialog.getText = staticmethod(lambda *a, **k: ("Renamed chapter", True))
+        orig = QInputDialog.getText
+        QInputDialog.getText = staticmethod(lambda *a, **k: ("Renamed chapter", True))
         try:
             r = self.row_of(self.c2)
             QTest.mouseDClick(self.C.viewport(), LEFT, NONE, self.C.visualItemRect(self.C.item(r)).center())
@@ -323,7 +323,7 @@ class TestChapters(WindowCase):
             pump()
             self.assertEqual(self.s.chapter(INBOX)["name"], "Inbox")
         finally:
-            W.QInputDialog.getText = orig
+            QInputDialog.getText = orig
 
     def test_fold_remembered(self):
         self.assertTrue(self.w.side.isVisible())
