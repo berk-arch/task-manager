@@ -23,8 +23,8 @@ if "QT_QPA_PLATFORM" not in os.environ and "--show" not in sys.argv:
 from PySide6.QtWidgets import QApplication          # noqa: E402
 
 # One change = save + snapshot + redraw. Above ~300 ms a click starts to feel sluggish.
-LIMITS_MS = {"save": 150, "snapshot": 60, "redraw map": 250, "redraw mini": 100,
-             "one change (all)": 300}
+LIMITS_MS = {"save": 150, "snapshot": 60, "redraw map": 250, "redraw 1 card": 120,
+             "redraw mini": 100, "one change (all)": 300}
 FILE_LIMIT_KB = 3000
 
 
@@ -80,13 +80,22 @@ def main(n=2000, per_chapter=200):
         w.toggle_mini()
         app.processEvents()
         s = w.store
+        qid = s.chapter_quests(w.cur)[0]["id"]
+        flip = [0]
+
+        def change_one():                   # a real edit: one card's title changes
+            flip[0] += 1
+            s.quests[qid]["title"] = "Quest %d" % flip[0]
+
         res = {
             "save": timed(s.save),
             "snapshot": timed(s.snapshot),
-            "redraw map": timed(lambda: (w.refresh_scene(), app.processEvents())),
+            "redraw map": timed(lambda: (w.rebuild_scene(), app.processEvents())),   # all cards
+            "redraw 1 card": timed(lambda: (change_one(), w.refresh_scene(), app.processEvents())),
             "redraw mini": timed(lambda: (w.mini.refresh(), app.processEvents())),
         }
-        res["one change (all)"] = timed(lambda: (w.commit(), w.refresh_all(), app.processEvents()))
+        res["one change (all)"] = timed(lambda: (change_one(), w.commit(), w.refresh_all(),
+                                                 app.processEvents()))
         size_kb = os.path.getsize(s.path) / 1024
         from questline.config import UNDO_LIMIT, UNDO_MAX_MB, UNDO_MIN_STEPS
         snap_mb = len(s.snapshot()) / 1024 / 1024

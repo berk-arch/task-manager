@@ -65,6 +65,8 @@ class DayMixin:
 
     def check_reminders(self, now=None):
         """Every 20 s (and at start-up): show reminders that came due. Each is shown once."""
+        if self._closed:                # the start-up check fired after the window was closed
+            return []
         now = now or datetime.datetime.now()
         cfg = self.settings.values
         show, quiet = pending(self.store, now, cfg)

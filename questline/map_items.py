@@ -1,4 +1,5 @@
 """Things drawn on the quest map: quest cards, dependency arrows and the zoomable view."""
+import json
 import math
 
 from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
@@ -58,11 +59,24 @@ def port_curve(a, dir_a, b, dir_b):
     return path
 
 
+def card_key(store, q, links):
+    """Everything a card shows, in one comparable value: if it is the same as last time, the
+    card can stay as it is. `links` = store.outside_links(q["id"])."""
+    st = store
+    other = tuple((o, st.quests[o]["done"], st.quests[o]["title"], st.chapter_name(o))
+                  for o in links[0] + links[1])
+    return (json.dumps(q, sort_keys=True, default=str), st.status(q["id"]),
+            st.cat_color(q.get("category", "")), st.reminder_waiting(q["id"]), other)
+
+
 class QuestNode(QGraphicsItem):
     """A quest card. `ctl` is the main window: it receives moves and link drags."""
 
-    def __init__(self, qid, store, ctl):
+    def __init__(self, qid, store, ctl, links=None, key=None):
+        """`links` = store.outside_links(qid) if already known; `key` = card_key() of what was
+        drawn, so a redraw can keep this card when nothing it shows has changed."""
         super().__init__()
+        self.key = key
         self.qid, self.store, self.ctl = qid, store, ctl
         self.ports = store.ports(qid)
         self.target_port = None     # set while a line is dragged and this dot would accept it
@@ -93,7 +107,7 @@ class QuestNode(QGraphicsItem):
         self.jira, self.jira_url = bool(q.get("jira")), q.get("jira_url", "")
         self.jira_hot = False       # Ctrl held while the cursor is over "| J"
         # links to quests in other chapters (Phase 9): shown as a small badge on the top edge
-        self.out_waits, self.out_blocks = store.outside_links(qid)
+        self.out_waits, self.out_blocks = links if links is not None else store.outside_links(qid)
         self.title_fit = fit_card_title(self.title, self.jira)
         self.layout_title()
         self.setPos(q["x"], q["y"])

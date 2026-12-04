@@ -474,11 +474,31 @@ class Store:
         return [q["id"] for q in self.quests.values()
                 if q["kind"] == "main" and qid in q["deps"]]
 
-    def outside_links(self, qid):
-        """(waits_for, blocks) limited to quests in other chapters than qid's."""
+    def blocks_map(self):
+        """{quest id: [main quests that wait for it]} for every quest, in one pass. Use it when
+        many quests need blocks() at once (drawing a chapter), instead of one scan per quest."""
+        out = {}
+        for q in self.quests.values():
+            if q["kind"] != "main":
+                continue
+            for d in q["deps"]:
+                dq = self.quests.get(d)
+                if dq is not None and dq["kind"] == "main":
+                    out.setdefault(d, []).append(q["id"])
+        return out
+
+    def outside_links(self, qid, blocks_map=None):
+        """(waits_for, blocks) limited to quests in other chapters than qid's.
+        `blocks_map` (from blocks_map()) saves scanning every quest."""
         cid = self.quests[qid]["chapter"]
+        if blocks_map is None:
+            blocks = self.blocks(qid)
+        elif self.quests[qid]["kind"] == "main":
+            blocks = blocks_map.get(qid, [])
+        else:
+            blocks = []                         # side quests block nothing
         return ([d for d in self.waits_for(qid) if self.quests[d]["chapter"] != cid],
-                [b for b in self.blocks(qid) if self.quests[b]["chapter"] != cid])
+                [b for b in blocks if self.quests[b]["chapter"] != cid])
 
     def can_wait(self, qid, dep):
         """May main quest qid wait for main quest dep (any chapter, no loops)?"""

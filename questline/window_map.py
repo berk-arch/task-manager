@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QMessageBox, QGraphicsSimpleTextItem, QGraphicsPa
 
 from .config import GRID, PORT_MATCH, PORT_SNAP, DUE_WEEK_DAYS, NODE_W, NODE_H
 from .theme import MUTED, AMBER, TEAL, swatch
-from .map_items import QuestNode, Edge, PORT_DIR, port_curve
+from .map_items import card_key, QuestNode, Edge, PORT_DIR, port_curve
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
 from .dialogs import ask_deadline
 
@@ -58,22 +58,47 @@ class MapMixin:
             n.setOpacity(1.0 if match else 0.22)
 
     def refresh_scene(self):
+        """Redraw the map. Cards whose content didn't change are kept as they are (Phase 15);
+        only changed, new or removed cards are rebuilt. The arrows are always redrawn (cheap).
+        Another chapter, or full=True, rebuilds everything."""
         self.cancel_link()
+        self.clear_guides()
         self.scene.blockSignals(True)
-        self.scene.clear()
-        self.guides = []
-        self.nodes, self.edges = {}, []
-        qs = self.store.chapter_quests(self.cur)
+        if getattr(self, "_scene_cid", None) != self.cur:
+            self.scene.clear()                  # another chapter: start from scratch
+            self.nodes, self.edges, self._hint = {}, [], None
+            self._scene_cid = self.cur
+        for e in self.edges:
+            self.scene.removeItem(e)
+        self.edges = []
+        if self._hint is not None:
+            self.scene.removeItem(self._hint)
+            self._hint = None
+        st = self.store
+        bmap = st.blocks_map()                  # one pass, instead of one per card
+        qs = st.chapter_quests(self.cur)
+        old, self.nodes = self.nodes, {}
         for q in qs:
-            n = QuestNode(q["id"], self.store, self)
-            self.scene.addItem(n)
-            self.nodes[q["id"]] = n
+            qid = q["id"]
+            links = st.outside_links(qid, bmap)
+            key = card_key(st, q, links)
+            n = old.pop(qid, None)
+            if n is None or n.key != key:
+                if n is not None:
+                    self.scene.removeItem(n)
+                n = QuestNode(qid, st, self, links, key)
+                self.scene.addItem(n)
+            else:
+                n.edges = []
+            self.nodes[qid] = n
+        for n in old.values():                  # quests gone from this chapter
+            self.scene.removeItem(n)
         for q in qs:
             for d in q["deps"]:
                 if d not in self.nodes:
                     continue
                 kind = "side" if q["kind"] == "side" else "main"
-                if kind == "main" and self.store.quests[d]["kind"] == "side":
+                if kind == "main" and st.quests[d]["kind"] == "side":
                     continue
                 e = Edge(self.nodes[d], self.nodes[q["id"]], kind)
                 self.scene.addItem(e)
@@ -83,13 +108,20 @@ class MapMixin:
             hint.setBrush(QColor(MUTED))
             hint.setPos(-110, -10)
             self.scene.addItem(hint)
+            self._hint = hint
         want = [self.selected] if self.selected else self.sel_set
         self.sel_set = [qid for qid in want if qid in self.nodes]
+        self.scene.clearSelection()
         for qid in self.sel_set:
             self.nodes[qid].setSelected(True)
         self.apply_filter()
         self.scene.blockSignals(False)
         self.wake_anim()                    # new cards may pulse
+
+    def rebuild_scene(self):
+        """Redraw every card from scratch (e.g. after the look of all cards changed)."""
+        self._scene_cid = None
+        self.refresh_scene()
 
     def refresh_due_states(self):
         """Every minute: let badges/filters/panel follow the clock (no full rebuild,

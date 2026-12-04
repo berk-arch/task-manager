@@ -44,6 +44,7 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         self.sel_set = []               # every selected quest on the map
         self.clip, self.clip_text = [], None    # copied quests, and the text put on the clipboard
         self.guides = []                # Alt-snap guide lines while dragging
+        self._scene_cid = self._hint = None   # chapter on the map now; its "Right-click here" hint
         self._snap_axes = (False, False)
         self.panel_qid = None           # quest whose fields are currently shown in the panel
         self._task_row = None           # task to keep selected after the next panel refresh
