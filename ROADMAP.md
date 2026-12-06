@@ -184,10 +184,14 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
 | 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
 | 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
-| 16 | Calendar view | Low | v0.18 |
-| 17 | Milestones and a milestone timeline (format v8) | Medium | v0.19 |
-| 18 | Standalone .exe (final) | Optional | v1.0 |
-| 19 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
+| 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (requested 2026-12-06) | Top | v0.18 |
+| 17 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (requested 2026-12-06) | High | v0.19 |
+| 18 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.20 |
+| 19 | Calendar view | Low | v0.21 |
+| 20 | Milestones and a milestone timeline (format v9) | Medium | v0.22 |
+| 21 | Standalone .exe (final) | Optional | v1.0 |
+| 22 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
+| - | Hand quests to the work PC's AI (parked 2026-12-06, see "Ideas parked") | - | - |
 
 Why this order:
 - **Phase 5 comes first** because it's the most visible problem.
@@ -906,7 +910,7 @@ approved as proposed.
 ### 14.1 Program icon (chosen: keep today's)
 
 Drawn in code with QPainter (no image files), in the app's own colours. Used for the window,
-the taskbar, the tray, and later the .exe (Phase 18 can save the same drawing as a .ico).
+the taskbar, the tray, and later the .exe (Phase 21 can save the same drawing as a .ico).
 All were tried at 128, 64, 48, 32, 24 and 16 pixels, on a dark and a light taskbar.
 
 | Design | What it shows |
@@ -1132,7 +1136,61 @@ End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray i
 - **Still to check on the work PC:** the shortcuts in Spyder (Enter, F2, Ctrl+F, Ctrl+0,
   Ctrl+Shift+S) and that the backup folder picker opens.
 
-## Phase 16: Calendar view (v0.18) - low priority
+## Phase 16: Cancel a quest, and task dates (v0.18, format v8) - requested 2026-12-06
+
+Some quests stop mattering: the project changed, someone else did it, it was dropped.
+Today the only choices are "done" (not true) or delete (the history is lost).
+A **cancelled** quest is kept, but it is out of the way.
+
+**Approved 2026-12-06:**
+- **How:** right-click a quest → **Cancel quest...** (also on several selected quests). A small
+  box asks **why** (optional, one line, e.g. "Customer dropped the variant"). Ctrl+Z undoes it.
+- **On the map:** the card turns grey, its title is struck through, and a small **Cancelled**
+  label sits on it. The highlight box gets a **Cancelled** choice to find them.
+- **Bring it back:** right-click → **Restore quest**. It returns as open, as it was.
+- **Out of the way everywhere else:**
+  - not in the Mini window, the Morning window's focus picker or the focus list;
+  - never "overdue"; its reminder is switched off;
+  - not counted in progress ("3 of 8 done" leaves it out), so cancelling doesn't lower your %.
+  - Search still finds it, marked "cancelled".
+- **Day log:** "Cancelled: <title> (<why>)".
+- **Excel report:** not in the open quests. The Summary gets a "Cancelled (30 days)" count.
+- **Data format v8:** each quest gets `cancelled` (the date, empty = not cancelled) and
+  `cancel_note`. Your file is upgraded automatically, with a `.v7.bak` copy as before.
+  (Milestones move to format v9.)
+- **Cost:** small. No slowdown: one extra check per card.
+
+- **Quests that wait for a cancelled one unlock** (what they waited for is no longer coming).
+- **Side quests of a cancelled quest are cancelled with it**; Restore brings them back too.
+
+**Task dates (added 2026-12-06, same format change):** today Questline remembers when a *quest*
+was created and closed, but not a *task*. Each task gets `added` (date and time it was added)
+and `done_at` (when it was ticked; cleared again when unticked). Tasks that already exist get
+empty dates, so the task numbers in Phase 17 count from the upgrade day on. It goes in this
+phase so the dates start being collected as early as possible.
+- Shown as a tooltip on the task row ("Added 3 Dec, ticked 5 Dec 14:20").
+- Copy, paste, duplicate and templates give the new tasks today's date, not ticked.
+
+## Phase 17: Day numbers in the day log and the Excel report (v0.19) - requested 2026-12-06
+
+How much came in and how much got finished each day.
+- **Day log** (end of day): one more line, e.g.
+  `Opened today: 3 quests, 5 tasks.  Closed today: 2 quests, 7 tasks.  Cancelled: 1 quest.`
+- **Excel report:** a small "Today" box on the Summary sheet with the same numbers, and the same
+  for the last 7 days next to it, so a supervisor sees the trend.
+- Counted once when the log is written or the report is saved (never on every click), so
+  nothing gets slower.
+- Uses the quest dates that already exist and the task dates from Phase 16.
+
+## Phase 18: Notes area (v0.20) - requested 2026-12-06, design talk first
+
+The notes box on a quest isn't enough: the owner wants one place to write notes during the
+day and link them to quests and tasks. Before building, a short talk about how the owner
+takes notes today (meetings, phone calls, shop days) and what a good notes area would look
+like. Rule from the guardrails: notes only grow, so they go in **their own file**, not
+quests.json. A possible later step: the AI tidies the notes (see "Ideas parked").
+
+## Phase 19: Calendar view (v0.21) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -1145,11 +1203,11 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 17: Milestones and a milestone timeline (v0.19)
+## Phase 20: Milestones and a milestone timeline (v0.22)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v8 (`milestone: false`), upgraded
-  automatically like before, with a `.v7.bak` copy.
+  cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
+  automatically like before, with a `.v8.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
@@ -1163,7 +1221,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 18 (final): Standalone .exe (v1.0)
+## Phase 21 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
@@ -1188,7 +1246,7 @@ This would add double-click start **without Spyder**.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
-## Phase 19 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
+## Phase 22 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
 
 **⚠ Needs internet or a network**, which the offline work PC doesn't have. It would only work on
 the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:
@@ -1219,6 +1277,27 @@ the cloud folder are out.
 
 **Cost:** a small module (`phone.py`, plus `qr.py` for option 1), less than a full phase. No
 slowdown: it only runs when you ask for it. No data format change.
+
+## Ideas parked
+
+### Hand quests to the work PC's AI (talked about 2026-12-06, parked by the owner)
+
+The offline work PC has two AIs: a chat AI (text in, text out) and "AI code", a VS Code
+extension that can read and write files in a folder you give it. Questline can't talk to
+either directly; the link would go through files or copy and paste.
+
+What the owner would hand over: tidying BOMs and bolt lists, checking whether items are
+published / ready to order, pointing out likely mistakes and tests that should change, and
+filling blank cells with suggestions.
+
+Ideas so far:
+- **Test the AI first, before building anything:** a ready-to-paste instruction for AI code,
+  tried on a *copy* of one bolt list.
+- The AI never changes the original file: it saves a copy and colours what it changed
+  (e.g. yellow = filled in, red = looks wrong).
+- Later, in Questline: "Hand to AI" on a quest writes a work order (title, notes, tasks, files,
+  what should come back) into a folder AI code can see; the result is linked back to the quest.
+- Related wish from the same talk: **a better place for notes**. Now Phase 18.
 
 ## Size and speed precautions (added 2026-11-29)
 
