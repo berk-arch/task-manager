@@ -41,7 +41,8 @@ def find(store, text, limit=LIMIT):
             where, snip = ("task", _snippet(task, first)) if task else ("notes", "")
         hits.append({"id": q["id"], "title": title, "chapter": names.get(q["chapter"], ""),
                      "where": where, "snippet": snip, "done": q["done"],
-                     "_sort": (q["done"], where != "title", order.get(q["chapter"], 99),
+                     "cancelled": bool(q.get("cancelled")),
+                     "_sort": (bool(q["done"] or q.get("cancelled")), where != "title", order.get(q["chapter"], 99),
                                q["y"], q["x"])})
     hits.sort(key=lambda h: h["_sort"])
     for h in hits:

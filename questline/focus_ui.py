@@ -147,7 +147,7 @@ class FocusDialog(QDialog):
     # ---- quests
     def offered(self, qid):
         """Only quests you can work on today: not done and not locked by unfinished ones."""
-        return not self.store.quests[qid]["done"] and self.store.status(qid) != "locked"
+        return self.store.status(qid) == "available"       # not done, cancelled or locked
 
     def fill(self):
         st = self.store

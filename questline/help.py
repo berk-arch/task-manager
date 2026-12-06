@@ -61,6 +61,11 @@ SHORTCUTS = [
         ("Right-click", "Actions for a quest, a line, or empty space. The quest menu is grouped: "
                         "complete, then the settings (deadline, reminder, importance, category, "
                         "Mark as), then Add quest / Links / Move to chapter, then copy and delete"),
+        ("Right-click → Cancel quest...", "The quest is no longer needed: it stays on the map, "
+                                          "grey and crossed out, with its side quests. Quests "
+                                          "waiting for it unlock; it leaves progress, the mini "
+                                          "window and focus. Right-click → Restore quest brings "
+                                          "it back. Highlight box → Cancelled finds them"),
     ]),
     ("Quest panel (right side)", [
         ("Quest name", "Wraps onto up to 3 lines.  Enter or clicking elsewhere saves; Esc undoes "

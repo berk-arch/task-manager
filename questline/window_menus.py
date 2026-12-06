@@ -7,7 +7,8 @@ from PySide6.QtWidgets import QMenu, QInputDialog
 
 from .config import GRID, IMPORTANCE
 from .theme import swatch
-from .map_items import QuestNode, Edge
+from .map_items import QuestNode, Edge, MARK
+from .store import closed
 from .icons import link_icon
 from . import links_ui
 from .links_ui import WAITS, BLOCKS
@@ -65,7 +66,9 @@ class MenuMixin:
     def quest_menu(self, menu, add, qid):
         st = self.store
         q = st.quests[qid]
-        if q["done"]:
+        if q["cancelled"]:
+            add("Restore quest", lambda: self.restore_cancelled([qid]))
+        elif q["done"]:
             add("Reopen quest\tSpace", lambda: self.set_done(qid, False))
         elif st.status(qid) != "locked":
             add("Mark complete\tSpace", lambda: self.set_done(qid, True))
@@ -117,6 +120,8 @@ class MenuMixin:
         add("Cut\tCtrl+X", lambda: self.cut_selected([qid]))
         add("Duplicate\tCtrl+D", lambda: self.duplicate_selected([qid]))
         menu.addSeparator()
+        if not closed(q):
+            add("Cancel quest...", lambda: self.cancel([qid]))
         add("Delete quest\tDel", lambda: self.delete_quest(qid))
 
     def bulk_menu(self, menu, add):
@@ -125,8 +130,8 @@ class MenuMixin:
         qs = [st.quests[i] for i in ids]
         head = menu.addAction("%d quests selected" % len(ids))
         head.setEnabled(False)
-        if not all(q["done"] for q in qs):
-            add("Complete all\tSpace", lambda: self.complete_or_reopen([i for i in ids if not st.quests[i]["done"]]))
+        if not all(closed(q) for q in qs):
+            add("Complete all\tSpace", lambda: self.complete_or_reopen([i for i in ids if not closed(st.quests[i])]))
         if any(q["done"] for q in qs):
             add("Reopen all", lambda: self.set_all(lambda i: st.set_done(i, False), ids))
         menu.addSeparator()
@@ -165,6 +170,12 @@ class MenuMixin:
         add("Cut\tCtrl+X", lambda: self.cut_selected(ids))
         add("Duplicate\tCtrl+D", lambda: self.duplicate_selected(ids))
         menu.addSeparator()
+        n_open = sum(1 for q in qs if not closed(q))
+        if n_open:
+            add("Cancel %d quest%s..." % (n_open, "" if n_open == 1 else "s"), lambda: self.cancel(ids))
+        n_can = sum(1 for q in qs if q["cancelled"])
+        if n_can:
+            add("Restore %d cancelled" % n_can, lambda: self.restore_cancelled(ids))
         add("Delete %d quests\tDel" % len(ids), lambda: self.delete_many(ids))
 
     def category_menu(self, menu, add, ids):
@@ -197,7 +208,7 @@ class MenuMixin:
         """'○ Title · Chapter' for menus and the panel (the chapter only if it is another one)."""
         st = self.store
         o = st.quests[other]
-        mark = "✓" if o["done"] else "○"
+        mark = MARK.get(st.status(other), "○")
         text = "%s  %s" % (mark, o["title"])
         if o["chapter"] != here_cid:
             text += "   · " + st.chapter_name(other)

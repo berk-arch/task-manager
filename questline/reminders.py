@@ -57,7 +57,7 @@ def pending(store, now, cfg):
     morning = _t(cfg.get("morning_time"), "09:00")
     before = int(cfg.get("remind_before_min", 60) or 0)
     for qid, q in store.quests.items():
-        if q["done"]:
+        if q["done"] or q.get("cancelled"):
             continue
         at = parse_stamp(q["remind_at"])
         if at is not None and at <= now:

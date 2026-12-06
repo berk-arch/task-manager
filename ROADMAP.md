@@ -184,7 +184,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
 | 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
 | 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
-| 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (requested 2026-12-06) | Top | v0.18 |
+| 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
 | 17 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (requested 2026-12-06) | High | v0.19 |
 | 18 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.20 |
 | 19 | Calendar view | Low | v0.21 |
@@ -1136,7 +1136,7 @@ End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray i
 - **Still to check on the work PC:** the shortcuts in Spyder (Enter, F2, Ctrl+F, Ctrl+0,
   Ctrl+Shift+S) and that the backup folder picker opens.
 
-## Phase 16: Cancel a quest, and task dates (v0.18, format v8) - requested 2026-12-06
+## Phase 16: Cancel a quest, and task dates (v0.18, format v8) - done
 
 Some quests stop mattering: the project changed, someone else did it, it was dropped.
 Today the only choices are "done" (not true) or delete (the history is lost).
@@ -1170,6 +1170,19 @@ empty dates, so the task numbers in Phase 17 count from the upgrade day on. It g
 phase so the dates start being collected as early as possible.
 - Shown as a tooltip on the task row ("Added 3 Dec, ticked 5 Dec 14:20").
 - Copy, paste, duplicate and templates give the new tasks today's date, not ticked.
+
+**What was built (2026-12-07):**
+- Everything in the list above. Also: Space on a cancelled quest only says how to restore it;
+  the quest panel's big button becomes **Restore quest**; the panel's top line shows
+  "CANCELLED 07.12 · why" (full reason in its tooltip); links to a cancelled quest show ✗.
+- A cancelled card keeps a grey outline even for side quests, and its category stripe is dimmed.
+  The arrow leaving it is a faint dotted line (it no longer blocks anything).
+- The day log lists a quest before its side quests under "Cancelled today".
+- The Excel Summary's new "Cancelled, last 30 days" box is column H, next to "Done".
+- F1 help: "Right-click → Cancel quest..." in the Map section; Parts page: "Cancelled card".
+- Speed (2,000 quests): one whole change 242 ms, under the 300 ms limit.
+- **Still to check on the work PC:** the upgrade of your real quests file (a `.v7.bak` copy is
+  made first), and the new Summary box in real Excel.
 
 ## Phase 17: Day numbers in the day log and the Excel report (v0.19) - requested 2026-12-06
 

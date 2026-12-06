@@ -112,7 +112,9 @@ class TestStoreEditing(unittest.TestCase):
         self.assertEqual((nlone["kind"], nlone["deps"]), ("main", []))   # parent not copied
         self.assertFalse(na["done"])
         self.assertEqual(na["done_at"], "")
-        self.assertEqual(na["subtasks"], [{"text": "t1", "done": False}])
+        self.assertEqual([(t["text"], t["done"], t["done_at"]) for t in na["subtasks"]],
+                         [("t1", False, "")])
+        self.assertTrue(na["subtasks"][0]["added"])          # the copy is a new task (v8)
         self.assertEqual(nb["jira_url"], "https://jira.example/B-1")
         self.assertEqual({q["chapter"] for q in (na, nb, nside, nlone)}, {self.ch2})
         self.assertEqual((min(s.quests[i]["x"] for i in new), min(s.quests[i]["y"] for i in new)),

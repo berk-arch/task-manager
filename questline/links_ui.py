@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineE
 from .theme import PANEL, MUTED, TEAL, TEXT
 
 WAITS, BLOCKS = "waits", "blocks"
-STATE_TEXT = {"done": "Done", "available": "Open", "locked": "Locked"}
+STATE_TEXT = {"done": "Done", "available": "Open", "locked": "Locked", "cancelled": "Cancelled"}
 
 
 def picker_choices(store, ids, mode, cur=None):

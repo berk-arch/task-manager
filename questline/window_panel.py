@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushB
                                QCheckBox)
 
 from .config import IMPORTANCE
-from .store import valid_url
+from .store import valid_url, new_task, set_task_done
 from .theme import (PANEL, MUTED, BLUE, AMBER, RED, STATUS_STYLE, DUE_TEXT_COLOR, IMPORTANCE_STYLE,
                     swatch)
 from .icons import TrashButton, bell_icon, link_icon
@@ -209,10 +209,19 @@ class PanelMixin:
         st = self.store.status(q["id"])
         col = STATUS_STYLE[st][1]
         label = STATUS_STYLE[st][2].upper() + ("  ·  SIDE QUEST" if q["kind"] == "side" else "")
-        if q["waiting"] and not q["done"]:
+        if q["waiting"] and st not in ("done", "cancelled"):
             label += "  ·  WAITING"
             col = BLUE
+        tip = ""
+        if st == "cancelled":
+            label = label.replace("CANCELLED", "CANCELLED " + q["cancelled"][8:10] + "."
+                                  + q["cancelled"][5:7])
+            note = q["cancel_note"]
+            if note:
+                label += "  ·  " + (note if len(note) <= 26 else note[:24] + "…")
+                tip = "Why: " + note
         self.tag.setText(label)
+        self.tag.setToolTip(tip)
         self.tag.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % col)
         self.title_edit.setText(q["title"])
         if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
@@ -252,8 +261,9 @@ class PanelMixin:
             self.sub_list.currentRow() if same_quest else -1)
         self._task_row = None
         self.sub_list.set_tasks(q["subtasks"], keep)
-        self.btn_complete.setText("Reopen quest" if q["done"] else "Complete quest")
-        self.btn_complete.setEnabled(q["done"] or st != "locked")
+        self.btn_complete.setText("Restore quest" if st == "cancelled" else
+                                  "Reopen quest" if q["done"] else "Complete quest")
+        self.btn_complete.setEnabled(st in ("done", "cancelled") or st != "locked")
         self._loading = False
 
     def refresh_remind_button(self, q):
@@ -313,10 +323,10 @@ class PanelMixin:
         jump = QPushButton()
         jump.setObjectName("linkJump")
         o = st.quests[other]
-        jump.setProperty("done", bool(o["done"]))
+        jump.setProperty("done", bool(o["done"] or o["cancelled"]))
         jump.setText(jump.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, 220))
         jump.setToolTip("%s\n%s · %s\nClick to go there" % (
-            o["title"], st.chapter_name(other), "done" if o["done"] else STATUS_STYLE[st.status(other)][2]))
+            o["title"], st.chapter_name(other), STATUS_STYLE[st.status(other)][2].lower()))
         jump.clicked.connect(lambda: self.open_quest(other))
         x = QPushButton("✕")
         x.setObjectName("linkX")
@@ -489,7 +499,9 @@ class PanelMixin:
 
     def toggle_complete(self):
         q = self.current_quest()
-        if q:
+        if q and q["cancelled"]:
+            self.restore_cancelled([q["id"]])
+        elif q:
             self.set_done(q["id"], not q["done"])
 
     def refresh_multi(self):
@@ -571,7 +583,7 @@ class PanelMixin:
         q = self.current_quest()
         t = self.sub_add.text().strip()
         if q and t:
-            q["subtasks"].append({"text": t, "done": False})
+            q["subtasks"].append(new_task(t))
             self.sub_add.clear()
             self.schedule_refresh()
 
@@ -583,7 +595,7 @@ class PanelMixin:
     def on_task_toggled(self, row, done):
         q = self.current_quest()
         if q and 0 <= row < len(q["subtasks"]):
-            q["subtasks"][row]["done"] = bool(done)
+            set_task_done(q["subtasks"][row], done)
             self.task_changed(row)
 
     def on_task_renamed(self, row, text):

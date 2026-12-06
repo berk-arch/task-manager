@@ -474,7 +474,7 @@ class MiniWindow(QWidget):
     def refresh_focus(self, done, total):
         """Focus tab: today's picks in the order picked; finished ones stay, ticked and dimmed."""
         st = self.store
-        ids = st.focus_ids()
+        ids = [qid for qid in st.focus_ids() if not st.quests[qid]["cancelled"]]
         open_ = [qid for qid in ids if not st.quests[qid]["done"]]
         items = [(qid, False) for qid in open_] + [(qid, True) for qid in ids if st.quests[qid]["done"]]
         self.count.setText("Focus: %d of %d done" % (done, total) if total else "No focus yet")
@@ -537,7 +537,7 @@ class MiniWindow(QWidget):
 
     def complete(self, qid):
         q = self.store.quests.get(qid)
-        if q is None or q["done"]:
+        if q is None or q["done"] or q["cancelled"]:
             self.refresh()
             return
         self.main.set_done(qid, True)

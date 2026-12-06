@@ -69,6 +69,14 @@ def now_iso():
     return datetime.datetime.now().replace(microsecond=0).isoformat()
 
 
+def _stamp(s):
+    """An ISO date-time string (created / done_at / cancelled) -> datetime, or None."""
+    try:
+        return datetime.datetime.fromisoformat(s) if s else None
+    except (TypeError, ValueError):
+        return None
+
+
 def default_categories():
     return [{"name": n, "color": c} for n, c in DEFAULT_CATEGORIES]
 
@@ -93,7 +101,28 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "jira": False,              # this quest is also a Jira task           (format v5)
     "jira_url": "",             # its web address (http/https) or ""       (format v5)
     "remind_at": "",            # "YYYY-MM-DDTHH:MM" or "": a reminder you set   (format v6)
+    "cancelled": "",            # when it was cancelled (like done_at), "" = not   (format v8)
+    "cancel_note": "",          # why (optional, one line)                        (format v8)
 }
+TASK_DEFAULTS = {"text": "", "done": False,
+                 "added": "",               # when the task was added   (format v8; "" = before)
+                 "done_at": ""}             # when it was ticked, "" = not ticked
+
+
+def new_task(text, done=False):
+    """A task (row in a quest's task list) added now."""
+    return {"text": text, "done": bool(done), "added": now_iso(),
+            "done_at": now_iso() if done else ""}
+
+
+def set_task_done(task, done):
+    task["done"] = bool(done)
+    task["done_at"] = now_iso() if done else ""
+
+
+def closed(q):
+    """Done or cancelled: out of the way (doesn't block, isn't open)."""
+    return bool(q["done"] or q.get("cancelled"))
 REMINDED_KEEP_DAYS = 45         # fired-reminder records older than this are forgotten
 
 
@@ -127,6 +156,7 @@ def migrate(data):
     # v3 -> v4: due / due_time / importance.  v4 -> v5: jira / jira_url.
     # v5 -> v6: remind_at per quest, plus "reminded" (which reminders have already been shown).
     # v6 -> v7: "focus" (today's focus list + arrival time) and "daily" (what was asked today).
+    # v7 -> v8: cancelled / cancel_note per quest; tasks get added / done_at.
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -165,6 +195,26 @@ def migrate(data):
         q["jira_url"] = url if valid_url(url) else ""
         if parse_stamp(q["remind_at"]) is None:
             q["remind_at"] = ""
+        for k in ("cancelled", "cancel_note"):
+            if not isinstance(q[k], str):
+                q[k] = ""
+        if q["done"]:
+            q["cancelled"] = q["cancel_note"] = ""      # never both
+        elif not q["cancelled"]:
+            q["cancel_note"] = ""
+        tasks = []
+        for t in q["subtasks"] if isinstance(q["subtasks"], list) else []:
+            if isinstance(t, str):
+                t = {"text": t}
+            if not isinstance(t, dict):
+                continue
+            for k, v in TASK_DEFAULTS.items():
+                if not isinstance(t.get(k), type(v)):
+                    t[k] = bool(t[k]) if k == "done" and k in t else v
+            if not t["done"]:
+                t["done_at"] = ""
+            tasks.append(t)
+        q["subtasks"] = tasks
         quests[q["id"]] = q
     for q in quests.values():           # drop links to quests that no longer exist
         deps = []
@@ -388,7 +438,7 @@ class Store:
         d = self.add_quest("start", "Finish the tour", 400, 120, [b, c])
         self.add_quest("start", "Optional: add a side quest", 200, 320, [c], kind="side")
         self.quests[a]["desc"] = "Right-click any quest to add next quests, sub-quests or side quests."
-        self.quests[a]["subtasks"] = [{"text": "Open the right-click menu", "done": False}]
+        self.quests[a]["subtasks"] = [new_task("Open the right-click menu")]
         self.quests[d]["desc"] = "Complete the quests on the left to unlock this one."
 
     # ---- queries
@@ -408,7 +458,8 @@ class Store:
         return [q for q in self.quests.values() if q["chapter"] == cid]
 
     def progress(self, cid):
-        qs = self.chapter_quests(cid)
+        """(done, total) of a chapter; cancelled quests are left out of both."""
+        qs = [q for q in self.chapter_quests(cid) if not q["cancelled"]]
         return sum(1 for q in qs if q["done"]), len(qs)
 
     def overall_progress(self):
@@ -430,6 +481,8 @@ class Store:
         q = self.quests[qid]
         if q["done"]:
             return "done"
+        if q["cancelled"]:
+            return "cancelled"
         seen = (_seen or set()) | {qid}
         if q["kind"] == "side":
             parent = self.quests.get(q["deps"][0]) if q["deps"] else None
@@ -440,7 +493,7 @@ class Store:
             return "locked" if self.status(parent["id"], seen) == "locked" else "available"
         for d in q["deps"]:
             dq = self.quests.get(d)
-            if dq and dq["kind"] != "side" and not dq["done"]:
+            if dq and dq["kind"] != "side" and not closed(dq):     # cancelled ones unlock too
                 return "locked"
         return "available"
 
@@ -720,9 +773,9 @@ class Store:
         return (d - now.date()).days
 
     def due_state(self, qid, now=None):
-        """'none' (no deadline or done) | 'overdue' | 'today' | 'soon' | 'later'."""
+        """'none' (no deadline, done or cancelled) | 'overdue' | 'today' | 'soon' | 'later'."""
         q = self.quests[qid]
-        if q["done"]:
+        if closed(q):
             return "none"
         now = now or datetime.datetime.now()
         delta = self.days_left(qid, now)
@@ -743,7 +796,7 @@ class Store:
             return ""
         now = now or datetime.datetime.now()
         delta = (d - now.date()).days
-        if not q["done"] and delta < 0:
+        if not closed(q) and delta < 0:
             return "%d day%s late" % (-delta, "" if delta == -1 else "s")
         text = nice_date(d, now.date())
         if q["due_time"]:
@@ -760,7 +813,7 @@ class Store:
         when = "%s %d %s %d" % (DAY_ABBR[d.weekday()], d.day, MONTH_ABBR[d.month - 1], d.year)
         if q["due_time"]:
             when += ", " + q["due_time"]
-        if q["done"]:
+        if closed(q):
             return "Due " + when
         state, delta = self.due_state(qid, now), (d - now.date()).days
         if state == "overdue":
@@ -790,7 +843,7 @@ class Store:
         """What to do next, for the mini window: every quest that is not done and not
         locked (all chapters, Inbox included), most urgent first."""
         ids = [qid for qid, q in self.quests.items()
-               if not q["done"] and self.status(qid) != "locked"]
+               if not closed(q) and self.status(qid) != "locked"]
         return sorted(ids, key=lambda qid: self.urgency_key(qid, now))
 
     def done_today(self, now=None):
@@ -818,7 +871,7 @@ class Store:
         f, day = self.focus, today.isoformat()
         if f["date"] >= day:
             return False
-        open_ = lambda ids: [q for q in ids if q in self.quests and not self.quests[q]["done"]]
+        open_ = lambda ids: [q for q in ids if q in self.quests and not closed(self.quests[q])]
         carry = open_(f["ids"]) if f["ids"] else open_(f["carry"])
         self.focus = {"date": day, "ids": [], "arrived": "", "carry": carry}
         return True
@@ -852,6 +905,41 @@ class Store:
         q = self.quests[qid]
         q["done"] = bool(done)
         q["done_at"] = now_iso() if done else ""
+        if done:
+            q["cancelled"] = q["cancel_note"] = ""
+
+    # ---- cancel (Phase 16)
+    def cancel_quests(self, ids, note="", when=None):
+        """Cancel these open quests and their side quests: kept, but out of the way (they
+        don't block, aren't counted, never overdue; the reminder is switched off and they
+        leave today's focus list). Returns the ids that were cancelled."""
+        when = when or now_iso()
+        note = " ".join((note or "").split())
+        out = []
+        for qid in ids:
+            if qid not in self.quests:
+                continue
+            for c in [qid] + sorted(self.side_tree(qid)):
+                q = self.quests[c]
+                if closed(q) or c in out:
+                    continue
+                q["cancelled"], q["cancel_note"], q["remind_at"] = when, note, ""
+                out.append(c)
+        self.focus["ids"] = [q for q in self.focus["ids"] if q not in out]
+        return out
+
+    def restore_quests(self, ids):
+        """Bring cancelled quests (and their cancelled side quests) back as open quests."""
+        out = []
+        for qid in ids:
+            if qid not in self.quests:
+                continue
+            for c in [qid] + sorted(self.side_tree(qid)):
+                q = self.quests[c]
+                if q["cancelled"] and c not in out:
+                    q["cancelled"] = q["cancel_note"] = ""
+                    out.append(c)
+        return out
 
     def delete_quest(self, qid):
         if qid not in self.quests:
@@ -899,7 +987,8 @@ class Store:
             q.update({"id": ids[src["id"]], "chapter": cid, "deps": deps,
                       "x": int(x + src["x"] - x0), "y": int(y + src["y"] - y0),
                       "done": False, "done_at": "", "created": now_iso(),
-                      "subtasks": [{"text": s["text"], "done": False} for s in src["subtasks"]]})
+                      "cancelled": "", "cancel_note": "",
+                      "subtasks": [new_task(s["text"]) for s in src["subtasks"]]})
             self.quests[q["id"]] = q
             out.append(q["id"])
         return out
@@ -907,7 +996,7 @@ class Store:
     def complete_many(self, ids):
         """Complete these quests, in dependency order, so finishing one can unlock the next
         within the same group. Returns the ids that stayed locked."""
-        todo = [i for i in ids if i in self.quests and not self.quests[i]["done"]]
+        todo = [i for i in ids if i in self.quests and not closed(self.quests[i])]
         progress = True
         while todo and progress:
             progress = False
@@ -1015,7 +1104,7 @@ class Store:
             q.update({"id": qid, "chapter": cid, "title": t["title"], "kind": kind, "x": x, "y": y,
                       "deps": deps, "category": cat, "created": now_iso(),
                       "desc": t.get("desc", ""), "importance": t.get("importance", DEFAULT_IMPORTANCE),
-                      "subtasks": [{"text": s, "done": False} for s in t.get("tasks", [])]})
+                      "subtasks": [new_task(s) for s in t.get("tasks", [])]})
             if "due_in" in t:
                 q["due"] = (today + datetime.timedelta(days=t["due_in"])).isoformat()
             if t.get("waiting_on"):

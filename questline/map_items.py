@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPat
 from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
 from .icons import draw_bell, draw_link
-from .theme import (BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
+from .theme import (CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
 PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
@@ -25,6 +25,7 @@ BOTTOM_Y, BOTTOM_H = 47, 14
 TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows a third line
 
 _fit_cache = {}
+MARK = {"done": "✓", "cancelled": "✗"}     # in link lists: done / cancelled / open (○)
 
 
 def fit_card_title(title, jira=False):
@@ -44,7 +45,7 @@ def card_fill(status, waiting, due_state):
     locked ones get a dimmed tint."""
     fill = WAIT_FILL if waiting else STATUS_STYLE[status][0]
     tint = DUE_TINT.get(due_state)
-    if status == "done" or tint is None:
+    if status in ("done", "cancelled") or tint is None:
         return fill
     return blend(STATUS_STYLE["locked"][0], tint, 0.55) if status == "locked" else tint
 
@@ -63,7 +64,7 @@ def card_key(store, q, links):
     """Everything a card shows, in one comparable value: if it is the same as last time, the
     card can stay as it is. `links` = store.outside_links(q["id"])."""
     st = store
-    other = tuple((o, st.quests[o]["done"], st.quests[o]["title"], st.chapter_name(o))
+    other = tuple((o, st.status(o), st.quests[o]["title"], st.chapter_name(o))
                   for o in links[0] + links[1])
     return (json.dumps(q, sort_keys=True, default=str), st.status(q["id"]),
             st.cat_color(q.get("category", "")), st.reminder_waiting(q["id"]), other)
@@ -99,7 +100,8 @@ class QuestNode(QGraphicsItem):
         self.status = store.status(qid)
         self.cat_name = q.get("category", "")
         self.cat_color = store.cat_color(self.cat_name) if self.cat_name else None
-        self.waiting = bool(q.get("waiting")) and not q["done"]
+        self.waiting = bool(q.get("waiting")) and self.status not in ("done", "cancelled")
+        self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
@@ -148,6 +150,10 @@ class QuestNode(QGraphicsItem):
         self.remind_label = (st.short_stamp(st.quests[qid]["remind_at"], now)
                              if st.reminder_waiting(qid) else "")
         tip = [self.title, STATUS_STYLE[self.status][2] + (" (side quest)" if self.kind == "side" else "")]
+        if self.status == "cancelled":
+            tip.append("Cancelled %s%s   (right-click → Restore quest)" % (
+                st.long_stamp(st.quests[qid]["cancelled"][:16]),
+                (": " + self.cancel_note) if self.cancel_note else ""))
         if st.quests[qid]["due"]:
             tip.append(st.due_long(qid, now))
         if self.at_risk:
@@ -169,7 +175,7 @@ class QuestNode(QGraphicsItem):
                 tip.append(head)
                 for o in ids:
                     oq = st.quests[o]
-                    tip.append("   %s %s  · %s" % ("✓" if oq["done"] else "○", oq["title"],
+                    tip.append("   %s %s  · %s" % (MARK.get(st.status(o), "○"), oq["title"],
                                                    st.chapter_name(o)))
         if self.out_waits or self.out_blocks:
             tip.append("(click the link badge to go there)")
@@ -299,7 +305,7 @@ class QuestNode(QGraphicsItem):
         if self.waiting:
             border = BLUE
             label = ("Waiting on " + self.waiting_on) if self.waiting_on else "Waiting for input"
-        elif self.kind == "side" and self.status != "locked":
+        elif self.kind == "side" and self.status not in ("locked", "cancelled"):
             border = SIDE
         t = self.hover_t
         g = HOVER_GROW * t              # painted grow only; dots and hit areas don't move
@@ -325,7 +331,7 @@ class QuestNode(QGraphicsItem):
             clip.addRoundedRect(r, 10, 10)
             p.setClipPath(clip)
             c = QColor(self.cat_color)
-            c.setAlpha(120 if self.status == "locked" else 255)
+            c.setAlpha(120 if self.status == "locked" else 70 if self.status == "cancelled" else 255)
             p.fillRect(QRectF(r.left(), r.top(), 6, r.height()), c)
             p.restore()
 
@@ -339,7 +345,12 @@ class QuestNode(QGraphicsItem):
         # ---- title: up to 3 lines, font shrinks to fit (layout computed once in __init__)
         font = self.title_fit[0]
         p.setFont(font)
-        if self.status == "locked":
+        if self.status == "cancelled":
+            font = QFont(font)
+            font.setStrikeOut(True)
+            p.setFont(font)
+            p.setPen(QColor(CANCEL_TITLE))
+        elif self.status == "locked":
             p.setPen(QColor("#8d98a6"))
         else:
             p.setPen(QColor(LOW_TITLE if self.importance == 0 and self.status != "done" else TEXT))
@@ -395,7 +406,9 @@ class QuestNode(QGraphicsItem):
             p.setPen(QColor(MUTED))
             p.drawText(row, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, counter)
 
-        if self.due_label:
+        if self.status == "cancelled":
+            self.paint_cancel_badge(p, r)
+        elif self.due_label:
             self.paint_due_badge(p, r)
         if self.remind_label:               # small bell on the top edge, left: a reminder is set
             box = QRectF(r.left() + 12, r.top() - 8, 18, 14)
@@ -417,6 +430,20 @@ class QuestNode(QGraphicsItem):
             p.drawText(QRectF(box.left() + 16, box.top(), box.width() - 18, box.height()),
                        Qt.AlignmentFlag.AlignCenter, str(self.link_count()))
         self.paint_ports(p, border)
+
+    def paint_cancel_badge(self, p, r):
+        """"Cancelled" pill on the top edge, right side (where the deadline badge would be)."""
+        f = QFont("Segoe UI")
+        f.setPointSizeF(7.5)
+        f.setBold(True)
+        w = QFontMetrics(f).horizontalAdvance("Cancelled") + 14
+        box = QRectF(r.right() - 10 - w, r.top() - 10, w, 16)
+        p.setPen(QPen(QColor("#5b6472"), 1.2))
+        p.setBrush(QColor(BG))
+        p.drawRoundedRect(box, 8, 8)
+        p.setFont(f)
+        p.setPen(QColor("#9aa3af"))
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, "Cancelled")
 
     def paint_due_badge(self, p, r):
         """Deadline pill sitting on the top edge, right side."""
@@ -498,6 +525,8 @@ class Edge(QGraphicsPathItem):
             pen = QPen(QColor(SIDE), 1.8, Qt.PenStyle.DotLine)
         elif src.status == "done":
             pen = QPen(QColor(TEAL), 2.5)
+        elif src.status == "cancelled":                 # no longer blocks: faint grey
+            pen = QPen(QColor("#3f4752"), 1.6, Qt.PenStyle.DotLine)
         else:
             pen = QPen(QColor("#5a6676"), 2, Qt.PenStyle.DashLine)
         self.setPen(pen)

@@ -54,11 +54,13 @@ class SearchWindow(QDialog):
         hits = find(self.main.store, text)
         for h in hits:
             line = "%s%s   ·   %s" % ("✓ " if h["done"] else "", h["title"], h["chapter"])
+            if h["cancelled"]:
+                line = "✗ %s   ·   %s   (cancelled)" % (h["title"], h["chapter"])
             if h["snippet"]:
                 line += "\n      " + WHERE[h["where"]] + h["snippet"]
             it = QListWidgetItem(line)
             it.setData(Qt.ItemDataRole.UserRole, h["id"])
-            if h["done"]:
+            if h["done"] or h["cancelled"]:
                 it.setForeground(QColor(MUTED))
             self.list.addItem(it)
         if hits:

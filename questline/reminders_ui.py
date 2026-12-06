@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabe
 
 from .dialogs import TimeBox, ask_reminder
 from .reminders import snooze_choices, BEFORE_CHOICES
-from .store import parse_time
+from .store import parse_time, closed
 from .theme import PANEL, CARD, RED, BORDER, TEXT
 
 
@@ -87,10 +87,10 @@ class ReminderWindow(QWidget):
         for i in self.items:
             if i["kind"] == "quest":
                 q = st.quests.get(i["qid"])
-                if q is None or q["done"]:
+                if q is None or closed(q):
                     continue
             else:
-                i["qids"] = [x for x in i["qids"] if x in st.quests and not st.quests[x]["done"]]
+                i["qids"] = [x for x in i["qids"] if x in st.quests and not closed(st.quests[x])]
                 if not i["qids"]:
                     continue
             out.append(i)

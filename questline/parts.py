@@ -48,6 +48,8 @@ PARTS = [
     ("map", "done_card", "Done card", "Teal."),
     ("map", "overdue_card", "Overdue card", "Red tint (amber = today, gold = soon)."),
     ("map", "dots", "Dots", "Appear when you point at a card; drag them to link quests."),
+    ("map", "cancelled_card", "Cancelled card",
+     "Grey, title crossed out, “Cancelled” pill. Right-click → Restore quest."),
     # ---- quest panel
     ("panel", "status_tag", "Status tag", "AVAILABLE, LOCKED, DONE, WAITING..."),
     ("panel", "title_box", "Title box", "The quest's name. Enter saves."),

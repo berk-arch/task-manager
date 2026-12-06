@@ -192,6 +192,20 @@ def closed_on(quests, day):
     return [qid for _, qid in out]
 
 
+def cancelled_on(quests, day):
+    """Quests cancelled on `day`, oldest first (Phase 16)."""
+    out = []
+    for qid, q in quests.items():
+        try:
+            t = datetime.datetime.fromisoformat(q.get("cancelled") or "")
+        except (TypeError, ValueError):
+            continue
+        if t.date() == day:
+            out.append((t, q.get("kind") == "side", qid))       # a quest before its side quests
+    out.sort()
+    return [qid for _t, _side, qid in out]
+
+
 def build_entry(day, quests, focus_ids, arrived="", answered=False, mood="", note="",
                 overtime="", feel=""):
     """The day's log entry as text (no trailing newline)."""
@@ -224,6 +238,14 @@ def build_entry(day, quests, focus_ids, arrived="", answered=False, mood="", not
             lines.append("    %s %s" % ("[focus]" if qid in fset else "       ", title))
     else:
         lines.append("  Closed today: nothing")
+    gone = cancelled_on(quests, day)
+    if gone:
+        lines.append("  Cancelled today:")
+        for qid in gone:
+            q = quests[qid]
+            why = " ".join(str(q.get("cancel_note", "")).split())
+            lines.append("            %s%s" % (" ".join(str(q.get("title", "")).split()),
+                                              "  (%s)" % why if why else ""))
     return "\n".join(lines)
 
 

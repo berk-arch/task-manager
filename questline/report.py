@@ -15,6 +15,7 @@ import importlib.util
 from urllib.parse import urlsplit
 
 from .config import IMPORTANCE
+from .store import closed
 
 FILE_PATTERN = "Open quests %s.xlsx"          # % date, YYYY-MM-DD
 DONE_DAYS = 30
@@ -109,9 +110,17 @@ def collect(store, skip=(), now=None):
     def in_report(q):
         return q["chapter"] in order
 
-    open_rows, done_rows = [], []
+    open_rows, done_rows, cancelled30 = [], [], 0
     for qid, q in store.quests.items():
         if not in_report(q):
+            continue
+        if q.get("cancelled"):                  # Phase 16: not open; only counted
+            try:
+                when = datetime.datetime.fromisoformat(q["cancelled"]).date()
+            except ValueError:
+                when = None
+            if when is not None and when >= since:
+                cancelled30 += 1
             continue
         if q["done"]:
             d = _done_on(q)
@@ -144,7 +153,7 @@ def collect(store, skip=(), now=None):
               "overdue": sum(1 for r in open_rows if r["state"] == "overdue"),
               "week": sum(c["week"] for c in per_chapter),
               "waiting": sum(1 for r in open_rows if r["waiting"]),
-              "done30": len(done_rows)}
+              "done30": len(done_rows), "cancelled30": cancelled30}
     return {"today": today, "open": open_rows, "done": done_rows,
             "chapters": per_chapter, "totals": totals}
 
@@ -161,7 +170,7 @@ def _open_row(store, qid, now):
         else:
             deps = store.waits_for(qid)
         blocked = [store.quests[d]["title"] for d in deps
-                   if d in store.quests and not store.quests[d]["done"]]
+                   if d in store.quests and not closed(store.quests[d])]
         if not blocked:
             blocked = ["an unfinished quest"]
     parts = []
@@ -291,7 +300,8 @@ def write_xlsx(path, data, name=""):
             ("Overdue", t["overdue"], RED_BG, RED_FG),
             ("Due this week", t["week"], AMB_BG, AMB_FG),
             ("Waiting on others", t["waiting"], BLUE_BG, BLUE_FG),
-            ("Done, last 30 days", t["done30"], TEAL_BG, TEAL_FG)]
+            ("Done, last 30 days", t["done30"], TEAL_BG, TEAL_FG),
+            ("Cancelled, last 30 days", t["cancelled30"], GREY_BG, MUTED)]
     for i, (label, val, bg, fg) in enumerate(kpis):
         v = ws.cell(row=5, column=2 + i, value=val)
         v.font = F(size=22, bold=True, color=fg)

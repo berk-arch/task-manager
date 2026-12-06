@@ -51,7 +51,9 @@ STATUS_STYLE = {            # fill, border, label
     "done": ("#17302b", TEAL, "Done"),
     "available": ("#2a2417", AMBER, "Available"),
     "locked": ("#171c23", "#5a6676", "Locked"),
+    "cancelled": ("#1a1d22", "#3f4752", "Cancelled"),      # Phase 16: grey, out of the way
 }
+CANCEL_TITLE = "#6b7380"        # crossed-out title of a cancelled card
 
 
 def swatch(color):

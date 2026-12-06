@@ -9,11 +9,13 @@ TaskList   - the quest's tasks, each painted as its own rounded box. Open tasks 
              nudge, Del to delete. The list never changes the data itself: it emits signals
              and the window updates the quest (one undo step each) and refills the list.
 """
+import datetime
 from PySide6.QtCore import Qt, Signal, QRectF, QSize
 from PySide6.QtGui import QColor, QPen, QPainter, QFontMetrics, QTextOption
 from PySide6.QtWidgets import (QPlainTextEdit, QListWidget, QListWidgetItem, QStyledItemDelegate,
                                QLineEdit, QFrame, QAbstractItemView, QStyle)
 
+from .store import DAY_ABBR, MONTH_ABBR
 from .theme import TEXT, MUTED, BLUE
 
 TITLE_MAX_LINES = 3
@@ -100,6 +102,24 @@ class TitleEdit(QPlainTextEdit):
         if self.text() != self._saved:
             self._saved = self.text()
             self.editingFinished.emit()
+
+
+def _when(stamp):
+    try:
+        t = datetime.datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return ""
+    return "%s %d %s, %s" % (DAY_ABBR[t.weekday()], t.day, MONTH_ABBR[t.month - 1], t.strftime("%H:%M"))
+
+
+def task_dates(task):
+    """'Added Thu 3 Dec, 09:12  ·  Ticked Fri 5 Dec, 14:20' (Phase 16; older tasks have none)."""
+    out = []
+    if _when(task.get("added", "")):
+        out.append("Added " + _when(task["added"]))
+    if task.get("done") and _when(task.get("done_at", "")):
+        out.append("Ticked " + _when(task["done_at"]))
+    return "  ·  ".join(out)
 
 
 class TaskDelegate(QStyledItemDelegate):
@@ -297,7 +317,9 @@ class TaskList(ReorderList):
             it = QListWidgetItem(s["text"])
             it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable)
             it.setData(DONE_ROLE, bool(s["done"]))
-            it.setToolTip("Click the box to tick.  Double-click (F2) to rename.  "
+            dates = task_dates(s)
+            it.setToolTip((dates + chr(10) if dates else "")
+                          + "Click the box to tick.  Double-click (F2) to rename.  "
                           "Drag to move (Alt+Up/Down).  Right-click for more.")
             self.addItem(it)
         if 0 <= cur < self.count():

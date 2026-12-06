@@ -7,12 +7,13 @@ import math
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPen, QCursor, QGuiApplication
 from PySide6.QtWidgets import (QMessageBox, QGraphicsSimpleTextItem, QGraphicsPathItem,
-                               QGraphicsLineItem)
+                               QGraphicsLineItem, QInputDialog)
 
 from .config import GRID, PORT_MATCH, PORT_SNAP, DUE_WEEK_DAYS, NODE_W, NODE_H
 from .theme import MUTED, AMBER, TEAL, swatch
 from .search_ui import SearchWindow
 from .map_items import card_key, QuestNode, Edge, PORT_DIR, port_curve
+from .store import closed
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
 from .dialogs import ask_deadline
 
@@ -27,6 +28,7 @@ class MapMixin:
         cb.addItem("High & critical", "__high__")
         cb.addItem("Waiting on others", "__waiting__")
         cb.addItem("Jira tasks", "__jira__")
+        cb.addItem("Cancelled", "__cancelled__")
         cb.insertSeparator(cb.count())
         for c in self.store.categories:
             cb.addItem(swatch(c["color"]), c["name"], c["name"])
@@ -53,7 +55,9 @@ class MapMixin:
             elif f == "__week__":
                 match = n.due_state != "none" and n.days_left is not None and n.days_left <= DUE_WEEK_DAYS
             elif f == "__high__":
-                match = n.importance >= 2 and n.status != "done"
+                match = n.importance >= 2 and n.status not in ("done", "cancelled")
+            elif f == "__cancelled__":
+                match = n.status == "cancelled"
             else:
                 match = n.cat_name == f
             n.setOpacity(1.0 if match else 0.22)
@@ -397,6 +401,9 @@ class MapMixin:
         if q is None:
             self.statusBar().showMessage("Select a quest first, then press Space.", 3000)
             return
+        if q["cancelled"]:
+            self.statusBar().showMessage("Cancelled - right-click → Restore quest to bring it back.", 3000)
+            return
         if not q["done"] and self.store.status(q["id"]) == "locked":
             self.statusBar().showMessage("Locked - finish the quests it requires first.", 3000)
             return
@@ -458,7 +465,41 @@ class MapMixin:
         self.set_all(one, ids)
         return flag
 
+    # ---- cancel / restore (Phase 16)
+    def ask_cancel_note(self, n):
+        """Why? (optional). Returns the text, or None if the window was closed with Cancel."""
+        t, ok = QInputDialog.getText(
+            self, "Cancel quest" if n == 1 else "Cancel %d quests" % n,
+            "Why? (optional, e.g. \"customer dropped the variant\")\n"
+            "Side quests are cancelled too. Right-click → Restore quest brings it back.")
+        return " ".join(t.split()) if ok else None
+
+    def cancel(self, ids):
+        """Cancel the open quests among ids (and their side quests). One undo step."""
+        self.flush_panel_edits()
+        ids = [i for i in ids if i in self.store.quests and not closed(self.store.quests[i])]
+        if not ids:
+            return []
+        note = self.ask_cancel_note(len(ids))
+        if note is None:
+            return []
+        done = self.store.cancel_quests(ids, note)
+        self.schedule_refresh()
+        self.statusBar().showMessage("Cancelled %d quest%s.  (Ctrl+Z to undo)"
+                                     % (len(done), "" if len(done) == 1 else "s"), 5000)
+        return done
+
+    def restore_cancelled(self, ids):
+        back = self.store.restore_quests(ids)
+        if back:
+            self.schedule_refresh()
+            self.statusBar().showMessage("Restored %d quest%s." % (len(back), "" if len(back) == 1 else "s"), 3000)
+        return back
+
     def complete_or_reopen(self, ids):
+        ids = [i for i in ids if not self.store.quests[i]["cancelled"]]
+        if not ids:
+            return
         qs = [self.store.quests[i] for i in ids]
         if all(q["done"] for q in qs):
             self.set_all(lambda i: self.store.set_done(i, False), ids)
