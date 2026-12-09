@@ -187,10 +187,10 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
 | 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (done) | Top | v0.19 |
 | 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (done) | High | v0.20 |
-| 19 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.21 |
-| 20 | Calendar view | Low | v0.22 |
-| 21 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.23 |
-| 22 | Milestones and a milestone timeline (format v9) | Medium | v0.24 |
+| 19 | Calendar view | Low | v0.21 |
+| 20 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.22 |
+| 21 | Milestones and a milestone timeline (format v9) | Medium | v0.23 |
+| 22 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first; moved after milestones 2026-12-09) | High | v0.24 |
 | 23 | Standalone .exe (final) | Optional | v1.0 |
 | 24 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
 | - | Hand quests to the work PC's AI (parked 2026-12-06, see "Ideas parked") | - | - |
@@ -1260,15 +1260,7 @@ How much came in and how much got finished each day.
 - New file `questline/daycount.py` (the counting, no Qt). Nothing runs on clicks, so no slowdown.
 - **Still to check on the work PC:** the new box in real Excel.
 
-## Phase 19: Notes area (v0.21) - requested 2026-12-06, design talk first
-
-The notes box on a quest isn't enough: the owner wants one place to write notes during the
-day and link them to quests and tasks. Before building, a short talk about how the owner
-takes notes today (meetings, phone calls, shop days) and what a good notes area would look
-like. Rule from the guardrails: notes only grow, so they go in **their own file**, not
-quests.json. A possible later step: the AI tidies the notes (see "Ideas parked").
-
-## Phase 20: Calendar view (v0.22) - low priority
+## Phase 19: Calendar view (v0.21) - low priority
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -1281,7 +1273,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 21: Light theme and small easter eggs (v0.23) - requested 2026-12-09
+## Phase 20: Light theme and small easter eggs (v0.22) - requested 2026-12-09
 
 Noted for after the calendar; details to be talked through when we get there.
 - **Light theme:** a light version of the whole program (map, cards, panels, mini window,
@@ -1293,7 +1285,7 @@ Noted for after the calendar; details to be talked through when we get there.
   Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
   anything animated.
 
-## Phase 22: Milestones and a milestone timeline (v0.24)
+## Phase 21: Milestones and a milestone timeline (v0.23)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
@@ -1310,6 +1302,20 @@ Noted for after the calendar; details to be talked through when we get there.
 - Opens from the view switch in the top bar: **Map | Calendar | Timeline**.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
+
+## Phase 22: Notes area (v0.24) - requested 2026-12-06, design talk first
+
+The notes box on a quest isn't enough: the owner wants one place to write notes during the
+day and link them to quests and tasks. Before building, a short talk about how the owner
+takes notes today (meetings, phone calls, shop days) and what a good notes area would look
+like. Rule from the guardrails: notes only grow, so they go in **their own file**, not
+quests.json. A possible later step: the AI tidies the notes (see "Ideas parked").
+
+**Moved here 2026-12-09:** the design talk was started after Phase 18, then the owner chose to
+do it after the milestones. What was found so far: Search (Ctrl+F) would need to look in the
+notes file too; notes stay out of the Excel report, like quest notes; the day log is an example
+of a growing text file. First question still open: on a recent day with a meeting, a call or a
+shop day, what was written down, where, and what went wrong when it was needed later?
 
 ## Phase 23 (final): Standalone .exe (v1.0)
 
@@ -1387,7 +1393,7 @@ Ideas so far:
   (e.g. yellow = filled in, red = looks wrong).
 - Later, in Questline: "Hand to AI" on a quest writes a work order (title, notes, tasks, files,
   what should come back) into a folder AI code can see; the result is linked back to the quest.
-- Related wish from the same talk: **a better place for notes**. Now Phase 19.
+- Related wish from the same talk: **a better place for notes**. Now Phase 22.
 
 ## Size and speed precautions (added 2026-11-29)
 
