@@ -189,9 +189,10 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (requested 2026-12-06) | High | v0.20 |
 | 19 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.21 |
 | 20 | Calendar view | Low | v0.22 |
-| 21 | Milestones and a milestone timeline (format v9) | Medium | v0.23 |
-| 22 | Standalone .exe (final) | Optional | v1.0 |
-| 23 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
+| 21 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.23 |
+| 22 | Milestones and a milestone timeline (format v9) | Medium | v0.24 |
+| 23 | Standalone .exe (final) | Optional | v1.0 |
+| 24 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
 | - | Hand quests to the work PC's AI (parked 2026-12-06, see "Ideas parked") | - | - |
 
 Why this order:
@@ -911,7 +912,7 @@ approved as proposed.
 ### 14.1 Program icon (chosen: keep today's)
 
 Drawn in code with QPainter (no image files), in the app's own colours. Used for the window,
-the taskbar, the tray, and later the .exe (Phase 22 can save the same drawing as a .ico).
+the taskbar, the tray, and later the .exe (Phase 23 can save the same drawing as a .ico).
 All were tried at 128, 64, 48, 32, 24 and 16 pixels, on a dark and a light taskbar.
 
 | Design | What it shows |
@@ -1248,7 +1249,19 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
 
-## Phase 21: Milestones and a milestone timeline (v0.23)
+## Phase 21: Light theme and small easter eggs (v0.23) - requested 2026-12-09
+
+Noted for after the calendar; details to be talked through when we get there.
+- **Light theme:** a light version of the whole program (map, cards, panels, mini window,
+  pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
+  Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
+  other files (the map cards especially); those move into `theme.py` first, so both themes
+  come from one place. The Excel report keeps its own (light) look.
+- **Small easter eggs:** a few hidden, harmless surprises (ideas to collect from the owner).
+  Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
+  anything animated.
+
+## Phase 22: Milestones and a milestone timeline (v0.24)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
@@ -1266,7 +1279,7 @@ A second way to look at the same quests, by date instead of by dependency.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 22 (final): Standalone .exe (v1.0)
+## Phase 23 (final): Standalone .exe (v1.0)
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
@@ -1291,7 +1304,7 @@ This would add double-click start **without Spyder**.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
-## Phase 23 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
+## Phase 24 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
 
 **⚠ Needs internet or a network**, which the offline work PC doesn't have. It would only work on
 the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:
