@@ -274,6 +274,16 @@ class TestWindow(CalCase):
         self.assertEqual(w.cur, other)
         self.assertEqual(w.selected, o)
         self.assertTrue(w.settings.get("calendar_all"))
+        rows = {w.cal.undated.item(i).data(256): w.cal.undated.item(i)
+                for i in range(w.cal.undated.count())}
+        self.assertEqual(rows[self.c].text(), "Write report")      # the title alone ...
+        self.assertTrue(rows[self.c].data(257))                   # ... its chapter apart
+        h_all = w.cal.undated.visualItemRect(rows[self.c]).height()
+        w.cur = self.ch                                            # back to the first chapter
+        w.cal.all_tick.setChecked(False)
+        row = w.cal.undated.item(0)
+        self.assertEqual(row.data(257), "")                        # one chapter: not shown
+        self.assertLess(w.cal.undated.visualItemRect(row).height(), h_all)
 
     def test_busy_day_shows_more_and_opens_its_week(self):
         w, s = self.w, self.s

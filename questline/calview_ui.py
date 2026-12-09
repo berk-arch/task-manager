@@ -4,15 +4,15 @@ It takes the map's place in the main window (📅 button or Ctrl+K). The days an
 painted by one widget (DayGrid), so even a busy month is cheap. Nothing is worked out while
 the calendar is hidden. The window does the actions (select, open, menu, move): see
 window_calendar.py. The date working-out lives in calview.py (no Qt)."""
-from PySide6.QtCore import Qt, QRectF, QMimeData, QPoint, QEvent
+from PySide6.QtCore import Qt, QRectF, QMimeData, QPoint, QEvent, QSize
 from PySide6.QtGui import QPainter, QColor, QPen, QDrag, QPixmap, QFontMetrics, QFont
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
                                QListWidget, QListWidgetItem, QToolTip, QApplication, QFrame,
-                               QAbstractItemView)
+                               QAbstractItemView, QStyledItemDelegate, QStyle)
 
 from . import calview
 from .store import DAY_ABBR, closed
-from .theme import (BG, PANEL, BORDER, TEXT, MUTED, AMBER, TEAL, BLUE, DUE_STYLE,
+from .theme import (BG, PANEL, CARD, BORDER, TEXT, MUTED, AMBER, TEAL, BLUE, DUE_STYLE,
                     IMPORTANCE_STYLE, blend)
 
 MIME = "application/x-questline-quest"      # what a dragged chip carries: the quest id
@@ -21,6 +21,7 @@ NUM_H = 22              # the day number at the top of each square
 GAP = 3
 CHIP_H = {"month": 20, "week": 40}
 DONE_FILL = "#17302b"
+CHAPTER_ROLE = Qt.ItemDataRole.UserRole + 1     # No-deadline row: its chapter ("" = not shown)
 
 
 def drag_quest(source, qid, pixmap=None):
@@ -316,6 +317,60 @@ class DayGrid(QWidget):
             self.cal.owner.cal_move(qid, d)
 
 
+class UndatedRow(QStyledItemDelegate):
+    """One row of the No-deadline list: the quest's title (up to 2 lines), its chapter on a
+    smaller grey line under it (All chapters only), and a thin line between rows."""
+    PAD = 6
+
+    def fonts(self, option):
+        small = QFont(option.font)
+        small.setPointSizeF(max(7.0, small.pointSizeF() - 1.5))
+        return option.font, small
+
+    def text_width(self, option):
+        return max(40, option.rect.width() - 2 * self.PAD)
+
+    def sizeHint(self, option, index):
+        big, small = self.fonts(option)
+        w = max(40, self.parent().viewport().width() - 2 * self.PAD)
+        fm = QFontMetrics(big)
+        title_h = min(fm.boundingRect(0, 0, w, 1000, Qt.TextFlag.TextWordWrap,
+                                      index.data()).height(), 2 * fm.lineSpacing())
+        h = title_h + 2 * self.PAD
+        if index.data(CHAPTER_ROLE):
+            h += QFontMetrics(small).height() + 1
+        return QSize(w + 2 * self.PAD, h)
+
+    def paint(self, p, option, index):
+        p.save()
+        r = option.rect
+        if option.state & QStyle.StateFlag.State_Selected:
+            p.fillRect(r, QColor(CARD))
+            p.fillRect(QRectF(r.left(), r.top(), 3, r.height()), QColor(BLUE))
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.fillRect(r, QColor(blend(BG, CARD, 0.5)))
+        big, small = self.fonts(option)
+        faded = index.data(Qt.ItemDataRole.ForegroundRole) is not None
+        x, w = r.left() + self.PAD, self.text_width(option)
+        chapter = index.data(CHAPTER_ROLE)
+        ch_h = QFontMetrics(small).height() + 1 if chapter else 0
+        title_box = QRectF(x, r.top() + self.PAD, w, r.height() - 2 * self.PAD - ch_h)
+        p.setFont(big)
+        p.setPen(QColor("#4a5462" if faded else TEXT))
+        p.drawText(title_box, Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft
+                   | Qt.AlignmentFlag.AlignTop, index.data())
+        if chapter:
+            p.setFont(small)
+            p.setPen(QColor("#4a5462" if faded else MUTED))
+            fm = QFontMetrics(small)
+            p.drawText(QRectF(x, title_box.bottom() + 1, w, ch_h),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                       fm.elidedText(chapter, Qt.TextElideMode.ElideRight, int(w)))
+        p.setPen(QPen(QColor(BORDER), 1))           # the divider under each row
+        p.drawLine(r.left() + 2, r.bottom(), r.right() - 2, r.bottom())
+        p.restore()
+
+
 class UndatedList(QListWidget):
     """The "No deadline" list beside the calendar. Drag a quest from here onto a day; drag a
     chip here to remove its deadline."""
@@ -327,6 +382,10 @@ class UndatedList(QListWidget):
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
         self.setWordWrap(True)
+        self.setItemDelegate(UndatedRow(self))
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)     # rows re-measured on resize
+        self.setMouseTracking(True)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.on_menu)
         self.itemClicked.connect(lambda it: cal.owner.cal_select(it.data(Qt.ItemDataRole.UserRole)))
@@ -509,10 +568,9 @@ class CalendarView(QWidget):
             info = self.info[qid]
             mark = IMPORTANCE_STYLE.get(info["importance"], ("", MUTED))[0]
             text = (mark + " " if mark and mark != "low" else "") + info["title"]
-            if self.all_chapters:
-                text += "\n" + info["chapter"]
             it = QListWidgetItem(text)
             it.setData(Qt.ItemDataRole.UserRole, qid)
+            it.setData(CHAPTER_ROLE, info["chapter"] if self.all_chapters else "")
             it.setToolTip(self.tooltip(qid))
             if not info["match"]:
                 it.setForeground(QColor("#4a5462"))

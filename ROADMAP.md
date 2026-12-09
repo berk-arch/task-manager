@@ -1309,6 +1309,8 @@ A second way to look at the same quests, by date instead of by dependency.
   Calendar button as part 21 of the main window (so the approved numbers didn't move).
 - New files `questline/calview.py` (dates, no Qt), `calview_ui.py` (the calendar),
   `window_calendar.py` (wiring). No data format change.
+- **Small fix (2026-12-09, after v0.21):** in the No-deadline list, the chapter name has its own
+  smaller grey line under the title (All chapters), and a thin line separates the quests.
 - **Speed:** nothing is worked out while the map shows. On 2,000 quests: one chapter 3 ms,
   All chapters 78 ms per refresh (only while the calendar shows). Size check: one change
   255 ms, unchanged.
