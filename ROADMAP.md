@@ -1344,10 +1344,10 @@ Noted for after the calendar; details to be talked through when we get there.
      Once per evening.
   7. **Weekend unlocked:** on Fridays the end-of-day window greets you with
      "Weekend unlocked! 🗝" above the usual question.
-  8. **"Bugün Allah için ne yaptın?"** (owner's idea): once a week, on a weekday picked at
+  8. **"Bu gün Allah için ne yaptın?"** (owner's idea): once a week, on a weekday picked at
      random, right after the end-of-day window is closed, a small window asks in Turkish and
      Arabic:
-     - Bugün Allah için ne yaptın?
+     - Bu gün Allah için ne yaptın?
      - ماذا فعلتَ اليوم لله؟
      One button to close it. Nothing is saved. The day it falls on is picked fresh each week.
   9. **"SM'nin haberi var mı?"** (owner's idea): when the 6th quest is deleted in one day
