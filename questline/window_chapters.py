@@ -21,7 +21,7 @@ class ChapterMixin:
             done, total = self.store.progress(c["id"])
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, c["id"])
-            item.setSizeHint(QSize(190, 60))
+            item.setSizeHint(QSize(168 if self.layout_kind == "tall" else 190, 60))
             self.chap_list.addItem(item)
             w = QWidget()
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

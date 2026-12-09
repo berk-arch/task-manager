@@ -7,7 +7,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QComboBox, QProgressBar, QStackedWidget, QMessageBox,
-                               QGraphicsScene, QSystemTrayIcon, QApplication, QFileDialog)
+                               QGraphicsScene, QSystemTrayIcon, QApplication, QFileDialog,
+                               QBoxLayout, QSplitter, QSizePolicy)
 
 from .config import VERSION, INBOX, DESC_SAVE_DELAY_MS, SETTINGS_FILE
 from .store import Store, History, valid_url
@@ -21,13 +22,14 @@ from .help import show_help
 from . import endday
 from .parts_ui import name_main_window
 from .window_day import DayMixin
+from .window_layout import LayoutMixin, PANEL_W
 from .window_panel import PanelMixin
 from .window_chapters import ChapterMixin
 from .window_menus import MenuMixin
 from .window_map import MapMixin
 
 
-class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainWindow):
+class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
@@ -238,14 +240,23 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
 
         top = QFrame()
         top.setObjectName("top")
-        top.setFixedHeight(56)
-        tl = QHBoxLayout(top)
-        tl.setContentsMargins(20, 0, 20, 0)
+        self.top = top
+        tv = QVBoxLayout(top)
+        tv.setContentsMargins(20, 0, 20, 0)
+        tv.setSpacing(6)
+        tl = QHBoxLayout()                  # row 1 (everything, side by side)
         tl.setSpacing(10)
+        self.top_row2 = QHBoxLayout()       # row 2: the buttons, in the tall layout (Phase 17)
+        self.top_row2.setSpacing(10)
+        tv.addLayout(tl)
+        tv.addLayout(self.top_row2)
+        self.top_row1 = tl
         t = QLabel("Questline")
         t.setObjectName("appTitle")
         self.chapter_label = QLabel("")
         self.chapter_label.setObjectName("muted")
+        self.chapter_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.chapter_label.setMinimumWidth(60)      # a long chapter name is cut, never widens
         self.overall_label = QLabel("")
         self.overall_label.setObjectName("muted")
         self.overall_bar = QProgressBar()
@@ -289,27 +300,31 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         b_help.setToolTip("Shortcuts & controls  (F1)")
         b_help.setFixedWidth(40)
         b_help.clicked.connect(lambda: show_help(self))
-        for w in (t, self.chapter_label):
+        tl.addWidget(t)
+        tl.addWidget(self.chapter_label, 1)
+        for w in (self.filter_combo, self.overall_label, self.overall_bar):
             tl.addWidget(w)
-        tl.addStretch(1)
-        for w in (self.filter_combo, self.overall_label,
-                  self.overall_bar, b_quick, b_new, self.btn_focus, self.btn_end, b_mini, self.btn_calm,
-                  self.btn_bell, b_help):
+        self.top_buttons = [b_quick, b_new, self.btn_focus, self.btn_end, b_mini, self.btn_calm,
+                            self.btn_bell, b_help]
+        for w in self.top_buttons:
             tl.addWidget(w)
         root.addWidget(top)
 
-        body = QHBoxLayout()
+        body = QBoxLayout(QBoxLayout.Direction.LeftToRight)     # TopToBottom in the tall layout
         body.setSpacing(0)
+        self.body = body
         side = QFrame()
         side.setObjectName("side")
         side.setFixedWidth(230)
         self.side = side
-        sl = QVBoxLayout(side)
+        sl = QBoxLayout(QBoxLayout.Direction.TopToBottom, side)
         sl.setContentsMargins(12, 10, 12, 12)
+        self.side_layout = sl
         hrow = QHBoxLayout()
         hrow.setContentsMargins(0, 0, 0, 0)
         h = QLabel("CHAPTERS")
         h.setObjectName("h")
+        self.chapters_head = h
         self.btn_fold = QPushButton("«")
         self.btn_fold.setObjectName("foldBtn")
         self.btn_fold.setToolTip("Fold the chapter list away  (Ctrl+B)")
@@ -335,8 +350,9 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         self.side_strip = QFrame()          # what is left while the chapter list is folded
         self.side_strip.setObjectName("side")
         self.side_strip.setFixedWidth(34)
-        ss = QVBoxLayout(self.side_strip)
+        ss = QBoxLayout(QBoxLayout.Direction.TopToBottom, self.side_strip)
         ss.setContentsMargins(3, 10, 3, 10)
+        self.strip_layout = ss
         self.btn_unfold = QPushButton("»")
         self.btn_unfold.setObjectName("foldBtn")
         self.btn_unfold.setToolTip("Show the chapter list  (Ctrl+B)")
@@ -367,11 +383,15 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
             sc = QShortcut(QKeySequence(key), self.view)
             sc.setContext(Qt.ShortcutContext.WidgetShortcut)
             sc.activated.connect(fn)
-        body.addWidget(self.view, 1)
+        self.split = QSplitter(Qt.Orientation.Horizontal)        # map | panel (or map / panel)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(self.view)
+        body.addWidget(self.split, 1)
 
         panel = QFrame()
         panel.setObjectName("panel")
-        panel.setFixedWidth(290)
+        panel.setFixedWidth(PANEL_W)
+        self.panel = panel
         pl = QVBoxLayout(panel)
         pl.setContentsMargins(0, 0, 0, 0)
         self.stack = QStackedWidget()
@@ -382,8 +402,12 @@ class MainWindow(DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainW
         self.stack.addWidget(self.build_detail())
         self.stack.addWidget(self.build_multi())
         pl.addWidget(self.stack)
-        body.addWidget(panel)
+        self.split.addWidget(panel)
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 0)
+        self.split.splitterMoved.connect(self.on_split_moved)
         root.addLayout(body, 1)
+        self.apply_layout(self.wanted_layout(), force=True)
 
         act = QAction("Quick add", self)
         act.setShortcut(QKeySequence("Ctrl+N"))

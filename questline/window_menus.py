@@ -52,6 +52,7 @@ class MenuMixin:
             add("Search all chapters...\tCtrl+F", self.open_search)
             add("Export backup\tCtrl+Shift+S", lambda: self.export_backup())
             add("Change backup folder...", lambda: self.export_backup(choose=True))
+            self.layout_menu(menu, add)
         if acts:
             chosen = menu.exec(gpos)
             if chosen in acts:

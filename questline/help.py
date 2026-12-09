@@ -66,6 +66,11 @@ SHORTCUTS = [
                                           "waiting for it unlock; it leaves progress, the mini "
                                           "window and focus. Right-click → Restore quest brings "
                                           "it back. Highlight box → Cancelled finds them"),
+        ("Right-click empty map → Layout", "Automatic: a window taller than wide (a monitor "
+                                           "turned on its side) puts the chapters in a row at "
+                                           "the top and the quest panel at the bottom, in three "
+                                           "columns; drag its top edge to resize it. Or fix it "
+                                           "to Side by side / Top and bottom"),
     ]),
     ("Quest panel (right side)", [
         ("Quest name", "Wraps onto up to 3 lines.  Enter or clicking elsewhere saves; Esc undoes "

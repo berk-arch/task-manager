@@ -13,6 +13,7 @@ import datetime
 from PySide6.QtCore import Qt, Signal, QRectF, QSize
 from PySide6.QtGui import QColor, QPen, QPainter, QFontMetrics, QTextOption
 from PySide6.QtWidgets import (QPlainTextEdit, QListWidget, QListWidgetItem, QStyledItemDelegate,
+                               QListView,
                                QLineEdit, QFrame, QAbstractItemView, QStyle)
 
 from .store import DAY_ABBR, MONTH_ABBR
@@ -211,6 +212,17 @@ class ReorderList(QListWidget):
         self._line.setObjectName("dropLine")
         self._line.setStyleSheet("background:%s;border:0;border-radius:1px;" % BLUE)
         self._line.hide()
+        self.horizontal = False             # rows side by side (chapter row, tall layout)
+
+    def set_horizontal(self, on):
+        """Rows side by side in one line (tall layout, Phase 17), or one under the other."""
+        self.horizontal = bool(on)
+        self.setFlow(QListView.Flow.LeftToRight if on else QListView.Flow.TopToBottom)
+        self.setWrapping(False)
+        off, need = Qt.ScrollBarPolicy.ScrollBarAlwaysOff, Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        self.setHorizontalScrollBarPolicy(need if on else off)
+        self.setVerticalScrollBarPolicy(off if on else need)
+        self.setSpacing(3 if on else 0)
 
     def movable(self, row):
         return self.item(row) is not None
@@ -224,7 +236,7 @@ class ReorderList(QListWidget):
         ins = self.count()
         for r in range(self.count()):
             rect = self.visualItemRect(self.item(r))
-            if pos.y() < rect.center().y():
+            if (pos.x() < rect.center().x()) if self.horizontal else (pos.y() < rect.center().y()):
                 ins = r
                 break
         lo, hi = self.drop_limits()
@@ -284,6 +296,15 @@ class ReorderList(QListWidget):
         above item widgets too, like the chapter rows)."""
         if self.drag_row is None or self.drop_row is None or self.count() == 0:
             self._line.hide()
+            return
+        if self.horizontal:                 # a standing line between two chapter buttons
+            if self.drop_row < self.count():
+                x = self.visualItemRect(self.item(self.drop_row)).left()
+            else:
+                x = self.visualItemRect(self.item(self.count() - 1)).right() + 1
+            self._line.setGeometry(max(0, x - 2), 2, 3, self.viewport().height() - 4)
+            self._line.show()
+            self._line.raise_()
             return
         if self.drop_row < self.count():
             y = self.visualItemRect(self.item(self.drop_row)).top()

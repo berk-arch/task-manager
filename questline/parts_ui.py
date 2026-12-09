@@ -198,10 +198,15 @@ def draw_badges(img, rects, scale=1.0):
             c = rr.topLeft() + QPointF(16, 16)
         elif r.width() > 400:                                # a strip (the top bar)
             c = QPointF(rr.left() + 12, rr.bottom() + 11)   # just under its left end
-        elif rr.bottom() + 24 < img.height():                # small parts: just below
-            c = QPointF(rr.center().x(), rr.bottom() + 11)
-        else:
-            c = QPointF(rr.center().x(), rr.top() - 11)
+        else:                       # small parts: below; else left, right or above (Phase 17:
+            others = [QRectF(o.x() * scale, o.y() * scale, o.width() * scale, o.height() * scale)
+                      for k, o in rects.items()                   # the tall layout's top bar
+                      if k != key and o.width() <= 400]           # has buttons under row 1)
+            spots = [QPointF(rr.center().x(), rr.bottom() + 11), QPointF(rr.left() - 13, rr.center().y()),
+                     QPointF(rr.right() + 13, rr.center().y()), QPointF(rr.center().x(), rr.top() - 11)]
+            ok = [c for c in spots if 12 <= c.y() <= img.height() - 12 and 12 <= c.x() <= img.width() - 12
+                  and not any(o.adjusted(-9, -9, 9, 9).contains(c) for o in others)]
+            c = ok[0] if ok else (spots[0] if rr.bottom() + 24 < img.height() else spots[3])
         c.setX(min(max(c.x(), 12), img.width() - 12))
         c.setY(min(max(c.y(), 12), img.height() - 12))
         for _ in range(12):                                  # don't cover another badge

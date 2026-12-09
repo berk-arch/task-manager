@@ -52,6 +52,9 @@ DEFAULTS = {
     "end_report": False,        # the finish window's "Also save the Excel report" tick
     # Export backup (Phase 15)
     "backup_folder": "",        # where backups go ("" = asked the first time)
+    # Tall layout (Phase 17)
+    "layout": "auto",           # "auto" (by the window's shape), "side" or "tall"
+    "panel_height": 360,        # height of the quest panel at the bottom (tall layout)
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -117,6 +120,10 @@ class Settings:
                 v[k] = ""
         if not (isinstance(v["report_skip"], list) and all(isinstance(x, str) for x in v["report_skip"])):
             v["report_skip"] = []
+        if v["layout"] not in ("auto", "side", "tall"):
+            v["layout"] = "auto"
+        if not (isinstance(v["panel_height"], int) and 200 <= v["panel_height"] <= 1200):
+            v["panel_height"] = DEFAULTS["panel_height"]
         if v["mini_tab"] not in ("all", "focus"):
             v["mini_tab"] = "all"
         if v["focus_ask_until"] <= v["focus_ask_time"]:

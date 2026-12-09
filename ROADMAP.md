@@ -185,7 +185,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
 | 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
 | 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
-| 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (requested 2026-12-09) | Top | v0.19 |
+| 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (done) | Top | v0.19 |
 | 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (requested 2026-12-06) | High | v0.20 |
 | 19 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.21 |
 | 20 | Calendar view | Low | v0.22 |
@@ -1186,7 +1186,7 @@ phase so the dates start being collected as early as possible.
 - **Still to check on the work PC:** the upgrade of your real quests file (a `.v7.bak` copy is
   made first), and the new Summary box in real Excel.
 
-## Phase 17: Tall layout for a vertical monitor (v0.19) - requested 2026-12-09
+## Phase 17: Tall layout for a vertical monitor (v0.19) - done
 
 The owner wants to use Questline on a 1920x1080 monitor turned on its side (1080 wide,
 1920 tall). Measured today at that size: **the window can't get narrower than 1,285 px**
@@ -1216,6 +1216,25 @@ its height empty.
 - **Lighter options considered:** folding both side areas away (loses the quest panel, and the
   top bar still doesn't fit); letting you drag the panels anywhere (flexible but fiddly, and the
   panel would still need rearranging at the bottom).
+
+**What was built (2026-12-09):**
+- Everything in the proposal. At 1080 wide the window can now go down to about 720 px wide
+  (it was 1,285).
+- **Automatic** also looks at the monitor: on a monitor that is taller than wide it is always
+  top and bottom, even if the window itself is a bit wider than tall. Switching only happens
+  once the window is clearly taller or wider (5%), so it doesn't flicker near square.
+- When the window switches to top and bottom and is wider than the screen, it is brought back
+  inside the screen.
+- The chapter row: buttons a little narrower (five fit at 1080 px); dragging shows a standing
+  blue line between two buttons. Folding (Ctrl+B) leaves a thin "▾ Chapters" row.
+- The quest panel at the bottom starts at 360 px high (or never smaller than it needs); its
+  height is remembered after you drag its top edge.
+- F1: "Right-click empty map → Layout" in the Map section. On the Parts page, the numbered
+  badges move beside a button when the spot under it is taken.
+- New file `questline/window_layout.py` (the switch and both arrangements). No data format
+  change. Speed (2,000 quests): one whole change 245 ms, unchanged.
+- **Still to check on the work PC:** turn the monitor, drag the window onto it, and see that
+  it switches by itself.
 
 ## Phase 18: Day numbers in the day log and the Excel report (v0.20) - requested 2026-12-06
 

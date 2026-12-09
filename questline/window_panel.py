@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QPlainTextEdit, QComboBox, QMenu, QInputDialog, QMessageBox,
-                               QCheckBox)
+                               QCheckBox, QBoxLayout)
 
 from .config import IMPORTANCE
 from .store import valid_url, new_task, set_task_done
@@ -22,10 +22,22 @@ class PanelMixin:
     def build_detail(self):
         w = QWidget()
         w.setObjectName("detail")
-        w.setStyleSheet("#detail{background:%s;}" % PANEL)
-        v = QVBoxLayout(w)
-        v.setContentsMargins(18, 18, 18, 18)
-        v.setSpacing(10)
+        w.setStyleSheet("#detail{background:%s;} #panelCol{background:transparent;}" % PANEL)
+        # Three groups: they stack (side by side layout) or sit next to each other as columns
+        # (tall layout, Phase 17): details | notes and links | tasks.
+        self.detail_box = QBoxLayout(QBoxLayout.Direction.TopToBottom, w)
+        self.detail_box.setContentsMargins(18, 18, 18, 18)
+        self.detail_box.setSpacing(10)
+        self.detail_cols = []
+        for _i in range(3):
+            col = QWidget()
+            col.setObjectName("panelCol")
+            cl = QVBoxLayout(col)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.setSpacing(10)
+            self.detail_box.addWidget(col)
+            self.detail_cols.append(cl)
+        v = self.detail_cols[0]
         self.tag = QLabel("")
         self.title_edit = TitleEdit()       # wraps onto up to 3 lines (Phase 10)
         self.title_edit.setStyleSheet("font-size:16px;font-weight:600;")
@@ -127,8 +139,11 @@ class PanelMixin:
         jira_row.setContentsMargins(0, 0, 0, 0)
         self.jira_box.setLayout(jira_row)
         v.addWidget(self.jira_box)
+        v.addStretch(1)                     # keeps them at the top of their column
+        v = self.detail_cols[1]
         for wdg in (self.desc_edit, self.req_label, self.links_box):
             v.addWidget(wdg)
+        v = self.detail_cols[2]
         hh = QLabel("TASKS")
         hh.setObjectName("h")
         v.addWidget(hh)
@@ -141,10 +156,20 @@ class PanelMixin:
         """Panel shown while several quests are selected: edits apply to all of them."""
         w = QWidget()
         w.setObjectName("multi")
-        w.setStyleSheet("#multi{background:%s;}" % PANEL)
-        v = QVBoxLayout(w)
-        v.setContentsMargins(18, 18, 18, 18)
-        v.setSpacing(10)
+        w.setStyleSheet("#multi{background:%s;} #panelCol{background:transparent;}" % PANEL)
+        self.multi_box = QBoxLayout(QBoxLayout.Direction.TopToBottom, w)    # like detail_box
+        self.multi_box.setContentsMargins(18, 18, 18, 18)
+        self.multi_box.setSpacing(10)
+        self.multi_cols = []
+        for _i in range(3):
+            col = QWidget()
+            col.setObjectName("panelCol")
+            cl = QVBoxLayout(col)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.setSpacing(10)
+            self.multi_box.addWidget(col)
+            self.multi_cols.append(cl)
+        v = self.multi_cols[0]
         self.m_head = QLabel("")
         self.m_head.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % BLUE)
         self.m_names = QLabel("")
@@ -184,11 +209,17 @@ class PanelMixin:
         end_row.setSpacing(8)
         end_row.addWidget(self.m_complete, 1)
         end_row.addWidget(self.m_del)
-        for wdg in (self.m_head, self.m_names, self.m_cat):
+        for wdg in (self.m_head, self.m_names):
             v.addWidget(wdg)
+        v.addStretch(1)
+        v = self.multi_cols[1]
+        v.addWidget(self.m_cat)
         v.addLayout(due_row)
-        for wdg in (self.m_wait, self.m_jira, self.m_links, hint):
+        for wdg in (self.m_wait, self.m_jira, self.m_links):
             v.addWidget(wdg)
+        v.addStretch(1)
+        v = self.multi_cols[2]
+        v.addWidget(hint)
         v.addStretch(1)
         v.addLayout(end_row)
         return w
