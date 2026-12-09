@@ -187,7 +187,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
 | 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (done) | Top | v0.19 |
 | 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (done) | High | v0.20 |
-| 19 | Calendar view | Low | v0.21 |
+| 19 | Calendar view (done) | Low | v0.21 |
 | 20 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.22 |
 | 21 | Milestones and a milestone timeline (format v9) | Medium | v0.23 |
 | 22 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first; moved after milestones 2026-12-09) | High | v0.24 |
@@ -1021,6 +1021,7 @@ Once the names are approved:
 | 18 | Quest map | The middle: quest cards joined by arrows. |
 | 19 | Quest panel | Right side: the selected quest's details. |
 | - | Message line | The short message that shows at the very bottom for a few seconds. |
+| 21 | Calendar button | 📅 / Ctrl+K: the quests by date instead of the map (added in Phase 19). |
 
 **Quest map and cards**
 | # | Name | What it is |
@@ -1083,6 +1084,18 @@ Once the names are approved:
 | 11 | Row deadline | |
 | 12 | Done today | The folding list of quests closed today. |
 | 13 | Page arrows | ‹ › when the list is longer than a page. |
+
+**Calendar** (Phase 19)
+| # | Name | What it is |
+| --- | --- | --- |
+| 1 | Calendar arrows | ◀ ▶ earlier / later; Today goes back to today. |
+| 2 | Calendar title | The month or week shown. |
+| 3 | All-chapters tick | Every chapter's quests, not just this one. |
+| 4 | Month / Week buttons | |
+| 5 | Back-to-map button | Esc or Ctrl+K. |
+| 6 | Calendar days | One square per day; today has an amber edge. |
+| 7 | Quest chip | One quest on its day; drag it to move the deadline. |
+| 8 | No-deadline list | Open quests without a deadline; drag them onto a day. |
 
 **Pop-up windows**
 | Window | How it opens | Its parts |
@@ -1272,6 +1285,33 @@ A second way to look at the same quests, by date instead of by dependency.
 - **Today** is highlighted. A side list shows **quests without a deadline**, which you can drag onto a day to give them one.
 - **Done today** quests appear ticked on today's date. The same chapter and category filters work here too.
 - No data format change: it only uses the existing `due` / `due_time` / `done_at` fields.
+
+**What was built (2026-12-09):**
+- **Opening it:** a 📅 button next to 🌙, Ctrl+K, or right-click the empty map → Calendar.
+  Esc, Ctrl+K or "Back to map" go back. The calendar takes the map's place; the chapter list
+  and the quest panel stay (side by side and tall layout).
+- **Bar:** ◀ Today ▶ (also Page Up / Home / Page Down), the month or week, an
+  **All chapters** tick, **Month / Week** buttons. Month / Week and the tick are remembered
+  (settings.json).
+- **Chips:** coloured like the deadline badges (red late, amber today, gold soon, grey later),
+  `!!` / `!!!` in front, the time if there is one, the category colour on the left edge.
+  Done quests sit ticked and teal on the day they were finished (every day, not only today).
+  Cancelled quests are left out. Week view has two lines per chip (time · chapter, then the
+  title). A busy day in Month view shows "+3 more"; clicking it opens that week.
+- **Drag a chip to another day:** the deadline moves, the time stays, Ctrl+Z undoes it.
+  Done quests can't be dragged. **No-deadline list** on the right: drag a quest from it onto a
+  day, or drag a chip onto it to remove the deadline.
+- **Click** selects (panel shows it; Space, D and Delete work as on the map), **double-click**
+  shows it on the map, **right-click** gives the quest menu. With All chapters, clicking a
+  quest from another chapter switches the chapter list to it.
+- The Highlight box fades non-matching chips, as on the map.
+- F1: a Calendar section, Ctrl+K; Parts page: a Calendar picture (when it is open), and the
+  Calendar button as part 21 of the main window (so the approved numbers didn't move).
+- New files `questline/calview.py` (dates, no Qt), `calview_ui.py` (the calendar),
+  `window_calendar.py` (wiring). No data format change.
+- **Speed:** nothing is worked out while the map shows. On 2,000 quests: one chapter 3 ms,
+  All chapters 78 ms per refresh (only while the calendar shows). Size check: one change
+  255 ms, unchanged.
 
 ## Phase 20: Light theme and small easter eggs (v0.22) - requested 2026-12-09
 

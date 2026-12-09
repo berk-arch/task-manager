@@ -32,6 +32,7 @@ SHORTCUTS = [
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
+        ("Ctrl+K", "Calendar: the quests by date instead of the map / back to the map"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
         ("Esc", "Cancel a link you are dragging"),
@@ -71,6 +72,26 @@ SHORTCUTS = [
                                            "the top and the quest panel at the bottom, in three "
                                            "columns; drag its top edge to resize it. Or fix it "
                                            "to Side by side / Top and bottom"),
+    ]),
+    ("Calendar  (📅 or Ctrl+K)", [
+        ("What it shows", "The same quests as the map, by date: each quest sits on its deadline "
+                          "day as a chip, coloured like its card (red late, amber today, gold "
+                          "soon). Done quests sit ticked on the day they were finished. Today "
+                          "has an amber edge"),
+        ("Month / Week", "Six weeks at a glance, or one week with more room. "
+                         "“+3 more” on a busy day opens its week"),
+        ("◀  Today  ▶", "Earlier / back to today / later  (Page Up, Home, Page Down)"),
+        ("All chapters", "Tick it to see every chapter at once (the chapter name shows on the "
+                         "chip in Week view and in its tooltip). The Highlight box fades the rest, "
+                         "as on the map"),
+        ("Drag a chip to another day", "Moves its deadline (the time stays). Ctrl+Z undoes it"),
+        ("No-deadline list", "Drag a quest from it onto a day to give it a deadline; drag a chip "
+                             "onto the list to remove its deadline"),
+        ("Click / double-click a chip", "Click selects it (details in the panel; Space, D and "
+                                        "Delete work as on the map). Double-click shows it on "
+                                        "the map"),
+        ("Right-click a chip", "The same menu as a card on the map"),
+        ("Esc", "Back to the map"),
     ]),
     ("Quest panel (right side)", [
         ("Quest name", "Wraps onto up to 3 lines.  Enter or clicking elsewhere saves; Esc undoes "

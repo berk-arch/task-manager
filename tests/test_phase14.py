@@ -120,7 +120,8 @@ class TestParts(EndDayCase):
         found = self.widgets(self.w)
         found.update(self.widgets(self.w.mini))
         painted = {k for k, _n, _w in P.in_group("map")}
-        drawn = {"chapter_row", "blocks_list"}       # list items / only when something waits
+        drawn = {"chapter_row", "blocks_list",       # list items / only when something waits
+                 "quest_chip"}                       # painted on the calendar (Phase 19)
         for _g, key, name, _what in P.PARTS:
             if key in painted or key in drawn:
                 continue

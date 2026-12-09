@@ -27,9 +27,11 @@ from .window_panel import PanelMixin
 from .window_chapters import ChapterMixin
 from .window_menus import MenuMixin
 from .window_map import MapMixin
+from .window_calendar import CalendarMixin
 
 
-class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, QMainWindow):
+class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, CalendarMixin,
+                 QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
@@ -284,6 +286,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.btn_end.clicked.connect(lambda: self.open_end())
         self.btn_end.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.btn_end.customContextMenuRequested.connect(self.end_menu)
+        self.build_calendar_button()        # 📅 (Phase 19)
         b_mini = QPushButton("Mini")
         b_mini.setToolTip("Always-on-top list of your next quests  (Ctrl+M)")
         b_mini.clicked.connect(self.toggle_mini)
@@ -304,7 +307,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         tl.addWidget(self.chapter_label, 1)
         for w in (self.filter_combo, self.overall_label, self.overall_bar):
             tl.addWidget(w)
-        self.top_buttons = [b_quick, b_new, self.btn_focus, self.btn_end, b_mini, self.btn_calm,
+        self.top_buttons = [b_quick, b_new, self.btn_focus, self.btn_end, self.btn_cal, b_mini, self.btn_calm,
                             self.btn_bell, b_help]
         for w in self.top_buttons:
             tl.addWidget(w)
@@ -385,7 +388,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
             sc.activated.connect(fn)
         self.split = QSplitter(Qt.Orientation.Horizontal)        # map | panel (or map / panel)
         self.split.setChildrenCollapsible(False)
-        self.split.addWidget(self.view)
+        self.split.addWidget(self.build_calendar())      # the map, or the calendar (Phase 19)
         body.addWidget(self.split, 1)
 
         panel = QFrame()
@@ -417,6 +420,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
                         ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini),
                         ("Ctrl+E", lambda: self.open_export()),
                         ("Ctrl+F", self.open_search), ("Ctrl+0", self.zoom_to_fit),
+                        ("Ctrl+K", lambda: self.show_calendar(not self.calendar_shown())),
                         ("Ctrl+Shift+S", lambda: self.export_backup()),
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)
@@ -439,6 +443,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         ch = self.store.chapter(self.cur)
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
         self.refresh_focus_button()
+        self.refresh_calendar()
         if self.mini is not None:
             self.mini.refresh()
         if getattr(self, "rem_win", None) is not None:

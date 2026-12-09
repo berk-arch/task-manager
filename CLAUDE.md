@@ -39,8 +39,10 @@ prefers plain language: explain what changed and why, without jargon.
     `window_panel.py` (quest panel), `window_chapters.py` (chapter list), `window_map.py`
     (map drawing, selection, keys like Enter / F2), `window_menus.py` (right-click menus),
     `window_day.py` (tray, reminders, focus, end of day, report, backup),
-    `window_layout.py` (side by side / tall layout for a vertical monitor, Phase 17).
+    `window_layout.py` (side by side / tall layout for a vertical monitor, Phase 17),
+    `window_calendar.py` (switching map / calendar, what the chips do, Phase 19).
   - `mini.py`: the always-on-top mini window.
+  - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `map_items.py`: the quest map.
   - `editors.py`: the title box and the task / chapter lists.
   - `focus.py` + `focus_ui.py`: daily focus.

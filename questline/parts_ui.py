@@ -51,6 +51,19 @@ def name_main_window(w):
     L(w.view, "quest_map", tooltip=False)           # a tooltip there would cover the cards
     L(w.findChild(QFrame, "panel"), "quest_panel", tooltip=False)
     L(w.statusBar(), "message_line", tooltip=False)
+    # calendar (Phase 19)
+    L(w.btn_cal, "calendar_btn")
+    cal = w.cal
+    L(cal.btn_prev, "cal_arrows")
+    L(cal.btn_next, "cal_arrows")
+    L(cal.btn_today, "cal_arrows")
+    L(cal.title, "cal_title", tooltip=False)
+    L(cal.all_tick, "all_chapters_tick")
+    L(cal.btn_month, "month_week_btns")
+    L(cal.btn_week, "month_week_btns")
+    L(cal.btn_map, "back_to_map_btn")
+    L(cal.grid, "cal_days", tooltip=False)          # the chips have their own tooltips
+    L(cal.undated, "no_deadline_list")
     # quest panel
     L(w.tag, "status_tag")
     L(w.title_edit, "title_box")
@@ -342,7 +355,22 @@ def build_page(main):
                                  "its picture."))
         _add_legend(lay, "mini", rects)
 
-    _section(lay, "5 · Pop-up windows")
+        _section(lay, "5 · Calendar")
+        cal = getattr(main, "cal", None)
+        if cal is not None and cal.isVisible():
+            extra = {}
+            if cal.grid.chips:
+                r = cal.grid.chips[0][0].toRect()
+                extra["quest_chip"] = QRect(cal.grid.mapTo(cal, r.topLeft()), r.size())
+            pm, rects = picture(cal, "cal", extra)
+            _add_picture(lay, pm)
+        else:
+            rects = {}
+            lay.addWidget(QLabel("Open the calendar (📅 or Ctrl+K) and this page again "
+                                 "to see its picture."))
+        _add_legend(lay, "cal", rects)
+
+    _section(lay, "6 · Pop-up windows")
     rows = "".join("<tr><td style='padding:3px 14px 3px 0; white-space:nowrap;'><b>%s</b></td>"
                    "<td style='padding:3px 14px 3px 0; color:%s;'>%s</td><td style='padding:3px 0;'>%s</td></tr>"
                    % (escape(n), MUTED, escape(how), escape(what_)) for n, how, what_ in parts.WINDOWS)
@@ -350,7 +378,7 @@ def build_page(main):
     lab.setTextFormat(Qt.TextFormat.RichText)
     lab.setWordWrap(True)
     lay.addWidget(lab)
-    _section(lay, "6 · Menus and the tray")
+    _section(lay, "7 · Menus and the tray")
     lab = QLabel("<br>".join("<b>%s</b> <span style='color:%s'>– %s</span>"
                              % (escape(n), MUTED, escape(how)) for n, how in parts.MENUS))
     lab.setTextFormat(Qt.TextFormat.RichText)

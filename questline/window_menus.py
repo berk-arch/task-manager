@@ -49,6 +49,7 @@ class MenuMixin:
                     (round(spos.x() / GRID) * GRID, round(spos.y() / GRID) * GRID)))
             menu.addSeparator()
             add("Zoom to fit\tCtrl+0", self.zoom_to_fit)
+            add("Calendar\tCtrl+K", lambda: self.show_calendar(True))
             add("Search all chapters...\tCtrl+F", self.open_search)
             add("Export backup\tCtrl+Shift+S", lambda: self.export_backup())
             add("Change backup folder...", lambda: self.export_backup(choose=True))

@@ -55,6 +55,9 @@ DEFAULTS = {
     # Tall layout (Phase 17)
     "layout": "auto",           # "auto" (by the window's shape), "side" or "tall"
     "panel_height": 360,        # height of the quest panel at the bottom (tall layout)
+    # Calendar view (Phase 19)
+    "calendar_view": "month",   # "month" or "week"
+    "calendar_all": False,      # show every chapter, not just the current one
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -104,7 +107,7 @@ class Settings:
         if v["mini_opacity"] not in MINI_OPACITY_CHOICES:
             v["mini_opacity"] = DEFAULTS["mini_opacity"]
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
-                  "chapters_folded", "mini_hide_waiting",
+                  "chapters_folded", "mini_hide_waiting", "calendar_all",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
                   "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on", "end_on", "end_report"):
             v[k] = bool(v[k])
@@ -124,6 +127,8 @@ class Settings:
             v["layout"] = "auto"
         if not (isinstance(v["panel_height"], int) and 200 <= v["panel_height"] <= 1200):
             v["panel_height"] = DEFAULTS["panel_height"]
+        if v["calendar_view"] not in ("month", "week"):
+            v["calendar_view"] = "month"
         if v["mini_tab"] not in ("all", "focus"):
             v["mini_tab"] = "all"
         if v["focus_ask_until"] <= v["focus_ask_time"]:

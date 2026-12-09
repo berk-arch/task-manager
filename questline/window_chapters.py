@@ -64,6 +64,7 @@ class ChapterMixin:
         self.center_view()
         ch = self.store.chapter(self.cur)
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
+        self.refresh_calendar()
 
     def chapter_menu(self, pos):
         item = self.chap_list.itemAt(pos)

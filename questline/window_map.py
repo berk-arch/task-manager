@@ -40,6 +40,7 @@ class MapMixin:
     def on_filter_changed(self, index):
         self.filter_cat = self.filter_combo.itemData(index) or ""
         self.apply_filter()
+        self.refresh_calendar()
 
     def apply_filter(self):
         f = self.filter_cat
@@ -139,6 +140,7 @@ class MapMixin:
         # overdue counts in the chapter list cover every chapter, not just the visible one
         if changed or self.overdue_ids() != self._late_seen:
             self.refresh_sidebar()
+        self.refresh_calendar()             # only does something while it is on screen
         q = self.current_quest()
         if q is not None and not self._loading:
             self.refresh_due_button(q)

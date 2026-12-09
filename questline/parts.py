@@ -29,6 +29,8 @@ PARTS = [
     ("main", "quest_panel", "Quest panel", "Right side: the selected quest's details."),
     ("main", "message_line", "Message line",
      "The short message at the very bottom that shows for a few seconds."),
+    ("main", "calendar_btn", "Calendar button",
+     "📅 Ctrl+K: the quests by date instead of the map (Phase 19)."),
     # ---- the map (painted, so no widgets: help draws these on a card)
     ("map", "card", "Quest card", "One quest on the map."),
     ("map", "card_title", "Card title", "Up to 3 lines; the font shrinks to fit."),
@@ -84,10 +86,22 @@ PARTS = [
     ("mini", "row_deadline", "Row deadline", "When it is due."),
     ("mini", "done_today", "Done today", "Quests closed today. Click to fold; untick one to reopen it."),
     ("mini", "page_arrows", "Page arrows", "‹ › when the list is longer than one page."),
+    # ---- calendar (Phase 19)
+    ("cal", "cal_arrows", "Calendar arrows", "◀ ▶ earlier / later (Page Up / Down); Today goes back (Home)."),
+    ("cal", "cal_title", "Calendar title", "The month or week shown."),
+    ("cal", "all_chapters_tick", "All-chapters tick", "Shows every chapter's quests, not just this one."),
+    ("cal", "month_week_btns", "Month / Week buttons", "Six weeks at a glance, or one week in more detail."),
+    ("cal", "back_to_map_btn", "Back-to-map button", "Esc or Ctrl+K: back to the quest map."),
+    ("cal", "cal_days", "Calendar days", "One square per day; today has an amber edge."),
+    ("cal", "quest_chip", "Quest chip",
+     "One quest on its deadline day, coloured like the card. Drag it to another day; "
+     "click selects, double-click shows it on the map. Done quests: ticked, on the day they were finished."),
+    ("cal", "no_deadline_list", "No-deadline list",
+     "Open quests without a deadline. Drag one onto a day; drag a chip here to remove its deadline."),
 ]
 
 GROUPS = [("main", "Main window"), ("map", "Quest map and cards"), ("panel", "Quest panel"),
-          ("mini", "Mini window")]
+          ("mini", "Mini window"), ("cal", "Calendar")]
 
 # The pop-up windows: (name, how it opens, its parts).
 WINDOWS = [
