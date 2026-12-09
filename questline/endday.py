@@ -14,6 +14,7 @@ import re
 import random
 import datetime
 
+from . import daycount
 from .config import LOG_FILE
 
 # Productivity of the day, 5 steps (v0.14.1). Pick one.
@@ -230,6 +231,7 @@ def build_entry(day, quests, focus_ids, arrived="", answered=False, mood="", not
         lines.append("  " + "   ".join(extra))
     if note:
         lines.append("  Note: " + note)
+    lines.append("  Numbers today: " + daycount.line(daycount.count(quests, day, day)))
     if closed:
         lines.append("  Closed today:")
         fset = set(focus)

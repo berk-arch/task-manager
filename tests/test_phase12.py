@@ -149,8 +149,9 @@ class TestLog(unittest.TestCase):
         self.assertEqual(lines[1], "  Productivity: ☕ Light (2 of 5)")
         self.assertEqual(lines[2], "  Arrived 08:00   Overtime: until 19:30")
         self.assertEqual(lines[3], "  Note: lots of meetings")
-        self.assertEqual(lines[4], "  Closed today:")
-        self.assertEqual(lines[5:], ["            Reply to supplier",          # oldest first
+        self.assertTrue(lines[4].startswith("  Numbers today: "))        # Phase 18
+        self.assertEqual(lines[5], "  Closed today:")
+        self.assertEqual(lines[6:], ["            Reply to supplier",          # oldest first
                                      "    [focus] Update the mounting bracket drawing",
                                      "    [focus] Order bolts"])
         self.assertNotIn("Old one", text)

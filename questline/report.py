@@ -14,6 +14,7 @@ import datetime
 import importlib.util
 from urllib.parse import urlsplit
 
+from . import daycount
 from .config import IMPORTANCE
 from .store import closed
 
@@ -154,8 +155,9 @@ def collect(store, skip=(), now=None):
               "week": sum(c["week"] for c in per_chapter),
               "waiting": sum(1 for r in open_rows if r["waiting"]),
               "done30": len(done_rows), "cancelled30": cancelled30}
+    day, week = daycount.today_and_week(store.quests, today, keep=in_report)     # Phase 18
     return {"today": today, "open": open_rows, "done": done_rows,
-            "chapters": per_chapter, "totals": totals}
+            "chapters": per_chapter, "totals": totals, "days": {"today": day, "week": week}}
 
 
 def _open_row(store, qid, now):
@@ -213,6 +215,52 @@ def tell_line(name):
     return (TELL % (name or "the person who sent you this file")
             + " (a short e-mail or message is enough), because nobody is notified "
               "automatically.")
+
+
+def day_numbers(ws, r, days, today, F, fill, bottom):
+    """'Day numbers' box on the Summary sheet from row r (Phase 18): quests and tasks opened,
+    closed and cancelled today and in the last 7 days. Returns the next free row."""
+    from openpyxl.styles import Alignment
+    ws.cell(row=r, column=2, value="Day numbers").font = F(size=13, bold=True, color=INK)
+    ws.cell(row=r, column=4, value="Today = %s.  Last 7 days = today and the 6 days before."
+            % long_date(today)).font = F(size=9, color=MUTED)
+    r += 1
+    for i, (text, bg) in enumerate((("Today", HEAD_BG), ("Last 7 days", HEAD_BG))):
+        c0 = 3 + i * 3
+        ws.merge_cells(start_row=r, start_column=c0, end_row=r, end_column=c0 + 2)
+        c = ws.cell(row=r, column=c0, value=text)
+        c.font = F(bold=True, color=HEAD_FG)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        for col in range(c0, c0 + 3):
+            ws.cell(row=r, column=col).fill = fill(bg)
+    ws.cell(row=r, column=2).fill = fill(HEAD_BG)
+    ws.row_dimensions[r].height = 20
+    r += 1
+    for i, h in enumerate(["", "Opened", "Closed", "Cancelled"] + ["Opened", "Closed", "Cancelled"]):
+        c = ws.cell(row=r, column=2 + i, value=h or None)
+        c.font = F(bold=True, color=HEAD_FG)
+        c.fill = fill(HEAD_BG)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[r].height = 20
+    r += 1
+    for n, (label, keys) in enumerate((("Quests", ("q_opened", "q_closed", "q_cancelled")),
+                                       ("Tasks", ("t_added", "t_ticked", None)))):
+        vals = [label]
+        for part in ("today", "week"):
+            vals += [days[part][k] if k else "–" for k in keys]
+        for i, val in enumerate(vals):
+            c = ws.cell(row=r, column=2 + i, value=val)
+            c.border = bottom
+            c.alignment = Alignment(horizontal="left" if i == 0 else "center", vertical="center")
+            if i == 0:
+                c.font = F(bold=True, color=INK)
+            elif val == "–":
+                c.font = F(color=MUTED)
+            if n % 2:
+                c.fill = fill(ZEBRA)
+        ws.row_dimensions[r].height = 20
+        r += 1
+    return r
 
 
 def write_xlsx(path, data, name=""):
@@ -346,6 +394,7 @@ def write_xlsx(path, data, name=""):
             italic=True, color=MUTED)
         r += 1
     r += 1
+    r = day_numbers(ws, r, data["days"], today, F, fill, bottom) + 1
     lines = HOW_TO + ["•  " + tell_line(name)]
     for i, line in enumerate(lines):
         c = ws.cell(row=r + i, column=2, value=line)

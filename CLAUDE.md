@@ -46,6 +46,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `focus.py` + `focus_ui.py`: daily focus.
   - `endday.py` + `endday_ui.py`: end of day and the day log (`questline_log.txt`).
   - `report.py` + `report_ui.py`: the Excel report (Ctrl+E), written with openpyxl.
+  - `daycount.py`: day numbers (opened / closed / cancelled) for the day log and the report.
   - `reminders.py` + `reminders_ui.py`: reminders.
   - `settings.py`: settings.json.
   - `search.py` + `search_ui.py`: search all chapters (Ctrl+F).

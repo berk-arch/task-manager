@@ -186,7 +186,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 | 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
 | 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
 | 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (done) | Top | v0.19 |
-| 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (requested 2026-12-06) | High | v0.20 |
+| 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (done) | High | v0.20 |
 | 19 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first) | High | v0.21 |
 | 20 | Calendar view | Low | v0.22 |
 | 21 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.23 |
@@ -1236,7 +1236,7 @@ its height empty.
 - **Still to check on the work PC:** turn the monitor, drag the window onto it, and see that
   it switches by itself.
 
-## Phase 18: Day numbers in the day log and the Excel report (v0.20) - requested 2026-12-06
+## Phase 18: Day numbers in the day log and the Excel report (v0.20) - done
 
 How much came in and how much got finished each day.
 - **Day log** (end of day): one more line, e.g.
@@ -1246,6 +1246,19 @@ How much came in and how much got finished each day.
 - Counted once when the log is written or the report is saved (never on every click), so
   nothing gets slower.
 - Uses the quest dates that already exist and the task dates from Phase 16.
+
+**What was built (2026-12-09):**
+- **Day log:** a "Numbers today:" line above "Closed today", e.g.
+  `Numbers today: opened 3 quests, 5 tasks · closed 2 quests, 7 tasks · cancelled 1 quest`
+  (the cancelled part only when something was cancelled).
+- **Excel Summary:** a "Day numbers" box under "By chapter": Quests and Tasks rows, with
+  Opened / Closed / Cancelled for Today and for the Last 7 days (today and the 6 days before).
+  Tasks can't be cancelled, so that cell shows "–". Chapters left out of the report are left
+  out of these numbers too.
+- "Closed" for tasks = ticked. Side quests count as quests. Deleted quests and tasks are gone,
+  so they aren't counted; tasks from before v0.18 have no dates and aren't counted either.
+- New file `questline/daycount.py` (the counting, no Qt). Nothing runs on clicks, so no slowdown.
+- **Still to check on the work PC:** the new box in real Excel.
 
 ## Phase 19: Notes area (v0.21) - requested 2026-12-06, design talk first
 
