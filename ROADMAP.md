@@ -1323,9 +1323,41 @@ Noted for after the calendar; details to be talked through when we get there.
   Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
   other files (the map cards especially); those move into `theme.py` first, so both themes
   come from one place. The Excel report keeps its own (light) look.
-- **Small easter eggs:** a few hidden, harmless surprises (ideas to collect from the owner).
+- **Small easter eggs:** a few hidden, harmless surprises.
   Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
-  anything animated.
+  anything animated. Each check runs only when its own trigger happens (never on every click);
+  nothing is written to quests.json. A pop-up never takes the keyboard away (not modal).
+
+  **Chosen 2026-12-09** (the "dragon quest" idea was left out):
+  1. **Secret code:** on the map, type ↑ ↑ ↓ ↓ ← → ← → B A. Every card does a short golden
+     shimmer (Calm mode: no shimmer) and the message line says
+     "Cheat mode on: +30 XP (not really)".
+  2. **Chapter cleared:** finishing the last open quest of a chapter shows a small
+     "Chapter cleared!" banner with a little confetti for 2 seconds (Calm mode: banner only).
+  3. **Chatty title:** clicking "Questline" (top left) 5 times shows a random adventurer line
+     in the message line, e.g. "The tavern can wait. One more quest." (lines written for
+     Questline, not taken from games).
+  4. **Time traveller:** Ctrl+Z pressed 10 times in a row: "Achievement: Time traveller".
+     At most once a day.
+  5. **Quest machine:** 10 quests finished in one day: "Achievement: Quest machine". Once a day.
+  6. **Night watch:** still working after 21:00: "The night watch salutes you. Go home soon."
+     Once per evening.
+  7. **Weekend unlocked:** on Fridays the end-of-day window greets you with
+     "Weekend unlocked! 🗝" above the usual question.
+  8. **"Bugün Allah için ne yaptın?"** (owner's idea): once a week, on a weekday picked at
+     random, right after the end-of-day window is closed, a small window asks in Turkish and
+     Arabic:
+     - Bugün Allah için ne yaptın?
+     - ماذا فعلتَ اليوم لله؟
+     One button to close it. Nothing is saved. The day it falls on is picked fresh each week.
+  9. **"SM'nin haberi var mı?"** (owner's idea): when the 6th quest is deleted in one day
+     (deleting several at once counts each one), a message window says in Turkish and Arabic:
+     - Bu işlerin kaybolduğundan SM'nin haberi var mı?
+     - هل يعلم SM باختفاء هذه الأعمال؟
+     Once a day. The deletions are still done normally (and Ctrl+Z still brings them back).
+
+  Which ones fired today is kept in memory only, plus a small note in settings.json for the
+  "once a day / once a week" ones, so a restart doesn't repeat them.
 
 ## Phase 21: Milestones and a milestone timeline (v0.23)
 
