@@ -1359,6 +1359,13 @@ Noted for after the calendar; details to be talked through when we get there.
   Which ones fired today is kept in memory only, plus a small note in settings.json for the
   "once a day / once a week" ones, so a restart doesn't repeat them.
 
+  **Speed (checked 2026-12-09):** nothing here runs on normal clicks. The secret code
+  shimmers **every card** in the chapter (owner's choice, 2026-12-10; the lighter "only the
+  cards on screen" was offered): it may stutter for about a second on a 200-card chapter on a
+  slow PC, only while it plays. The confetti costs a little for 2 seconds when a chapter is
+  cleared. "Quest machine" keeps a running count instead of looking through every quest.
+  The first Arabic text may take a blink to show (Windows loads the font), once a week.
+
 ## Phase 21: Milestones and a milestone timeline (v0.23)
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
