@@ -184,8 +184,12 @@ brackets only, so older notes still make sense.
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Decided, ready to build |
 | v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
 | v0.24 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
-| v0.24.1, v0.24.2, ... | Team, next steps: sending quests and more (order set after the owner's review of the ideas) | High | To review |
-| v0.25 | Milestones and a milestone timeline (format v9) | Medium | Planned |
+| v0.24.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
+| v0.24.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
+| v0.24.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
+| v0.24.4 | Team: team overview | High | Chosen 2026-12-11 |
+| v0.24.5+ | Team ideas 5-8 (report, send back, team message, shared templates) | - | Waiting for the owner's answer |
+| v0.25 | Milestones and a milestone timeline (format v10) | Medium | Planned |
 | v0.26 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
@@ -1442,26 +1446,82 @@ settings.json and questline_log.txt stay on each PC. Give juniors only the progr
 never your own folder (your settings.json would make their Questline think it is you; the
 PC-name check catches it).
 
-**Team ideas waiting for the owner's review** (from the 2026-12-10 brainstorm; not planned yet).
-After the review they become the next team steps, **v0.24.1, v0.24.2, ...** (a small fix
-in between simply takes the next number too):
-1. Send a quest to someone ("Send to...", lands in their Inbox with a Windows notification).
-2. Status back: accepted / done / cancelled notes come back to the sender.
-3. Your quest waits for the one you sent; it unlocks when they finish.
+**Team ideas** (brainstorm 2026-12-10). **Chosen 2026-12-11: 1-4.** 5-8 still waiting for the
+owner's answer:
+1. Send a quest to someone. **Chosen** (v0.24.1).
+2. Status back: accepted / declined / done / cancelled come back to the sender. **Chosen**
+   (v0.24.1).
+3. Your quest waits for the one you sent; it unlocks when they finish. **Chosen** (v0.24.3).
 4. Team overview: each person publishes a small read-only summary (chapters they choose).
-5. One combined team Excel report for the supervisor.
-6. Send back / ask for help, with a note.
-7. One-line team message to everyone.
-8. Shared quest templates in the team folder.
+   **Chosen** (v0.24.4).
+5. One combined team Excel report for the supervisor. (waiting)
+6. Send back / ask for help, with a note. (waiting)
+7. One-line team message to everyone. (waiting)
+8. Shared quest templates in the team folder. (waiting)
 Notes from the brainstorm: anyone with access to the folder can read the files (work quests
-only); everyone should update together (messages carry a version number); remembering who
-sent a quest is a small quests.json change, best combined with the milestones format change.
+only); everyone should update together (messages carry a version number).
+
+## v0.24.1: Send a quest; accept or decline (owner's rules, 2026-12-11)
+
+- **Inbox = the team mailbox.** The **Inbox** chapter becomes the place where quests from
+  others arrive. Your own quick ideas go elsewhere:
+  - **Ctrl+N**, the Quick add button and the mini window's quick-add box now put new quests in
+    **Loose quests**, not the Inbox.
+  - Quests already in your Inbox stay there until you move them (or, if the owner prefers, they
+    are moved to Loose quests once, when updating; undo-able).
+- **Sending:** right-click a quest (or several) > **Send to...** > pick a friend from the
+  friends list. A copy goes to their mailbox: title, notes, tasks, deadline, importance,
+  category name, and who sent it.
+- **Receiving:** within about 30 seconds the quest appears in their **Inbox**, marked
+  **"New from Berk"**, with a Windows notification and the bell. It waits there for an answer:
+  - **Accept**: it becomes a normal quest of theirs (they can move it to any chapter).
+  - **Decline**: with an optional short note ("not my area", "no time this week"); it leaves
+    their Inbox.
+  - Accept / Decline are buttons in the quest panel and in the right-click menu.
+  - Until answered, it is not in their mini window "next quests" or the focus picker.
+- **Answers go back at once:** accept, decline, and later done or cancelled each send a short
+  note to the sender's mailbox. The sender gets a Windows notification within about
+  30 seconds (the mailbox check), e.g. "Ahmet accepted: Check weld drawing" or
+  "Ahmet declined: Check weld drawing - no time this week". If the sender's Questline is
+  closed, the note waits in the mailbox and shows at the next start.
+- **When they finish it,** your copy ticks itself (status back, idea 2); if they cancel it, you
+  are told and decide yourself.
+- **Data format v9:** each quest remembers who sent it / who it went to and the answer so far.
+  The old file is kept as `quests.json.v8.bak`. (Milestones then become format v10.)
+
+## v0.24.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11)
+
+- **Sent quests look different, without crowding the map:** your copy of a sent quest gets a
+  thin outline in a "sent" colour (one not used yet, e.g. violet-blue) and a short note in the
+  card's bottom line: "→ Ahmet · waiting", "→ Ahmet · accepted", "→ Ahmet · declined".
+  Done by them = the normal teal done card. No new badges or pills on the card.
+- **Hide them where they distract:**
+  - mini window: a **"Hide sent"** tick, next to "Hide waiting";
+  - focus picker (morning window): sent quests are left out unless "Show sent" is ticked.
+- **No answer by midnight:** a quest sent today that is neither accepted nor declined by 00:00
+  counts as **"no answer"**. The sender is not disturbed at night: the list waits for the
+  morning.
+- **Morning list:** right after the morning (focus) window closes (or at the first start of the
+  day if that window is turned off), a small window shows **"No answer yet"**: each quest, who
+  it went to, and when. Tick one or more and press **Send again**: the same quest goes to the
+  same person again (it replaces the old one in their Inbox, so it never shows twice), and the
+  clock starts again. Quests can also be taken back ("Cancel sending").
+- Not modal, never in the way; closing it without choosing keeps the quests in the list for
+  the next morning.
+
+**Speed:** all of this runs on the 30-second mailbox check and the existing midnight check,
+in the background. The "sent" outline is part of the card's normal drawing; nothing is added
+to the work done on every click.
+
+## v0.24.3: Your quest waits for the one you sent (idea 3)
+
+## v0.24.4: Team overview (idea 4)
 
 ## v0.25: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
-  automatically like before, with a `.v8.bak` copy.
+  cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
+  by sending quests in v0.24.1), upgraded automatically like before, with a `.v9.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
