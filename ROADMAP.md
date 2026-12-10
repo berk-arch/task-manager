@@ -4,7 +4,7 @@
 Python and PySide6, and nothing else. So:
 
 - Use only the standard library and PySide6. No pip installs, no network.
-  (An optional .exe build, made on the personal PC, is the final phase. Running from Spyder stays supported.)
+  (An optional .exe build, made on the personal PC, is the final version, v1.0. Running from Spyder stays supported.)
 - Write code that runs on **Python 3.10** and later (the work PC has 3.10 with PySide6
   Essentials + Addons; confirmed working on v0.6).
 - Tests use `unittest` (built in), so they also run on the work PC.
@@ -168,34 +168,47 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 - Dates are set relative to the day you insert the template, and a fresh copy never starts out overdue or "at risk".
 - The panel's task list now wraps long task names instead of scrolling sideways.
 
-## Order of the remaining phases (revised 2026-11)
+## Versions: what's done and what's next
 
-| Phase | What | Priority | Version |
+**How we work (from 2026-12-10):** the plan is by **version only**. One version = one step:
+it is built, committed, shown to you, and pushed with its own tag (`v0.22`, `v0.23`...).
+Small fixes after a push get a third number (`v0.21.1`). The old "Phase" numbers are kept in
+brackets only, so older notes still make sense.
+
+**Next up**
+
+| Version | What | Priority | State |
 | --- | --- | --- | --- |
-| 5 | Long titles fit on the cards (done) | Top | v0.7 |
-| 6 | Deadline colours, Jira flag + link (done; glow removed) | High | v0.8 |
-| 7 | Tidier panel, faster editing: copy/paste, multi-select edits, Alt-snap (done) | High | v0.9 |
-| 8 | Reminders (done) | Medium | v0.10 |
-| 9 | Dependencies across chapters, tidier right-click menu (done) | High | v0.11 |
-| 10 | Bigger title box in the panel, task boxes, reordering tasks and chapters, fold-away chapter list, mini "hide waiting" (done) | High | v0.12 |
-| 11 | Daily focus: morning welcome, arrival time, focus picker, Focus tab in the mini window (format v7) (done) | High | v0.13 |
-| 12 | End of day: 16:00 "how was the day?", overtime (19:30 / 21:00), day log book, 🌙 End day button (done) | High | v0.14 |
-| 12.1 | Fixes and tweaks: time box arrow, slimmer top bar, productivity in the log, better day answers, Arabic greetings (done; v0.14.2-v0.14.4 small fixes) | High | v0.14.1 |
-| 13 | Open quests report as an Excel file, for your supervisor (done) | Top | v0.15 |
-| 14 | Taskbar icon, a name for every part of the window (F1 Parts page), "Available now" in the report, your own leave time (done; icon and name kept) | Top | v0.16 |
-| 15 | Comfort: search (Ctrl+F), zoom to fit, Enter / F2, faster redraw, Export backup, window.py split (done) | Medium | v0.17 |
-| 16 | Cancel a quest; tasks remember when they were added and ticked (format v8) (done) | Top | v0.18 |
-| 17 | Tall layout for a vertical monitor: panels top and bottom, automatic switch (done) | Top | v0.19 |
-| 18 | Day numbers in the day log and the Excel report: quests and tasks opened / closed (done) | High | v0.20 |
-| 19 | Calendar view (done) | Low | v0.21 |
-| 20 | Light theme and small easter eggs (requested 2026-12-09) | Medium | v0.22 |
-| 21 | Milestones and a milestone timeline (format v9) | Medium | v0.23 |
-| 22 | Notes area linked to quests and tasks (requested 2026-12-06; design talk first; moved after milestones 2026-12-09) | High | v0.24 |
-| 23 | Standalone .exe (final) | Optional | v1.0 |
-| 24 | Look at quests on the iPhone (idea: QR code or Outlook e-mail) | Lowest | later |
-| - | Hand quests to the work PC's AI (parked 2026-12-06, see "Ideas parked") | - | - |
+| **v0.22** | Easter eggs (9 chosen, see below) | Medium | Decided, ready to build |
+| v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
+| v0.24 | Milestones and a milestone timeline (format v9) | Medium | Planned |
+| v0.25 | Notes area linked to quests and tasks | High | Design talk first |
+| v1.0 | Standalone .exe (no Spyder needed) | Optional | Planned (final) |
+| later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
+| - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
 
-Why this order:
+**Done**
+
+| Version | What | (old phase) |
+| --- | --- | --- |
+| v0.21 (+ v0.21.1) | Calendar view; clearer No-deadline list | 19 |
+| v0.20 | Day numbers in the day log and the Excel report | 18 |
+| v0.19 | Tall layout for a vertical monitor | 17 |
+| v0.18 | Cancel a quest; task dates (format v8) | 16 |
+| v0.17 | Comfort: search, zoom to fit, Enter / F2, faster redraw, Export backup | 15 |
+| v0.16 | Taskbar icon, a name for every part (F1 Parts page) | 14 |
+| v0.15 | Open quests report as an Excel file | 13 |
+| v0.14 (+ v0.14.1 - v0.14.4) | End of day, overtime, day log; small fixes | 12, 12.1 |
+| v0.13 | Daily focus and arrival time (format v7) | 11 |
+| v0.12 | Everyday editing: title box, task boxes, reordering, fold-away chapters | 10 |
+| v0.11 | Dependencies across chapters, tidier right-click menu | 9 |
+| v0.10 | Reminders (format v6) | 8 |
+| v0.9 | Tidier panel, copy / paste, multi-select edits, Alt-snap | 7 |
+| v0.8 | Deadline colours, Jira flag + link (format v5) | 6 |
+| v0.7 | Long titles fit on the cards | 5 |
+| v0.3 - v0.6 | The map, deadlines, the mini window | 0 - 4 |
+
+Why this order (history, written in phase numbers):
 - **Phase 5 comes first** because it's the most visible problem.
 - **Phase 6 builds on Phase 5:** the new title layout has to leave room for the "| J" tag.
 - **Phase 7 is independent of both,** but it's easier to test once cards look final.
@@ -1116,7 +1129,7 @@ one of several selected cards), Map menu (right-click empty map), Arrow menu (ri
 arrow), Chapter menu (right-click a chapter row), + Chapter menu, Focus menu (right-click 🎯),
 End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray icon and Tray menu.
 
-## Phase 15: Comfort (v0.17) - done
+## Done: v0.17: Comfort (Phase 15)
 
 - A "Zoom to fit" command (the logic already exists for templates), and search (Ctrl+F).
 - More keyboard shortcuts (Enter = next quest, F2 = rename the selected quest).
@@ -1151,7 +1164,7 @@ End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray i
 - **Still to check on the work PC:** the shortcuts in Spyder (Enter, F2, Ctrl+F, Ctrl+0,
   Ctrl+Shift+S) and that the backup folder picker opens.
 
-## Phase 16: Cancel a quest, and task dates (v0.18, format v8) - done
+## Done: v0.18: Cancel a quest, and task dates (format v8, Phase 16)
 
 Some quests stop mattering: the project changed, someone else did it, it was dropped.
 Today the only choices are "done" (not true) or delete (the history is lost).
@@ -1199,7 +1212,7 @@ phase so the dates start being collected as early as possible.
 - **Still to check on the work PC:** the upgrade of your real quests file (a `.v7.bak` copy is
   made first), and the new Summary box in real Excel.
 
-## Phase 17: Tall layout for a vertical monitor (v0.19) - done
+## Done: v0.19: Tall layout for a vertical monitor (Phase 17)
 
 The owner wants to use Questline on a 1920x1080 monitor turned on its side (1080 wide,
 1920 tall). Measured today at that size: **the window can't get narrower than 1,285 px**
@@ -1249,7 +1262,7 @@ its height empty.
 - **Still to check on the work PC:** turn the monitor, drag the window onto it, and see that
   it switches by itself.
 
-## Phase 18: Day numbers in the day log and the Excel report (v0.20) - done
+## Done: v0.20: Day numbers in the day log and the Excel report (Phase 18)
 
 How much came in and how much got finished each day.
 - **Day log** (end of day): one more line, e.g.
@@ -1273,7 +1286,7 @@ How much came in and how much got finished each day.
 - New file `questline/daycount.py` (the counting, no Qt). Nothing runs on clicks, so no slowdown.
 - **Still to check on the work PC:** the new box in real Excel.
 
-## Phase 19: Calendar view (v0.21) - low priority
+## Done: v0.21: Calendar view (Phase 19)
 
 A second way to look at the same quests, by date instead of by dependency.
 
@@ -1315,58 +1328,63 @@ A second way to look at the same quests, by date instead of by dependency.
   All chapters 78 ms per refresh (only while the calendar shows). Size check: one change
   255 ms, unchanged.
 
-## Phase 20: Light theme and small easter eggs (v0.22) - requested 2026-12-09
+## v0.22: Easter eggs (next)
 
-Noted for after the calendar; details to be talked through when we get there.
-- **Light theme:** a light version of the whole program (map, cards, panels, mini window,
-  pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
-  Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
-  other files (the map cards especially); those move into `theme.py` first, so both themes
-  come from one place. The Excel report keeps its own (light) look.
-- **Small easter eggs:** a few hidden, harmless surprises.
-  Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
-  anything animated. Each check runs only when its own trigger happens (never on every click);
-  nothing is written to quests.json. A pop-up never takes the keyboard away (not modal).
+A few hidden, harmless surprises (requested 2026-12-09, chosen 2026-12-09 / 12-10).
+Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
+anything animated. Each check runs only when its own trigger happens (never on every click);
+nothing is written to quests.json. A pop-up never takes the keyboard away (not modal).
 
-  **Chosen 2026-12-09** (the "dragon quest" idea was left out):
-  1. **Secret code:** on the map, type ↑ ↑ ↓ ↓ ← → ← → B A. Every card does a short golden
-     shimmer (Calm mode: no shimmer) and the message line says
-     "Cheat mode on: +30 XP (not really)".
-  2. **Chapter cleared:** finishing the last open quest of a chapter shows a small
-     "Chapter cleared!" banner with a little confetti for 2 seconds (Calm mode: banner only).
-  3. **Chatty title:** clicking "Questline" (top left) 5 times shows a random adventurer line
-     in the message line, e.g. "The tavern can wait. One more quest." (lines written for
-     Questline, not taken from games).
-  4. **Time traveller:** Ctrl+Z pressed 10 times in a row: "Achievement: Time traveller".
-     At most once a day.
-  5. **Quest machine:** 10 quests finished in one day: "Achievement: Quest machine". Once a day.
-  6. **Night watch:** still working after 21:00: "The night watch salutes you. Go home soon."
-     Once per evening.
-  7. **Weekend unlocked:** on Fridays the end-of-day window greets you with
-     "Weekend unlocked! 🗝" above the usual question.
-  8. **"Bu gün Allah için ne yaptın?"** (owner's idea): once a week, on a weekday picked at
-     random, right after the end-of-day window is closed, a small window asks in Turkish and
-     Arabic:
-     - Bu gün Allah için ne yaptın?
-     - ماذا فعلتَ اليوم لله؟
-     One button to close it. Nothing is saved. The day it falls on is picked fresh each week.
-  9. **"SM'nin haberi var mı?"** (owner's idea): when the 6th quest is deleted in one day
-     (deleting several at once counts each one), a message window says in Turkish and Arabic:
-     - Bu işlerin kaybolduğundan SM'nin haberi var mı?
-     - هل يعلم SM باختفاء هذه الأعمال؟
-     Once a day. The deletions are still done normally (and Ctrl+Z still brings them back).
+**Chosen 2026-12-09** (the "dragon quest" idea was left out):
+1. **Secret code:** on the map, type ↑ ↑ ↓ ↓ ← → ← → B A. Every card does a short golden
+   shimmer (Calm mode: no shimmer) and the message line says
+   "Cheat mode on: +30 XP (not really)".
+2. **Chapter cleared:** finishing the last open quest of a chapter shows a small
+   "Chapter cleared!" banner with a little confetti for 2 seconds (Calm mode: banner only).
+3. **Chatty title:** clicking "Questline" (top left) 5 times shows a random adventurer line
+   in the message line, e.g. "The tavern can wait. One more quest." (lines written for
+   Questline, not taken from games).
+4. **Time traveller:** Ctrl+Z pressed 10 times in a row: "Achievement: Time traveller".
+   At most once a day.
+5. **Quest machine:** 10 quests finished in one day: "Achievement: Quest machine". Once a day.
+6. **Night watch:** still working after 21:00: "The night watch salutes you. Go home soon."
+   Once per evening.
+7. **Weekend unlocked:** on Fridays the end-of-day window greets you with
+   "Weekend unlocked! 🗝" above the usual question.
+8. **"Bu gün Allah için ne yaptın?"** (owner's idea): once a week, on a weekday picked at
+   random, right after the end-of-day window is closed, a small window asks in Turkish and
+   Arabic:
+   - Bu gün Allah için ne yaptın?
+   - ماذا فعلتَ اليوم لله؟
+   One button to close it. Nothing is saved. The day it falls on is picked fresh each week.
+9. **"SM'nin haberi var mı?"** (owner's idea): when the 6th quest is deleted in one day
+   (deleting several at once counts each one), a message window says in Turkish and Arabic:
+   - Bu işlerin kaybolduğundan SM'nin haberi var mı?
+   - هل يعلم SM باختفاء هذه الأعمال؟
+   Once a day. The deletions are still done normally (and Ctrl+Z still brings them back).
 
-  Which ones fired today is kept in memory only, plus a small note in settings.json for the
-  "once a day / once a week" ones, so a restart doesn't repeat them.
+**Still to check:** the two Arabic lines were translated by Claude; someone who reads Arabic
+should look at them.
 
-  **Speed (checked 2026-12-09):** nothing here runs on normal clicks. The secret code
-  shimmers **every card** in the chapter (owner's choice, 2026-12-10; the lighter "only the
-  cards on screen" was offered): it may stutter for about a second on a 200-card chapter on a
-  slow PC, only while it plays. The confetti costs a little for 2 seconds when a chapter is
-  cleared. "Quest machine" keeps a running count instead of looking through every quest.
-  The first Arabic text may take a blink to show (Windows loads the font), once a week.
+Which ones fired today is kept in memory only, plus a small note in settings.json for the
+"once a day / once a week" ones, so a restart doesn't repeat them.
 
-## Phase 21: Milestones and a milestone timeline (v0.23)
+**Speed (checked 2026-12-09):** nothing here runs on normal clicks. The secret code
+shimmers **every card** in the chapter (owner's choice, 2026-12-10; the lighter "only the
+cards on screen" was offered): it may stutter for about a second on a 200-card chapter on a
+slow PC, only while it plays. The confetti costs a little for 2 seconds when a chapter is
+cleared. "Quest machine" keeps a running count instead of looking through every quest.
+The first Arabic text may take a blink to show (Windows loads the font), once a week.
+
+## v0.23: Light theme - requested 2026-12-09, details to talk through first
+
+A light version of the whole program (map, cards, panels, mini window,
+pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
+Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
+other files (the map cards especially); those move into `theme.py` first, so both themes
+come from one place. The Excel report keeps its own (light) look.
+
+## v0.24: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
@@ -1380,11 +1398,12 @@ Noted for after the calendar; details to be talked through when we get there.
     quest on the map.
   - Milestones without a deadline wait in a small list at the side.
   - Zoom the date range with the mouse wheel; a chapter filter shows one project at a time.
-- Opens from the view switch in the top bar: **Map | Calendar | Timeline**.
+- Opens from a small menu on the 📅 button (Calendar / Timeline), so the top bar gets no new
+  button (changed 2026-12-10; the calendar used a button instead of a Map | Calendar switch).
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## Phase 22: Notes area (v0.24) - requested 2026-12-06, design talk first
+## v0.25: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
@@ -1398,7 +1417,7 @@ notes file too; notes stay out of the Excel report, like quest notes; the day lo
 of a growing text file. First question still open: on a recent day with a meeting, a call or a
 shop day, what was written down, where, and what went wrong when it was needed later?
 
-## Phase 23 (final): Standalone .exe (v1.0)
+## v1.0 (final): Standalone .exe
 
 Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
 This would add double-click start **without Spyder**.
@@ -1423,7 +1442,7 @@ This would add double-click start **without Spyder**.
   Try a small test build early. If it's blocked, the Spyder way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
-## Phase 24 (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
+## Later (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
 
 **⚠ Needs internet or a network**, which the offline work PC doesn't have. It would only work on
 the other work PC that has internet (it has Python + PySide6). The offline PC can't take part:

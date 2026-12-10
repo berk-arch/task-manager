@@ -24,10 +24,16 @@ prefers plain language: explain what changed and why, without jargon.
   - **Push only when the owner says so**, with a version tag (`git tag -a vX.Y`). Push in a
     visible terminal tab, because Git Credential Manager may need a browser sign-in. Then
     check with `git ls-remote`.
-- **Work phase by phase from ROADMAP.md** ("Order of the remaining phases").
-  - Build one phase, commit it locally, then show the result and ask before pushing.
-  - Don't start the next phase unasked.
-  - New requests go into the roadmap first; show it to the owner before building.
+- **Work version by version from ROADMAP.md** ("Versions: what's done and what's next").
+  The owner found phases and versions hard to keep apart, so since 2026-12-10 the plan uses
+  **version numbers only**. Don't say "Phase N" for new work; old phase numbers appear only
+  in brackets as history.
+  - One version = one step: build it, bump `config.VERSION`, commit locally, show the result,
+    and ask before pushing it with its tag. Small fixes after a push: `vX.Y.Z`.
+  - Don't start the next version unasked.
+  - New requests go into the roadmap first, as a new or existing version; show it to the
+    owner before building.
+  - New test files are named after the version: `tests/test_v0_22.py`.
 
 ## Code map
 
@@ -35,12 +41,12 @@ prefers plain language: explain what changed and why, without jargon.
 - `questline/` modules:
   - `store.py`: data, rules, file format and migration. No Qt.
   - `window.py`: the main window's core (start-up, save / undo, building the window, refresh).
-    Split by area in Phase 15; each part is a mixin class that `MainWindow` inherits:
+    Split by area in v0.17; each part is a mixin class that `MainWindow` inherits:
     `window_panel.py` (quest panel), `window_chapters.py` (chapter list), `window_map.py`
     (map drawing, selection, keys like Enter / F2), `window_menus.py` (right-click menus),
     `window_day.py` (tray, reminders, focus, end of day, report, backup),
-    `window_layout.py` (side by side / tall layout for a vertical monitor, Phase 17),
-    `window_calendar.py` (switching map / calendar, what the chips do, Phase 19).
+    `window_layout.py` (side by side / tall layout for a vertical monitor, v0.19),
+    `window_calendar.py` (switching map / calendar, what the chips do, v0.21).
   - `mini.py`: the always-on-top mini window.
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `map_items.py`: the quest map.
@@ -93,25 +99,26 @@ The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, cli
 - **New features go in their own module** (like `focus.py` + `focus_ui.py`); `window.py` only
   wires them in.
   - When a file passes about **2,500 lines**, propose splitting it before adding more.
-  - After the Phase 15 split (v0.17) the biggest window file is `window_panel.py`, about 680
+  - After the v0.17 split the biggest window file is `window_panel.py`, about 680
     lines; `window.py` is about 520.
 - **Top bar is nearly full.** Before adding another button, consider a menu or the right-click menu.
-- **Run `python tools/size_check.py`** after a phase that touches saving, undo, the map or the
+- **Run `python tools/size_check.py`** after a version that touches saving, undo, the map or the
   mini window, and report any SLOW line.
 
 **What to do when a limit is reached** (do these only when needed; ask first):
 - **Saving slow:** write compact JSON (no indent, about half the size), or move quests done long
   ago into a yearly archive file.
-- **Map slow:** the map already redraws only the cards that changed (Phase 15, `card_key` in
+- **Map slow:** the map already redraws only the cards that changed (v0.17, `card_key` in
   `map_items.py`); arrows are always redrawn. Next step would be redrawing only changed arrows.
-- **A file too big:** split it by area, the way `window.py` was split in Phase 15.
+- **A file too big:** split it by area, the way `window.py` was split in v0.17.
 
 ## Checking work
 
 Use `D:\Anaconda\python.exe` (it has PySide6). Run with `QT_QPA_PLATFORM=offscreen`,
 `QT_QPA_FONTDIR=C:\Windows\Fonts` and `PYTHONIOENCODING=utf-8`, and run the tests with a timeout.
 
-- Tests: `python -m unittest discover -s tests` (about 20 s; add a `tests/test_phaseN.py` per phase).
+- Tests: `python -m unittest discover -s tests` (about 60 s; add a `tests/test_vX_Y.py` per version;
+  older ones are named `test_phaseN.py`).
 - Lint: `python -m pyflakes questline tests`
 - 3.10 syntax: `ast.parse(source, feature_version=(3, 10))` on every `.py` file.
 - **Screenshots:** for UI changes, render offscreen with `widget.grab()`, look at them, and send
