@@ -181,7 +181,7 @@ brackets only, so older notes still make sense.
 
 | Version | What | Priority | State |
 | --- | --- | --- | --- |
-| **v0.22** | Easter eggs (9 chosen, see below) | Medium | Built 2026-12-11 (not pushed yet) |
+| **v0.22** | Easter eggs (9 chosen, see below) | Medium | Done, pushed 2026-12-11 |
 | v0.23 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
 | v0.23.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
 | v0.23.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
