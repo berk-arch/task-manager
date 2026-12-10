@@ -188,7 +188,9 @@ brackets only, so older notes still make sense.
 | v0.24.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
 | v0.24.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
 | v0.24.4 | Team: team overview | High | Chosen 2026-12-11 |
-| v0.24.5+ | Team ideas 5-8 (report, send back, team message, shared templates) | - | Waiting for the owner's answer |
+| v0.24.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
+| v0.24.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
+| v0.24.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.25 | Milestones and a milestone timeline (format v10) | Medium | Planned |
 | v0.26 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
@@ -1446,18 +1448,17 @@ settings.json and questline_log.txt stay on each PC. Give juniors only the progr
 never your own folder (your settings.json would make their Questline think it is you; the
 PC-name check catches it).
 
-**Team ideas** (brainstorm 2026-12-10). **Chosen 2026-12-11: 1-4.** 5-8 still waiting for the
-owner's answer:
+**Team ideas** (brainstorm 2026-12-10). **Chosen 2026-12-11: 1-7; 8 left out.**
 1. Send a quest to someone. **Chosen** (v0.24.1).
 2. Status back: accepted / declined / done / cancelled come back to the sender. **Chosen**
    (v0.24.1).
 3. Your quest waits for the one you sent; it unlocks when they finish. **Chosen** (v0.24.3).
 4. Team overview: each person publishes a small read-only summary (chapters they choose).
    **Chosen** (v0.24.4).
-5. One combined team Excel report for the supervisor. (waiting)
-6. Send back / ask for help, with a note. (waiting)
-7. One-line team message to everyone. (waiting)
-8. Shared quest templates in the team folder. (waiting)
+5. One combined team Excel report for the supervisor. **Chosen** (v0.24.5).
+6. Send back / ask for help, with a note. **Chosen** (v0.24.6).
+7. One-line team message to everyone. **Chosen** (v0.24.7).
+8. Shared quest templates in the team folder. Left out (2026-12-11).
 Notes from the brainstorm: anyone with access to the folder can read the files (work quests
 only); everyone should update together (messages carry a version number).
 
@@ -1467,8 +1468,8 @@ only); everyone should update together (messages carry a version number).
   others arrive. Your own quick ideas go elsewhere:
   - **Ctrl+N**, the Quick add button and the mini window's quick-add box now put new quests in
     **Loose quests**, not the Inbox.
-  - Quests already in your Inbox stay there until you move them (or, if the owner prefers, they
-    are moved to Loose quests once, when updating; undo-able).
+  - Quests already in your Inbox **stay there** until you move them yourself (owner's choice,
+    2026-12-11); nothing is moved automatically.
 - **Sending:** right-click a quest (or several) > **Send to...** > pick a friend from the
   friends list. A copy goes to their mailbox: title, notes, tasks, deadline, importance,
   category name, and who sent it.
@@ -1516,6 +1517,12 @@ to the work done on every click.
 ## v0.24.3: Your quest waits for the one you sent (idea 3)
 
 ## v0.24.4: Team overview (idea 4)
+
+## v0.24.5: One combined team Excel report (idea 5)
+
+## v0.24.6: Send back / ask for help (idea 6)
+
+## v0.24.7: Team message (idea 7)
 
 ## v0.25: Milestones and a milestone timeline
 
