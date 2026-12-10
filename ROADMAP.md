@@ -172,7 +172,9 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 
 **How we work (from 2026-12-10):** the plan is by **version only**. One version = one step:
 it is built, committed, shown to you, and pushed with its own tag (`v0.22`, `v0.23`...).
-Small fixes after a push get a third number (`v0.21.1`). The old "Phase" numbers are kept in
+Small fixes after a push get a third number (`v0.21.1`). A big feature is split into steps
+that share one version: the team feature is v0.24, then v0.24.1, v0.24.2... (owner's choice,
+2026-12-10). Each step is still built, shown and pushed on its own. The old "Phase" numbers are kept in
 brackets only, so older notes still make sense.
 
 **Next up**
@@ -181,10 +183,10 @@ brackets only, so older notes still make sense.
 | --- | --- | --- | --- |
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Decided, ready to build |
 | v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
-| v0.24 | Team: join the shared team folder, friends list | High | Agreed 2026-12-10 |
+| v0.24 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
+| v0.24.1, v0.24.2, ... | Team, next steps: sending quests and more (order set after the owner's review of the ideas) | High | To review |
 | v0.25 | Milestones and a milestone timeline (format v9) | Medium | Planned |
 | v0.26 | Notes area linked to quests and tasks | High | Design talk first |
-| ? | Team: sending quests and more (ideas waiting for the owner's review) | - | To review |
 | v1.0 | Standalone .exe (no Spyder needed) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
@@ -1440,7 +1442,9 @@ settings.json and questline_log.txt stay on each PC. Give juniors only the progr
 never your own folder (your settings.json would make their Questline think it is you; the
 PC-name check catches it).
 
-**Team ideas waiting for the owner's review** (from the 2026-12-10 brainstorm; not planned yet):
+**Team ideas waiting for the owner's review** (from the 2026-12-10 brainstorm; not planned yet).
+After the review they become the next team steps, **v0.24.1, v0.24.2, ...** (a small fix
+in between simply takes the next number too):
 1. Send a quest to someone ("Send to...", lands in their Inbox with a Windows notification).
 2. Status back: accepted / done / cancelled notes come back to the sender.
 3. Your quest waits for the one you sent; it unlocks when they finish.
