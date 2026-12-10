@@ -181,8 +181,10 @@ brackets only, so older notes still make sense.
 | --- | --- | --- | --- |
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Decided, ready to build |
 | v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
-| v0.24 | Milestones and a milestone timeline (format v9) | Medium | Planned |
-| v0.25 | Notes area linked to quests and tasks | High | Design talk first |
+| v0.24 | Team: join the shared team folder, friends list | High | Agreed 2026-12-10 |
+| v0.25 | Milestones and a milestone timeline (format v9) | Medium | Planned |
+| v0.26 | Notes area linked to quests and tasks | High | Design talk first |
+| ? | Team: sending quests and more (ideas waiting for the owner's review) | - | To review |
 | v1.0 | Standalone .exe (no Spyder needed) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
@@ -1384,7 +1386,74 @@ Windows"). Today's colours live mostly in `theme.py`, but some are written strai
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
 
-## v0.24: Milestones and a milestone timeline
+## v0.24: Team - join the shared team folder, friends list (agreed 2026-12-10)
+
+The owner and the junior engineers each run Questline on their own PC. The team has a shared
+network folder (the Excel report already goes there). No internet is needed: the shared folder
+works as a mailbox. This first step only sets things up and shows **who uses Questline**;
+sending quests comes in a later version (see "Team ideas waiting for review" below).
+
+**First start after the update**
+1. A small welcome window (not modal) asks for **your name**, pre-filled with the Windows user
+   name.
+2. Then the **shared folder location** to paste (the owner sends everyone the same one, e.g.
+   `\\server\team\Questline`).
+3. Questline checks it can reach the folder and write a file there; if not, it says so plainly.
+4. **"Not now"** is allowed: Questline works alone as before; join later from the Team window.
+5. Name and folder path are kept in **settings.json** on that PC (never in quests.json, never
+   on GitHub).
+
+**What it creates in the shared folder**
+```
+Questline\
+  team_log.txt        "2027-01-05 09:12  Ahmet joined (PC-ENG-04)"  - one line per join, kept
+  people\
+    Berk\
+      profile.txt     name, date first joined, PC name, Questline version, last seen
+      inbox\          this person's mailbox (used from the next team version on)
+```
+- **Name already taken, or the same name on another PC:** profile.txt records the **PC name**.
+  Starting as "Berk" on a different PC asks: "Berk is already used on PC-ENG-04. Is this you on
+  a new PC, or are you someone else?" A new PC updates the profile (and adds a log line);
+  someone else picks another name. This also catches a copied settings.json.
+- Names become folder names, so characters Windows doesn't allow in folder names are removed.
+
+**Friends list (Team window)**
+- Opens from right-click empty map → **Team...**, or **Ctrl+T** (no new top-bar button).
+- Shows everyone in `people\`: name, date joined, and **last seen** ("active now", "3 days
+  ago"). Each Questline updates its own "last seen" every 10 minutes.
+- Read only for now. It is the list you will later send quests to.
+- Also shows your own name and the folder, with "Change..." to rejoin or fix the path.
+
+**Speed (checked with the owner 2026-12-10)**
+- The risk is not how often it checks but a slow or unreachable network folder: Windows can
+  wait 20-60 s before giving up. So every shared-folder access runs in a **background helper**
+  with a time limit, never in the window's own work; clicks never wait for the network.
+- If the folder can't be reached: a quiet "Team: offline", tried again later.
+- **Mailbox check every 30 seconds** (one small folder listing; starts in this version,
+  although the mailbox stays empty until sending exists). **Friends list read only when the Team
+  window opens.** One small "last seen" write every 10 minutes. Nothing added to quests.json or
+  to the work done on every click.
+
+**Updating stays the same:** copy `quest_tracker.py` and `questline\` only. quests.json,
+settings.json and questline_log.txt stay on each PC. Give juniors only the program files,
+never your own folder (your settings.json would make their Questline think it is you; the
+PC-name check catches it).
+
+**Team ideas waiting for the owner's review** (from the 2026-12-10 brainstorm; not planned yet):
+1. Send a quest to someone ("Send to...", lands in their Inbox with a Windows notification).
+2. Status back: accepted / done / cancelled notes come back to the sender.
+3. Your quest waits for the one you sent; it unlocks when they finish.
+4. Team overview: each person publishes a small read-only summary (chapters they choose).
+5. One combined team Excel report for the supervisor.
+6. Send back / ask for help, with a note.
+7. One-line team message to everyone.
+8. Shared quest templates in the team folder.
+Notes from the brainstorm: anyone with access to the folder can read the files (work quests
+only); everyone should update together (messages carry a version number); remembering who
+sent a quest is a small quests.json change, best combined with the milestones format change.
+
+## v0.25: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v9 (`milestone: false`), upgraded
@@ -1403,7 +1472,7 @@ come from one place. The Excel report keeps its own (light) look.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## v0.25: Notes area - requested 2026-12-06, design talk first
+## v0.26: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
@@ -1537,7 +1606,10 @@ colleagues, live Jira/email/calendar connections, a phone version.
 ## Deploying to the work PC
 
 1. Copy the folder: `quest_tracker.py`, `questline/` and optionally `tests/`.
-   Don't copy your personal `quests.json` unless you mean to.
+   Don't copy your personal `quests.json` unless you mean to. When updating, your
+   `quests.json`, `settings.json` and `questline_log.txt` stay where they are; move all three
+   together only when moving Questline to a new folder or PC. Never give your own files to
+   a colleague (from v0.24 settings.json holds your team name).
 2. In Spyder, open `quest_tracker.py` and press F5.
 3. Work PC (checked): Python 3.10 with PySide6 Essentials + Addons. To re-check:
    `import sys, PySide6; print(sys.version, PySide6.__version__)` in the Spyder console.
