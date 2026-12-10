@@ -15,7 +15,7 @@ Kısaca: Sadece program dosyalarını değiştirin. Görevleriniz ve ayarların�
 2) YEDEK ALIN (1 dakika sürer)
    Questline klasöründeki şu 3 dosyayı başka bir klasöre kopyalayın:
    - quests.json          (görevleriniz)
-   - settings.json        (ayarlarınız; v0.24'ten itibaren takım adınız da burada)
+   - settings.json        (ayarlarınız; v0.23'ten itibaren takım adınız da burada)
    - questline_log.txt    (gün sonu günlüğünüz)
 
 

@@ -173,7 +173,7 @@ ready-made questline as a new chapter, which Ctrl+Z removes in one step. The win
 **How we work (from 2026-12-10):** the plan is by **version only**. One version = one step:
 it is built, committed, shown to you, and pushed with its own tag (`v0.22`, `v0.23`...).
 Small fixes after a push get a third number (`v0.21.1`). A big feature is split into steps
-that share one version: the team feature is v0.24, then v0.24.1, v0.24.2... (owner's choice,
+that share one version: the team feature is v0.23, then v0.23.1, v0.23.2... (owner's choice,
 2026-12-10). Each step is still built, shown and pushed on its own. The old "Phase" numbers are kept in
 brackets only, so older notes still make sense.
 
@@ -182,15 +182,15 @@ brackets only, so older notes still make sense.
 | Version | What | Priority | State |
 | --- | --- | --- | --- |
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Built 2026-12-11 (not pushed yet) |
-| v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
-| v0.24 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
-| v0.24.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
-| v0.24.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
-| v0.24.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
-| v0.24.4 | Team: team overview | High | Chosen 2026-12-11 |
-| v0.24.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
-| v0.24.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
-| v0.24.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
+| v0.23 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
+| v0.23.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
+| v0.23.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
+| v0.23.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
+| v0.23.4 | Team: team overview | High | Chosen 2026-12-11 |
+| v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
+| v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
+| v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
+| v0.24 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
 | v0.25 | Milestones and a milestone timeline (format v10) | Medium | Planned |
 | v0.26 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
@@ -1404,15 +1404,7 @@ slow PC, only while it plays. The confetti costs a little for 2 seconds when a c
 cleared. "Quest machine" keeps a running count instead of looking through every quest.
 The first Arabic text may take a blink to show (Windows loads the font), once a week.
 
-## v0.23: Light theme - requested 2026-12-09, details to talk through first
-
-A light version of the whole program (map, cards, panels, mini window,
-pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
-Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
-other files (the map cards especially); those move into `theme.py` first, so both themes
-come from one place. The Excel report keeps its own (light) look.
-
-## v0.24: Team - join the shared team folder, friends list (agreed 2026-12-10)
+## v0.23: Team - join the shared team folder, friends list (agreed 2026-12-10)
 
 The owner and the junior engineers each run Questline on their own PC. The team has a shared
 network folder (the Excel report already goes there). No internet is needed: the shared folder
@@ -1467,20 +1459,20 @@ never your own folder (your settings.json would make their Questline think it is
 PC-name check catches it).
 
 **Team ideas** (brainstorm 2026-12-10). **Chosen 2026-12-11: 1-7; 8 left out.**
-1. Send a quest to someone. **Chosen** (v0.24.1).
+1. Send a quest to someone. **Chosen** (v0.23.1).
 2. Status back: accepted / declined / done / cancelled come back to the sender. **Chosen**
-   (v0.24.1).
-3. Your quest waits for the one you sent; it unlocks when they finish. **Chosen** (v0.24.3).
+   (v0.23.1).
+3. Your quest waits for the one you sent; it unlocks when they finish. **Chosen** (v0.23.3).
 4. Team overview: each person publishes a small read-only summary (chapters they choose).
-   **Chosen** (v0.24.4).
-5. One combined team Excel report for the supervisor. **Chosen** (v0.24.5).
-6. Send back / ask for help, with a note. **Chosen** (v0.24.6).
-7. One-line team message to everyone. **Chosen** (v0.24.7).
+   **Chosen** (v0.23.4).
+5. One combined team Excel report for the supervisor. **Chosen** (v0.23.5).
+6. Send back / ask for help, with a note. **Chosen** (v0.23.6).
+7. One-line team message to everyone. **Chosen** (v0.23.7).
 8. Shared quest templates in the team folder. Left out (2026-12-11).
 Notes from the brainstorm: anyone with access to the folder can read the files (work quests
 only); everyone should update together (messages carry a version number).
 
-## v0.24.1: Send a quest; accept or decline (owner's rules, 2026-12-11)
+## v0.23.1: Send a quest; accept or decline (owner's rules, 2026-12-11)
 
 - **Inbox = the team mailbox.** The **Inbox** chapter becomes the place where quests from
   others arrive. Your own quick ideas go elsewhere:
@@ -1508,7 +1500,7 @@ only); everyone should update together (messages carry a version number).
 - **Data format v9:** each quest remembers who sent it / who it went to and the answer so far.
   The old file is kept as `quests.json.v8.bak`. (Milestones then become format v10.)
 
-## v0.24.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11)
+## v0.23.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11)
 
 - **Sent quests look different, without crowding the map:** your copy of a sent quest gets a
   thin outline in a "sent" colour (one not used yet, e.g. violet-blue) and a short note in the
@@ -1532,21 +1524,29 @@ only); everyone should update together (messages carry a version number).
 in the background. The "sent" outline is part of the card's normal drawing; nothing is added
 to the work done on every click.
 
-## v0.24.3: Your quest waits for the one you sent (idea 3)
+## v0.23.3: Your quest waits for the one you sent (idea 3)
 
-## v0.24.4: Team overview (idea 4)
+## v0.23.4: Team overview (idea 4)
 
-## v0.24.5: One combined team Excel report (idea 5)
+## v0.23.5: One combined team Excel report (idea 5)
 
-## v0.24.6: Send back / ask for help (idea 6)
+## v0.23.6: Send back / ask for help (idea 6)
 
-## v0.24.7: Team message (idea 7)
+## v0.23.7: Team message (idea 7)
+
+## v0.24: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11)
+
+A light version of the whole program (map, cards, panels, mini window,
+pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
+Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
+other files (the map cards especially); those move into `theme.py` first, so both themes
+come from one place. The Excel report keeps its own (light) look.
 
 ## v0.25: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
-  by sending quests in v0.24.1), upgraded automatically like before, with a `.v9.bak` copy.
+  by sending quests in v0.23.1), upgraded automatically like before, with a `.v9.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
@@ -1698,7 +1698,7 @@ colleagues, live Jira/email/calendar connections, a phone version.
    Don't copy your personal `quests.json` unless you mean to. When updating, your
    `quests.json`, `settings.json` and `questline_log.txt` stay where they are; move all three
    together only when moving Questline to a new folder or PC. Never give your own files to
-   a colleague (from v0.24 settings.json holds your team name).
+   a colleague (from v0.23 settings.json holds your team name).
 2. Double-click `start_questline.bat`, or in cmd: `python quest_tracker.py`.
 3. Work PC (checked): Python 3.10 with PySide6 Essentials + Addons. To re-check:
    in cmd: `python -c "import sys, PySide6; print(sys.version, PySide6.__version__)"`.

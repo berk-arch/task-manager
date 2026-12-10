@@ -33,7 +33,7 @@ prefers plain language: explain what changed and why, without jargon.
   - One version = one step: build it, bump `config.VERSION`, commit locally, show the result,
     and ask before pushing it with its tag. Small fixes after a push: `vX.Y.Z`.
   - A big feature keeps one version and numbers its steps with the third number: the team
-    feature is v0.24, then v0.24.1, v0.24.2... (each step built, shown and pushed on its own).
+    feature is v0.23, then v0.23.1, v0.23.2... (each step built, shown and pushed on its own).
   - Don't start the next version unasked.
   - New requests go into the roadmap first, as a new or existing version; show it to the
     owner before building.
