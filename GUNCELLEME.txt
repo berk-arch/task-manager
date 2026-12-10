@@ -1,0 +1,68 @@
+QUESTLINE NASIL GÜNCELLENİR
+===========================
+
+Kısaca: Sadece program dosyalarını değiştirin. Görevleriniz ve ayarlarınız yerinde kalır.
+
+
+1) QUESTLINE'I TAMAMEN KAPATIN
+   - Pencereyi kapatmak yetmez: Questline saatin yanındaki simgede (tepside) çalışmaya
+     devam eder.
+   - Saatin yanındaki Questline simgesine sağ tıklayın > Quit Questline.
+   - Spyder'dan çalıştırıyorsanız: Spyder konsolunu da yeniden başlatın
+     (Consoles > Restart kernel). Yoksa Spyder eski sürümü hafızada tutabilir.
+
+
+2) YEDEK ALIN (1 dakika sürer)
+   Questline klasöründeki şu 3 dosyayı başka bir klasöre kopyalayın:
+   - quests.json          (görevleriniz)
+   - settings.json        (ayarlarınız; v0.24'ten itibaren takım adınız da burada)
+   - questline_log.txt    (gün sonu günlüğünüz)
+
+
+3) YENİ SÜRÜMÜ ALIN
+   - İnterneti olan bilgisayarda şu sayfayı açın:
+       https://github.com/berk-arch/task-manager/tags
+   - İstediğiniz sürümün yanındaki "zip" bağlantısına tıklayın (örnek: v0.21.1).
+   - ZIP dosyasını USB belleğe kopyalayıp iş bilgisayarına getirin ve bir klasöre çıkartın.
+
+
+4) PROGRAM DOSYALARINI DEĞİŞTİRİN
+   ZIP'ten çıkan klasörden, kendi Questline klasörünüze SADECE şunları kopyalayın:
+   - quest_tracker.py      (eskisinin üzerine yazın)
+   - questline klasörü     (önce eski "questline" klasörünü silin, sonra yenisini kopyalayın)
+   - tests klasörü         (isteğe bağlı)
+
+   DOKUNMAYIN:
+   - quests.json, settings.json, questline_log.txt ve quests.json.*.bak dosyaları
+     (ZIP'te zaten yoklar; olduğu gibi kalsınlar).
+   - start_questline.bat: içindeki Python yolunu kendiniz değiştirdiyseniz, eskisini
+     koruyun.
+
+
+5) ÇALIŞTIRIN VE KONTROL EDİN
+   - Spyder'da quest_tracker.py dosyasını açıp F5'e basın
+     (ya da start_questline.bat dosyasına çift tıklayın).
+   - Pencerenin başlığında yeni sürüm numarası görünmeli, örnek: "Questline 0.21.1".
+   - Görevleriniz eskisi gibi orada olmalı.
+   - Dosya düzeni değişen sürümlerde Questline eski dosyanın bir kopyasını kendisi saklar
+     (örnek: quests.json.v8.bak). Bunu silmeyin.
+
+
+BİR SORUN OLURSA
+   - Questline'ı kapatın (simgeye sağ tıklayın > Quit Questline).
+   - 2. adımda yedeklediğiniz 3 dosyayı geri kopyalayın.
+   - Eski sürümün program dosyalarını geri koyun (GitHub'daki aynı sayfadan eski sürümün
+     ZIP'ini indirebilirsiniz).
+
+
+TAKIM ARKADAŞLARINA PROGRAMI VERİRKEN
+   - Sadece program dosyalarını verin: quest_tracker.py, questline klasörü,
+     start_questline.bat (ve isterseniz tests).
+   - Kendi quests.json, settings.json ve questline_log.txt dosyalarınızı ASLA vermeyin.
+     Onlar sizin görevleriniz ve ayarlarınızdır; settings.json'unuzu alan kişinin
+     Questline'ı onu siz sanar.
+
+
+BAŞKA BİLGİSAYARA VEYA KLASÖRE TAŞIRKEN
+   - Program dosyalarıyla birlikte quests.json, settings.json ve questline_log.txt
+     dosyalarının üçünü birden taşıyın.
