@@ -50,9 +50,11 @@ prefers plain language: explain what changed and why, without jargon.
     (map drawing, selection, keys like Enter / F2), `window_menus.py` (right-click menus),
     `window_day.py` (tray, reminders, focus, end of day, report, backup),
     `window_layout.py` (side by side / tall layout for a vertical monitor, v0.19),
-    `window_calendar.py` (switching map / calendar, what the chips do, v0.21).
+    `window_calendar.py` (switching map / calendar, what the chips do, v0.21),
+    `window_eggs.py` (easter eggs, v0.22).
   - `mini.py`: the always-on-top mini window.
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
+  - `eggs.py` + `eggs_ui.py`: easter eggs. Hidden on purpose: keep them out of F1 help.
   - `map_items.py`: the quest map.
   - `editors.py`: the title box and the task / chapter lists.
   - `focus.py` + `focus_ui.py`: daily focus.

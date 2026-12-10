@@ -181,7 +181,7 @@ brackets only, so older notes still make sense.
 
 | Version | What | Priority | State |
 | --- | --- | --- | --- |
-| **v0.22** | Easter eggs (9 chosen, see below) | Medium | Decided, ready to build |
+| **v0.22** | Easter eggs (9 chosen, see below) | Medium | Built 2026-12-11 (not pushed yet) |
 | v0.23 | Light theme (dark / light switch) | Medium | Details to talk through first |
 | v0.24 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
 | v0.24.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
@@ -1338,7 +1338,7 @@ A second way to look at the same quests, by date instead of by dependency.
   All chapters 78 ms per refresh (only while the calendar shows). Size check: one change
   255 ms, unchanged.
 
-## v0.22: Easter eggs (next)
+## v0.22: Easter eggs - built 2026-12-11
 
 A few hidden, harmless surprises (requested 2026-12-09, chosen 2026-12-09 / 12-10).
 Rules: never in the way of work, never slow, never touch the data, and Calm mode turns off
@@ -1375,6 +1375,24 @@ nothing is written to quests.json. A pop-up never takes the keyboard away (not m
 
 **Still to check:** the two Arabic lines were translated by Claude; someone who reads Arabic
 should look at them.
+
+**What was built (2026-12-11):**
+- All 9, as listed above. Hidden on purpose: not in F1 help.
+- **Secret code:** works while the map has the keyboard (click the map first). The shimmer
+  lasts **1 second by the clock**: on a slow PC it shows fewer frames instead of lasting longer.
+  Measured on 200 cards: about 38 ms per frame on this PC (about 26 frames in that second);
+  the work PC may show it choppier, still for 1 second only.
+- **Chapter cleared:** only real chapters (not Inbox or Loose quests), only when the last open
+  quest is finished (not when the chapter just has nothing left). Clicks go through the banner.
+- **Ctrl+Z ×10 in a row:** any new change breaks the streak.
+- **Quest machine:** counts quests finished today (one count at start-up, then a running count).
+- **Night watch:** on the first change after 21:00 (until 04:00 it still counts as the evening).
+- **"Bu gün Allah için ne yaptın?":** after the end-of-day window closes (Save or Later), on
+  the week's day. Weekends never. Bigger text; the Arabic line reads right to left.
+- **SM message:** deleting a whole chapter counts each of its quests.
+- What already showed is kept in settings.json ("eggs"); nothing in quests.json.
+- New files `questline/eggs.py` (rules, no Qt), `eggs_ui.py` (windows, banner, shimmer),
+  `window_eggs.py` (wiring). Size check: one change 265 ms (OK), unchanged in practice.
 
 Which ones fired today is kept in memory only, plus a small note in settings.json for the
 "once a day / once a week" ones, so a restart doesn't repeat them.

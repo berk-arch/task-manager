@@ -28,10 +28,11 @@ from .window_chapters import ChapterMixin
 from .window_menus import MenuMixin
 from .window_map import MapMixin
 from .window_calendar import CalendarMixin
+from .window_eggs import EggsMixin
 
 
 class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, CalendarMixin,
-                 QMainWindow):
+                 EggsMixin, QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
@@ -76,6 +77,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.save_retry.setInterval(3000)
         self.save_retry.timeout.connect(self.save)
         self.build_ui()
+        self.setup_eggs()               # easter eggs (v0.22): only listen, never slow anything
         self.mini = MiniWindow(self)    # always-on-top "next quests" window (hidden until asked)
         self.rem_win = ReminderWindow(self)
         self.tray = self.make_tray()    # None where Windows has no tray (or in tests)
@@ -126,6 +128,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         if not self.history.commit(self.store.snapshot(), key):
             return False
         self.save()
+        self.egg_changed()
         return True
 
     def commit_desc(self):
@@ -164,6 +167,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         snap = self.history.undo()
         if snap is not None:
             self.restore(snap)
+            self.egg_undone()
 
     def redo(self):
         self.flush_panel_edits()
@@ -214,6 +218,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
             self.end_dlg.close()
         if self.export_dlg is not None:
             self.export_dlg.close()
+        self.egg_close_all()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()

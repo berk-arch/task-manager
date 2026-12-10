@@ -11,6 +11,8 @@ from .endday import (MOODS, FEELINGS, overtime_options, ask_time_for, closed_on,
                      farewell, is_arabic)
 from .focus_ui import long_day
 from .settings import end_times_ok
+from .eggs import is_friday, WEEKEND_LINE
+from .theme import TEAL
 
 
 class EndDayDialog(QDialog):
@@ -34,6 +36,12 @@ class EndDayDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 16)
         v.setSpacing(10)
+        self.weekend = None
+        if is_friday(self.day):                 # easter egg (v0.22)
+            self.weekend = QLabel(WEEKEND_LINE)
+            self.weekend.setObjectName("weekendLine")
+            self.weekend.setStyleSheet("color:%s; font-weight:700; font-size:14px;" % TEAL)
+            v.addWidget(self.weekend)
         hello = QLabel("How was your day?")
         hello.setObjectName("focusHello")
         v.addWidget(hello)

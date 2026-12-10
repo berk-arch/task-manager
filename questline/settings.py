@@ -58,6 +58,8 @@ DEFAULTS = {
     # Calendar view (Phase 19)
     "calendar_view": "month",   # "month" or "week"
     "calendar_all": False,      # show every chapter, not just the current one
+    # Easter eggs (v0.22): what already showed today / this week, so a restart doesn't repeat it
+    "eggs": {},
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -127,6 +129,8 @@ class Settings:
             v["layout"] = "auto"
         if not (isinstance(v["panel_height"], int) and 200 <= v["panel_height"] <= 1200):
             v["panel_height"] = DEFAULTS["panel_height"]
+        if not isinstance(v["eggs"], dict):
+            v["eggs"] = {}
         if v["calendar_view"] not in ("month", "week"):
             v["calendar_view"] = "month"
         if v["mini_tab"] not in ("all", "focus"):

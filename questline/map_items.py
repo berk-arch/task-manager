@@ -1,6 +1,7 @@
 """Things drawn on the quest map: quest cards, dependency arrows and the zoomable view."""
 import json
 import math
+import time
 
 from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
 from PySide6.QtGui import (QColor, QPen, QPainter, QPainterPath, QPainterPathStroker,
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsView, QGraphicsItem, QGraphicsPat
 from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFIX
 from .textfit import fit, suffix_x
 from .icons import draw_bell, draw_link
+from .eggs_ui import shine_band
 from .theme import (CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
@@ -20,6 +22,8 @@ PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward dire
 
 
 # Card layout (card units). Title: up to 3 lines; bottom row: status / category / task count.
+SHINE_S = 1.0           # the shimmer lasts 1 second by the clock (fewer frames on a slow PC)
+clock = time.monotonic  # tests replace it
 TITLE_BOX = QRectF(14, 6, NODE_W - 22, 41)      # left of 14 leaves room for the category stripe
 BOTTOM_Y, BOTTOM_H = 47, 14
 TITLE_SIZES = (9.5, 8.5, 7.5)                   # tried in order; 7.5 pt allows a third line
@@ -90,6 +94,8 @@ class QuestNode(QGraphicsItem):
         self.hover_on = False
         self.hover_t = 0.0          # 0..1 hover progress (grow / brightness)
         self.hover_port = None      # dot currently under the cursor
+        self.shine = 0.0            # easter egg (v0.22): golden shimmer, 1 -> 0 over SHINE_S
+        self.shine_from = 0.0       # when it started (clock())
         self.setAcceptHoverEvents(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable
@@ -288,16 +294,20 @@ class QuestNode(QGraphicsItem):
     def animate(self):
         """Called ~60 times a second while anything moves: ease the hover effect in / out
         (in Calm mode it switches at once). Returns True while it is still changing."""
+        shining = self.shine > 0
+        if shining:                     # the secret code's shimmer (one second)
+            self.shine = max(0.0, 1.0 - (clock() - self.shine_from) / SHINE_S)
+            self.update()
         target = 1.0 if self.hover_on else 0.0
         if self.hover_t == target:
-            return False
+            return shining
         self.hover_t += (target - self.hover_t) * 0.22
         if self.ctl.calm or abs(target - self.hover_t) < 0.01:
             self.hover_t = target
         if self.hover_t == 0.0:
             self.setZValue(0)
         self.update()
-        return self.hover_t != target
+        return self.hover_t != target or shining
 
     def paint(self, p, option, widget=None):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -430,6 +440,11 @@ class QuestNode(QGraphicsItem):
             p.drawText(QRectF(box.left() + 16, box.top(), box.width() - 18, box.height()),
                        Qt.AlignmentFlag.AlignCenter, str(self.link_count()))
         self.paint_ports(p, border)
+        if self.shine > 0:
+            shine_band(p, r, self.shine)
+
+    def start_shine(self):
+        self.shine, self.shine_from = 1.0, clock()
 
     def paint_cancel_badge(self, p, r):
         """"Cancelled" pill on the top edge, right side (where the deadline badge would be)."""
@@ -605,6 +620,12 @@ class QuestView(QGraphicsView):
         super().mouseReleaseEvent(ev)
         if self.dragMode() != QGraphicsView.DragMode.ScrollHandDrag:
             self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+
+    def keyPressEvent(self, ev):
+        on_key = getattr(self, "on_key", None)      # easter egg: the secret code (v0.22)
+        if on_key is not None and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            on_key(ev.key())
+        super().keyPressEvent(ev)
 
     def contextMenuEvent(self, ev):
         self.on_context(self.itemAt(ev.pos()), ev.globalPos(), self.mapToScene(ev.pos()))

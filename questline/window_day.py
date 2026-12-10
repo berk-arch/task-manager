@@ -309,6 +309,7 @@ class DayMixin:
             self.statusBar().showMessage(msg, 8000)
         self.save()                         # what was asked today is kept over a restart
         dlg.deleteLater()
+        self.egg_after_end()                # easter egg: the weekly question (v0.22)
 
     def end_report(self, now):
         """The finish window's "Also save the Excel report": same folder and chapters as the

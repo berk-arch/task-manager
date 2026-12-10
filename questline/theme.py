@@ -160,4 +160,5 @@ QPushButton#miniTab:checked {{ color:{BLUE}; border-color:{BLUE}; background:{CA
 QLabel#focusHello {{ font-size:18px; font-weight:700; color:{AMBER}; }}
 QPushButton#focusBtn {{ padding:8px 12px; }}
 QLabel#byeLine {{ font-size:15px; color:{TEXT}; }}
+QLabel#eggLine {{ font-size:18px; color:{TEXT}; }}
 """

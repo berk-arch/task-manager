@@ -302,6 +302,7 @@ class Store:
         self.focus = clean_focus(None, {})      # today's focus list (part of undo)
         self.daily = dict(DAILY_DEFAULTS)       # what was asked today (never part of undo)
         self.load_warning = ""      # shown to the user once after start-up
+        self.listener = None        # told when quests are finished / deleted (easter eggs)
         self.load()
 
     # ---- file handling
@@ -901,8 +902,16 @@ class Store:
         if qid in self.quests and qid not in self.focus["ids"]:
             self.focus["ids"].append(qid)
 
+    def tell(self, kind, value):
+        """Let the window know something happened ("done": a quest id, "deleted": how many).
+        Only the easter eggs listen (v0.22); without a listener it does nothing."""
+        if self.listener is not None:
+            self.listener(kind, value)
+
     def set_done(self, qid, done):
         q = self.quests[qid]
+        if done and not q["done"]:
+            self.tell("done", qid)
         q["done"] = bool(done)
         q["done_at"] = now_iso() if done else ""
         if done:
@@ -953,6 +962,7 @@ class Store:
                 if q["kind"] != "side":
                     other["deps"] += [d for d in q["deps"] if d not in other["deps"] and d != other["id"]]
         del self.quests[qid]
+        self.tell("deleted", 1)
 
     def copy_quests(self, ids):
         """Deep copies of these quests, for the clipboard (unknown ids are skipped)."""
@@ -1117,6 +1127,8 @@ class Store:
         gone = {q["id"] for q in self.chapter_quests(cid)}
         for qid in gone:
             del self.quests[qid]
+        if gone:
+            self.tell("deleted", len(gone))
         for q in self.quests.values():      # links from other chapters into the deleted one
             q["deps"] = [d for d in q["deps"] if d not in gone]
         self.chapters = [c for c in self.chapters if c["id"] != cid]
