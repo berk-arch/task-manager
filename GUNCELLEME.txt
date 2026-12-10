@@ -8,8 +8,8 @@ Kısaca: Sadece program dosyalarını değiştirin. Görevleriniz ve ayarların�
    - Pencereyi kapatmak yetmez: Questline saatin yanındaki simgede (tepside) çalışmaya
      devam eder.
    - Saatin yanındaki Questline simgesine sağ tıklayın > Quit Questline.
-   - Spyder'dan çalıştırıyorsanız: Spyder konsolunu da yeniden başlatın
-     (Consoles > Restart kernel). Yoksa Spyder eski sürümü hafızada tutabilir.
+   - Questline'ı cmd penceresinden başlattıysanız, Quit'ten sonra o pencere de
+     kapanabilir.
 
 
 2) YEDEK ALIN (1 dakika sürer)
@@ -40,8 +40,8 @@ Kısaca: Sadece program dosyalarını değiştirin. Görevleriniz ve ayarların�
 
 
 5) ÇALIŞTIRIN VE KONTROL EDİN
-   - Spyder'da quest_tracker.py dosyasını açıp F5'e basın
-     (ya da start_questline.bat dosyasına çift tıklayın).
+   - start_questline.bat dosyasına çift tıklayın
+     (ya da cmd penceresinde Questline klasöründeyken:  python quest_tracker.py).
    - Pencerenin başlığında yeni sürüm numarası görünmeli, örnek: "Questline 0.21.1".
    - Görevleriniz eskisi gibi orada olmalı.
    - Dosya düzeni değişen sürümlerde Questline eski dosyanın bir kopyasını kendisi saklar

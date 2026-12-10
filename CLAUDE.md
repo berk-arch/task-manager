@@ -5,8 +5,10 @@ prefers plain language: explain what changed and why, without jargon.
 
 ## Hard rules
 
-- **It runs on an offline work PC**: Spyder, Python **3.10**, PySide6 Essentials + Addons,
-  no internet, no pip.
+- **It runs on an offline work PC**: Python **3.10**, PySide6 Essentials + Addons,
+  no internet, no pip. The owner starts it from **cmd** (`python quest_tracker.py`) or with
+  `start_questline.bat` (pythonw, no console window). Spyder is not used (2026-12-10): don't
+  mention it in guides or plans.
   - Use only the **standard library + PySide6 + openpyxl** (openpyxl only for the Excel report,
     imported when exporting; the app must still start without it).
   - **Before using any other library, ask the owner** and say whether it makes the code
@@ -14,7 +16,7 @@ prefers plain language: explain what changed and why, without jargon.
   - The work PC has Excel (Microsoft Office). This dev PC has only LibreOffice: check Excel
     files there, and ask the owner to confirm in real Excel.
   - Keep the code Python 3.10 compatible.
-  - The app must still start with F5 in Spyder: reuse an existing QApplication, and never call
+  - Reuse an existing QApplication (the tests make one), and never call
     `sys.exit`.
 - **The GitHub repo is public** (berk-arch/task-manager, branch `main`).
   - **Never commit personal data:** `quests.json*`, `settings.json`, `questline_log.txt`,

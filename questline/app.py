@@ -1,7 +1,6 @@
 """Start-up: create (or reuse) the QApplication and show the main window.
 
-Works both from a terminal and from Spyder's IPython console: an existing
-QApplication is reused and sys.exit() is never called.
+An existing QApplication is reused (the tests make one) and sys.exit() is never called.
 """
 import sys
 
@@ -13,12 +12,12 @@ from .icons import app_icon
 from .store import NewerFormatError
 from .window import MainWindow
 
-_window = None      # module-level reference so the window is not garbage-collected in Spyder
+_window = None      # module-level reference so the window is not garbage-collected
 TASKBAR_ID = "Questline.TaskTracker"
 
 
 def use_own_taskbar_icon():
-    """Windows shows Python's (or Spyder's) icon in the taskbar, because Questline runs inside
+    """Windows shows Python's icon in the taskbar, because Questline runs inside
     python.exe. Giving this process its own ID makes Windows use Questline's window icon.
     Windows only; does nothing elsewhere or if Windows refuses."""
     if sys.platform != "win32":

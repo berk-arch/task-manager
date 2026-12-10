@@ -1,10 +1,10 @@
 # Questline roadmap
 
-**Hard rule:** the program must run on an **offline work PC** that has Spyder,
-Python and PySide6, and nothing else. So:
+**Hard rule:** the program must run on an **offline work PC** that has
+Python and PySide6, and nothing else. It is started from cmd or with `start_questline.bat`. So:
 
 - Use only the standard library and PySide6. No pip installs, no network.
-  (An optional .exe build, made on the personal PC, is the final version, v1.0. Running from Spyder stays supported.)
+  (An optional .exe build, made on the personal PC, is the final version, v1.0. Running from cmd / `start_questline.bat` stays supported.)
 - Write code that runs on **Python 3.10** and later (the work PC has 3.10 with PySide6
   Essentials + Addons; confirmed working on v0.6).
 - Tests use `unittest` (built in), so they also run on the work PC.
@@ -187,7 +187,7 @@ brackets only, so older notes still make sense.
 | v0.24.1, v0.24.2, ... | Team, next steps: sending quests and more (order set after the owner's review of the ideas) | High | To review |
 | v0.25 | Milestones and a milestone timeline (format v9) | Medium | Planned |
 | v0.26 | Notes area linked to quests and tasks | High | Design talk first |
-| v1.0 | Standalone .exe (no Spyder needed) | Optional | Planned (final) |
+| v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
 
@@ -942,9 +942,9 @@ All were tried at 128, 64, 48, 32, 24 and 16 pixels, on a dark and a light taskb
 | *(keep)* | Today's icon: an amber square with a tick. |
 
 Also in this step: **the taskbar shows Questline's own icon, not Python's.** Today Windows
-groups the window under pythonw / Spyder and shows their icon. One standard-library call
+groups the window under python / pythonw and shows their icon. One standard-library call
 (`ctypes`, Windows only, skipped elsewhere) gives Questline its own taskbar entry.
-Check on the work PC that it also works when started from Spyder.
+Check on the work PC that it also works when started with `start_questline.bat`.
 
 ### 14.2 A name for every part (names approved)
 
@@ -983,8 +983,8 @@ Once the names are approved:
 **What stays the same, so nothing is lost:**
 - Your data files keep their names and place: `quests.json` (and its `.bak` copies),
   `settings.json`, `questline_log.txt`, the `archive/` folder. They are read exactly as now.
-- The code folder `questline/` and `quest_tracker.py` keep their names, so Spyder's F5 and
-  any shortcut you made still work. (Renaming them is possible later, but gains nothing.)
+- The code folder `questline/` and `quest_tracker.py` keep their names, so `start_questline.bat`
+  and any shortcut you made still work. (Renaming them is possible later, but gains nothing.)
 - The GitHub repository stays `task-manager`.
 
 ### What was built (2026-12-04)
@@ -1001,7 +1001,7 @@ Once the names are approved:
   "... Report window", "... Reminders window", "Deadline picker", "Reminder picker",
   "Waits-for picker".
 - **Taskbar:** Questline gets its own taskbar entry and icon (`app.use_own_taskbar_icon`).
-  ❓ Still to confirm on the work PC, both from Spyder (F5) and from `start_questline.bat`.
+  ❓ Still to confirm on the work PC, both from cmd and from `start_questline.bat`.
 
 ### Checks
 
@@ -1165,7 +1165,7 @@ End-day menu (right-click 🌙), Mini menu (right-click the mini window), Tray i
 - Search finds quests where every typed word appears (title, notes or tasks, any case). Open
   quests come first, title hits before notes / task hits. A result shows its chapter and, for
   notes / task hits, the piece of text that matched.
-- **Still to check on the work PC:** the shortcuts in Spyder (Enter, F2, Ctrl+F, Ctrl+0,
+- **Still to check on the work PC:** the shortcuts (Enter, F2, Ctrl+F, Ctrl+0,
   Ctrl+Shift+S) and that the backup folder picker opens.
 
 ## Done: v0.18: Cancel a quest, and task dates (format v8, Phase 16)
@@ -1492,8 +1492,8 @@ shop day, what was written down, where, and what went wrong when it was needed l
 
 ## v1.0 (final): Standalone .exe
 
-Optional now: the work PC already runs Questline from Spyder (Python 3.10 + PySide6).
-This would add double-click start **without Spyder**.
+Optional now: the work PC already runs Questline from cmd / `start_questline.bat`
+(Python 3.10 + PySide6). This would let a PC **without Python** run it (useful for the team).
 
 - **Built on the personal PC** with PyInstaller, a one-time `pip install pyinstaller` there.
   The work PC needs nothing installed.
@@ -1503,7 +1503,7 @@ This would add double-click start **without Spyder**.
   flags it more often.
 - **Data-location fix (required):** when running as an exe, `quests.json` and `settings.json`
   are kept **next to the .exe**, not in PyInstaller's temporary unpack folder (which is deleted on exit).
-  The `.py` / Spyder way keeps saving next to `quest_tracker.py` as now.
+  The `.py` way (cmd / `start_questline.bat`) keeps saving next to `quest_tracker.py` as now.
 - `--windowed`, so no black console window appears, plus an app icon and version info in the file properties.
 - **`build_exe.ps1`:** one command that cleans, runs the tests, builds, and puts a ZIP
   `Questline-vX.Y-win.zip` in `dist/`. The `build/` and `dist/` folders are git-ignored.
@@ -1512,7 +1512,7 @@ This would add double-click start **without Spyder**.
 - **Tests:** the built exe starts, creates its data next to itself, reopens it on the next start,
   and works when copied to another folder.
 - **Check first (on the work PC):** company IT/antivirus may block unsigned .exe files.
-  Try a small test build early. If it's blocked, the Spyder way remains the fallback.
+  Try a small test build early. If it's blocked, the cmd / `start_questline.bat` way remains the fallback.
 - Needs Windows 10 or 11 on the work PC (because of the Python version it bundles).
 
 ## Later (idea, lowest priority): Questline on the iPhone (requested 2026-11-30)
@@ -1587,7 +1587,7 @@ touched). Fast home PC; the work PC may be 2-3x slower:
 **Precautions already taken:**
 - **Undo memory is capped at 40 MB.** Before this, 100 undo steps of 2,000 quests could use
   about 125 MB. The newest 10 steps are always kept. With your data, all 100 steps still fit.
-- **`tools/size_check.py`** can be run any time (also from Spyder) to see where things stand.
+- **`tools/size_check.py`** can be run any time to see where things stand.
 - **Rules for building new features** (in `CLAUDE.md`):
   - growing data such as logs goes in its own file;
   - new features go in their own module;
@@ -1614,7 +1614,7 @@ colleagues, live Jira/email/calendar connections, a phone version.
    `quests.json`, `settings.json` and `questline_log.txt` stay where they are; move all three
    together only when moving Questline to a new folder or PC. Never give your own files to
    a colleague (from v0.24 settings.json holds your team name).
-2. In Spyder, open `quest_tracker.py` and press F5.
+2. Double-click `start_questline.bat`, or in cmd: `python quest_tracker.py`.
 3. Work PC (checked): Python 3.10 with PySide6 Essentials + Addons. To re-check:
-   `import sys, PySide6; print(sys.version, PySide6.__version__)` in the Spyder console.
+   in cmd: `python -c "import sys, PySide6; print(sys.version, PySide6.__version__)"`.
 4. Optional: run `python -m unittest discover -s tests` from the folder.

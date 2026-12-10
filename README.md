@@ -9,11 +9,11 @@ It runs fully offline and needs only Python and PySide6.
 ## Run
 
 ```
-pip install PySide6        # once (or use an Anaconda / Spyder install that already has it)
+pip install PySide6        # once (or use an Anaconda install that already has it)
 python quest_tracker.py
 ```
 
-In Spyder, open `quest_tracker.py` and press **F5**. Press **F1** in the app for all shortcuts.
+Or double-click `start_questline.bat` (no console window). Press **F1** in the app for all shortcuts.
 
 Your data is saved next to the program in `quests.json`, with a backup in `quests.json.bak`.
 These files are personal and are not part of this repository (see `.gitignore`).
@@ -34,16 +34,15 @@ else in Questline works without it. On a PC without internet, install it like th
    (Or download the same two files by hand from pypi.org/project/openpyxl and
    pypi.org/project/et-xmlfile, "Download files".)
 2. **Copy the folder** to the offline PC with a USB stick, e.g. to `C:\openpyxl_files`.
-3. **In Spyder's console** on the offline PC, type:
+3. **In cmd** on the offline PC, type:
 
    ```
-   %pip install --no-index --find-links C:\openpyxl_files openpyxl
+   python -m pip install --no-index --find-links C:\openpyxl_files openpyxl
    ```
 
-4. **Restart Spyder's console** (Consoles → Restart kernel), then check:
-   `import openpyxl; print(openpyxl.__version__)` should print `3.1.5`.
+4. Check: `python -c "import openpyxl; print(openpyxl.__version__)"` should print `3.1.5`.
 
-If `%pip` is blocked by your company's IT rules, ask IT to install these two files.
+If pip is blocked by your company's IT rules, ask IT to install these two files.
 
 ## Tests
 

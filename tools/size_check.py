@@ -6,7 +6,7 @@ and mini window. Prints a table with OK / SLOW against the limits in LIMITS_MS.
 
 Run:  python tools/size_check.py            (2000 quests, 200 per chapter)
       python tools/size_check.py 5000 300   (quests, quests per chapter)
-Works in Spyder too (Run file). Needs nothing beyond PySide6."""
+Needs nothing beyond PySide6."""
 import os
 import sys
 import time
