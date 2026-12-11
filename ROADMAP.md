@@ -190,9 +190,11 @@ brackets only, so older notes still make sense.
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
-| v0.24 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
-| v0.25 | Milestones and a milestone timeline (format v10) | Medium | Planned |
-| v0.26 | Notes area linked to quests and tasks | High | Design talk first |
+| v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
+| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | Requested 2026-12-12, plan below |
+| v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
+| v0.26 | Milestones and a milestone timeline (format v10) | Medium | Planned |
+| v0.27 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
@@ -1554,7 +1556,57 @@ to the work done on every click.
 
 ## v0.23.7: Team message (idea 7)
 
-## v0.24: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11)
+## v0.24: Progress page - requested 2026-12-12
+
+A page to keep an eye on your own progress over time, with charts. The owner's example: a dark
+card "Task Chart" with **Daily / Weekly / Monthly / Yearly** tabs, **‹ ›** arrows to go back and
+forth, a line "Top: 0 Tasks  Average: 0 Tasks", and bars over the days (28 Nov ... Today).
+
+**Opening it:** **Ctrl+P** (P for Progress; free), right-click empty map > **Progress...**,
+and the tray menu. Its own window, not modal, so the top bar gets no new button.
+
+**What it shows in v0.24**
+1. **Quests closed** (the example): bars per day / week / month / year. Top and Average on top;
+   today's bar in amber. Hover a bar: the date and the number.
+2. **Productivity** per day: the end-of-day answer (Very slow ... Very productive) as a line
+   with dots, 1-5. Days with no answer leave a gap; they don't count as zero.
+3. **Feeling (stress)** per day: Stressed / Tired / Okay / Good as a second line, 1-4, so a
+   stressful stretch shows at a glance. In Weekly / Monthly / Yearly both show the average.
+- **Summary cards** at the top for the chosen period: quests closed (and ± against the period
+  before), average productivity, most common feeling, days answered.
+- The tabs and arrows work for every chart together: one period at a time.
+
+**Where the numbers come from (no new data to type in)**
+- Quests closed: the "done" time every quest already records in quests.json (`done_at`).
+  A quest deleted later drops out of the count.
+- Productivity and feeling: the end-of-day answers in the day log `questline_log.txt`.
+  Days before the end-of-day window existed simply have no answer.
+
+**Speed:** worked out **only while the page is open** (and when you switch tab or period): one
+pass over the quests and one read of the day log. A year of logs is a few hundred KB.
+Nothing is added to saving, undo or the map. Drawn by hand like the calendar (no new library;
+PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look and stays light).
+
+## v0.24.1: Progress page - more tracks (owner: "add other useful track options too")
+
+Proposed by Claude 2026-12-12; **the owner picks which to keep before building.**
+4. **Focus hits:** how much of the morning focus list got done each day (e.g. "3 of 4", as %).
+5. **Opened vs closed:** new quests against closed ones per period, so you see whether the pile
+   is growing or shrinking. (The day numbers from v0.20 already count both.)
+6. **On time vs late:** closed quests with a deadline, split into on time / late.
+7. **By chapter:** quests closed per chapter in the period (horizontal bars), and the same
+   **by category**.
+8. **Streak:** days in a row with at least one quest closed (weekends don't break it), and your
+   best streak.
+9. **Busiest weekday:** which weekday you close the most quests.
+10. **Working hours:** arrival time and overtime ("until 19:30") per day, from the day log; how
+    many overtime days this month.
+11. **Cancelled:** how many quests were cancelled per period.
+- **Not possible from old data:** "how many quests were overdue each day" needs one small line
+  per day written from now on (in its own file, never quests.json). Only if wanted.
+- **Later idea:** put these numbers in the Excel report (Ctrl+E) as one more sheet.
+
+## v0.25: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
 
 A light version of the whole program (map, cards, panels, mini window,
 pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
@@ -1562,7 +1614,7 @@ Windows"). Today's colours live mostly in `theme.py`, but some are written strai
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
 
-## v0.25: Milestones and a milestone timeline
+## v0.26: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
@@ -1581,7 +1633,7 @@ come from one place. The Excel report keeps its own (light) look.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## v0.26: Notes area - requested 2026-12-06, design talk first
+## v0.27: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
