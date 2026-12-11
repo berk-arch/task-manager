@@ -29,10 +29,11 @@ from .window_menus import MenuMixin
 from .window_map import MapMixin
 from .window_calendar import CalendarMixin
 from .window_eggs import EggsMixin
+from .window_team import TeamMixin
 
 
 class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, CalendarMixin,
-                 EggsMixin, QMainWindow):
+                 EggsMixin, TeamMixin, QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
@@ -98,6 +99,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.day_timer.timeout.connect(self.check_day)
         self.day_timer.start(30 * 1000)
         QTimer.singleShot(1200, self.check_day)         # started before 10:00: ask right away
+        self.setup_team()                   # team folder (v0.23): all of it in the background
 
     # ---- saving / undo / redo
     def save(self):
@@ -219,6 +221,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         if self.export_dlg is not None:
             self.export_dlg.close()
         self.egg_close_all()
+        self.team_close_all()
         self.settings.set("mini_visible", self.mini.isVisible())
         self.settings.save()
         self.mini.close_for_quit()
@@ -426,6 +429,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
                         ("Ctrl+E", lambda: self.open_export()),
                         ("Ctrl+F", self.open_search), ("Ctrl+0", self.zoom_to_fit),
                         ("Ctrl+K", lambda: self.show_calendar(not self.calendar_shown())),
+                        ("Ctrl+T", lambda: self.open_team()),
                         ("Ctrl+Shift+S", lambda: self.export_backup()),
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
             sc2 = QShortcut(QKeySequence(seq), self)

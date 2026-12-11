@@ -31,6 +31,8 @@ PARTS = [
      "The short message at the very bottom that shows for a few seconds."),
     ("main", "calendar_btn", "Calendar button",
      "📅 Ctrl+K: the quests by date instead of the map (Phase 19)."),
+    ("main", "team_state", "Team state",
+     "“Team: offline” at the bottom right when the team folder can't be reached (v0.23)."),
     # ---- the map (painted, so no widgets: help draws these on a card)
     ("map", "card", "Quest card", "One quest on the map."),
     ("map", "card_title", "Card title", "Up to 3 lines; the font shrinks to fit."),
@@ -98,10 +100,18 @@ PARTS = [
      "click selects, double-click shows it on the map. Done quests: ticked, on the day they were finished."),
     ("cal", "no_deadline_list", "No-deadline list",
      "Open quests without a deadline. Drag one onto a day; drag a chip here to remove its deadline."),
+    # ---- team (v0.23)
+    ("team", "team_name_box", "Your name box", "Join window: your name in the team folder."),
+    ("team", "team_folder_box", "Team folder box", "Join window: paste the shared folder here."),
+    ("team", "team_join_btn", "Join button", "Checks the folder, then joins (in the background)."),
+    ("team", "team_change_btn", "Change... button", "Team window: rejoin, or fix the name / folder."),
+    ("team", "friends_list", "Friends list",
+     "Team window: everyone in the team folder, when they joined and were last seen."),
 ]
 
 GROUPS = [("main", "Main window"), ("map", "Quest map and cards"), ("panel", "Quest panel"),
-          ("mini", "Mini window"), ("cal", "Calendar")]
+          ("mini", "Mini window"), ("cal", "Calendar"),
+          ("team", "Team")]
 
 # The pop-up windows: (name, how it opens, its parts).
 WINDOWS = [
@@ -121,6 +131,10 @@ WINDOWS = [
     ("Waits-for picker", "L, or “+ Waits for...”", "Search box, Quest picker list, Add link button"),
     ("Quick add box", "Ctrl+N, or the Quick add button", "One line: “What popped up?”"),
     ("Help window", "F1, or “?”", "Shortcuts & controls, Parts"),
+    ("Join window", "by itself on the first start, or Change... / Join... in the Team window",
+     "Your name box, Team folder box, Browse..., Not now / Join buttons"),
+    ("Team window", "Ctrl+T, or right-click the empty map > Team...",
+     "You and the folder, Change... button, Friends list, Refresh / Close"),
     ("Settings windows", "Right-click \U0001F3AF / \U0001F319, or Settings... in the Reminders window",
      "Focus settings, End-of-day settings, Reminder settings"),
 ]

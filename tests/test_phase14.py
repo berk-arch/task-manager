@@ -119,6 +119,8 @@ class TestParts(EndDayCase):
         pump()
         found = self.widgets(self.w)
         found.update(self.widgets(self.w.mini))
+        found.update(self.widgets(self.w.open_team()))          # team windows (v0.23)
+        found.update(self.widgets(self.w.team_open_join()))
         painted = {k for k, _n, _w in P.in_group("map")}
         drawn = {"chapter_row", "blocks_list",       # list items / only when something waits
                  "quest_chip"}                       # painted on the calendar (Phase 19)

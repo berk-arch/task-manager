@@ -103,6 +103,7 @@ class EggCase(WindowCase):
         super().setUp()
         self.w.calm = False
         self.clock = at(TODAY, 10, 0)
+        self.w.settings.get("eggs").clear()     # setting up after 21:00 must not count
 
     def tearDown(self):
         self.w.egg_close_all()

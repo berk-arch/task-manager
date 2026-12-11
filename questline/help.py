@@ -33,6 +33,7 @@ SHORTCUTS = [
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
         ("Ctrl+K", "Calendar: the quests by date instead of the map / back to the map"),
+        ("Ctrl+T", "Team: who in your team uses Questline (the shared team folder)"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
         ("Esc", "Cancel a link you are dragging"),
@@ -72,6 +73,17 @@ SHORTCUTS = [
                                            "the top and the quest panel at the bottom, in three "
                                            "columns; drag its top edge to resize it. Or fix it "
                                            "to Side by side / Top and bottom"),
+    ]),
+    ("Team  (Ctrl+T)", [
+        ("Joining", "On the first start Questline asks for your name and the shared team folder "
+                    "(your team lead sends it, e.g. \\\\server\\team\\Questline). "
+                    "“Not now” is fine: join later with Ctrl+T > Join..."),
+        ("Team window", "Everyone who joined, when they joined, and when they were last seen "
+                        "(“active now” = Questline is running on their PC)"),
+        ("Team: offline", "Shown at the bottom right when the folder can't be reached. "
+                          "Questline keeps working as before and tries again by itself"),
+        ("Your quests", "Stay on your PC. The team folder only holds names, the join log and, "
+                        "from the next versions, the quests you send each other"),
     ]),
     ("Calendar  (📅 or Ctrl+K)", [
         ("What it shows", "The same quests as the map, by date: each quest sits on its deadline "

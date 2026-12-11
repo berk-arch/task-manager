@@ -60,6 +60,11 @@ DEFAULTS = {
     "calendar_all": False,      # show every chapter, not just the current one
     # Easter eggs (v0.22): what already showed today / this week, so a restart doesn't repeat it
     "eggs": {},
+    # Team (v0.23): who you are in the shared team folder. Kept on this PC only.
+    "team_name": "",            # your name there ("" = not joined)
+    "team_folder": "",          # e.g. \\server\team\Questline
+    "team_pc": "",              # the PC you joined from (a copied settings.json asks again)
+    "team_asked": False,        # the welcome window was answered ("Not now" doesn't ask again)
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -131,6 +136,10 @@ class Settings:
             v["panel_height"] = DEFAULTS["panel_height"]
         if not isinstance(v["eggs"], dict):
             v["eggs"] = {}
+        for k in ("team_name", "team_folder", "team_pc"):
+            if not isinstance(v[k], str):
+                v[k] = ""
+        v["team_asked"] = bool(v["team_asked"])
         if v["calendar_view"] not in ("month", "week"):
             v["calendar_view"] = "month"
         if v["mini_tab"] not in ("all", "focus"):

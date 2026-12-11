@@ -182,7 +182,7 @@ brackets only, so older notes still make sense.
 | Version | What | Priority | State |
 | --- | --- | --- | --- |
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Done, pushed 2026-12-11 |
-| v0.23 | Team, step 1: join the shared team folder, friends list | High | Agreed 2026-12-10 |
+| **v0.23** | Team, step 1: join the shared team folder, friends list | High | Built 2026-12-11 (not pushed yet) |
 | v0.23.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
 | v0.23.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
 | v0.23.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
@@ -1404,7 +1404,7 @@ slow PC, only while it plays. The confetti costs a little for 2 seconds when a c
 cleared. "Quest machine" keeps a running count instead of looking through every quest.
 The first Arabic text may take a blink to show (Windows loads the font), once a week.
 
-## v0.23: Team - join the shared team folder, friends list (agreed 2026-12-10)
+## v0.23: Team - join the shared team folder, friends list (agreed 2026-12-10, built 2026-12-11)
 
 The owner and the junior engineers each run Questline on their own PC. The team has a shared
 network folder (the Excel report already goes there). No internet is needed: the shared folder
@@ -1452,6 +1452,26 @@ Questline\
   although the mailbox stays empty until sending exists). **Friends list read only when the Team
   window opens.** One small "last seen" write every 10 minutes. Nothing added to quests.json or
   to the work done on every click.
+
+**What was built (2026-12-11):**
+- As planned above. The join window opens by itself about 2 s after the first start; "Not now"
+  doesn't ask again (Ctrl+T > Join... any time). A settings.json from another PC asks again.
+- **Team window (Ctrl+T, or right-click empty map > Team...):** you, your PC and the folder;
+  everyone with the date they joined and when they were last seen ("active now" in teal = seen in
+  the last 15 minutes); Refresh; Change... (or Join... before joining).
+- **"Team: offline"** in red at the bottom right while the folder can't be reached; it goes away
+  by itself at the next check that works.
+- **Background helper:** one job at a time; a job taking over 10 s counts as offline and no new
+  checks pile up behind it. Checked on this PC with an unreachable `\\no-such-server\...`
+  path: the window waited 0.8 ms; the answer came back after 1.4 s.
+- The mailbox is already looked at every 30 s (it stays empty until v0.23.1).
+- If someone else later takes over your name from another PC (they answered "it's me on a new
+  PC"), your Questline stops writing "last seen" and the Team window says so.
+- Settings.json keeps `team_name`, `team_folder`, `team_pc`, `team_asked`.
+- New files: `team.py` (folder rules, no Qt), `team_link.py` (background helper), `team_ui.py`
+  (the two windows), `window_team.py` (wiring). Size check unchanged (one change 259 ms, OK).
+- **To check on the work PC:** joining the real shared folder; a junior joining from their PC;
+  the Team window showing both; "Team: offline" when the network cable is out.
 
 **Updating stays the same:** copy `quest_tracker.py` and `questline\` only. quests.json,
 settings.json and questline_log.txt stay on each PC. Give juniors only the program files,

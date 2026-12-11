@@ -51,6 +51,7 @@ class MenuMixin:
             add("Zoom to fit\tCtrl+0", self.zoom_to_fit)
             add("Calendar\tCtrl+K", lambda: self.show_calendar(True))
             add("Search all chapters...\tCtrl+F", self.open_search)
+            add("Team...\tCtrl+T", lambda: self.open_team())
             add("Export backup\tCtrl+Shift+S", lambda: self.export_backup())
             add("Change backup folder...", lambda: self.export_backup(choose=True))
             self.layout_menu(menu, add)
