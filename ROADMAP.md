@@ -1578,7 +1578,8 @@ and the tray menu. Its own window, not modal, so the top bar gets no new button.
 
 **Where the numbers come from (no new data to type in)**
 - Quests closed: the "done" time every quest already records in quests.json (`done_at`).
-  A quest deleted later drops out of the count.
+  A quest deleted later drops out of the count. **Owner 2026-12-12: leave it so**; don't keep
+  extra records of deleted quests just for the charts.
 - Productivity and feeling: the end-of-day answers in the day log `questline_log.txt`.
   Days before the end-of-day window existed simply have no answer.
 
@@ -1602,8 +1603,8 @@ Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
 10. **Working hours:** arrival time and overtime ("until 19:30") per day, from the day log; how
     many overtime days this month.
 11. **Cancelled:** how many quests were cancelled per period.
-- **Not possible from old data:** "how many quests were overdue each day" needs one small line
-  per day written from now on (in its own file, never quests.json). Only if wanted.
+- **Left out (owner 2026-12-12):** "how many quests were overdue each day". It would need one
+  extra line written every day; not wanted.
 - **Later idea:** put these numbers in the Excel report (Ctrl+E) as one more sheet.
 
 ## v0.25: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
