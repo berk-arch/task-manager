@@ -29,6 +29,8 @@ class TeamMixin:
         self.team_names = []                # the friends list, for "Send to..." (cached)
         self.team_handled = []              # message files applied: deleted at the next check
         self.team_declined = set()          # team ids I declined (undo never brings them back)
+        self.team_taken_back = set()        # my quests I took back ("Cancel sending")
+        self.noanswer_dlg = None            # the morning "No answer yet" window (v0.23.2)
         self.store.listeners.append(self.team_event)
         self.team_note = ""                 # a problem worth telling (e.g. name moved)
         self.join_dlg = None
@@ -276,7 +278,7 @@ class TeamMixin:
     def team_close_all(self):
         self.team_stop()
         self.team.stop()
-        for d in (self.join_dlg, self.team_win):
+        for d in (self.join_dlg, self.team_win, self.noanswer_dlg):
             if d is not None and _alive(d):
                 d.close()
 

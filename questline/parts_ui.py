@@ -96,6 +96,7 @@ def name_mini(m):
     L(m.tab_focus, "focus_tab")
     L(m.quick, "mini_quick_add")
     L(m.hide_wait, "hide_waiting_tick")
+    L(m.hide_sent, "hide_sent_tick")
     L(m.done_head, "done_today")
     L(m.btn_prev, "page_arrows")
     L(m.btn_next, "page_arrows")

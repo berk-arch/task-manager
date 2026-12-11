@@ -17,6 +17,7 @@ Messages (v0.23.1) are written as "<name>.tmp" and then renamed, so a half-writt
 read. The receiver deletes them once they are safely in its own quests.json.
     quest:  a quest sent to someone (title, notes, tasks, deadline, importance, category)
     answer: what became of it - "accepted", "declined" (with a note), "done", "cancelled"
+    withdraw: the sender took it back ("Cancel sending", v0.23.2)
 """
 import datetime
 import getpass
@@ -244,6 +245,14 @@ def answer_message(team_id, sender, to, state, title, now, note=""):
             "note": " ".join((note or "").split())}
 
 
+def withdraw_message(team_id, sender, to, title, now):
+    return {"kind": "withdraw", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
+            "at": stamp(now), "title": title}
+
+
+KINDS = ("quest", "answer", "withdraw")
+
+
 def valid_message(m):
     if not isinstance(m, dict) or not all(isinstance(m.get(k), str) and m.get(k)
                                           for k in ("kind", "team_id", "from")):
@@ -256,7 +265,7 @@ def valid_message(m):
                         for t in q.get("tasks", [])))
     if m["kind"] == "answer":
         return m.get("state") in ANSWERS
-    return False
+    return m["kind"] == "withdraw"
 
 
 def post(root, items):
@@ -308,7 +317,7 @@ def take_inbox(root, name, handled=()):
                 m = json.load(fh)
         except ValueError:
             m = None
-        if isinstance(m, dict) and m.get("kind") not in ("quest", "answer"):
+        if isinstance(m, dict) and m.get("kind") not in KINDS:
             continue                    # a newer kind: leave it for a newer Questline
         if not valid_message(m):
             os.replace(path, path + ".bad")

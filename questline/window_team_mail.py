@@ -10,6 +10,7 @@
   nothing is lost if Questline closes while the folder is offline.
 - **Ctrl+Z never takes back what the team already knows:** a quest that arrived stays, and
   sent / answered marks stay (team_carry, called after every undo / redo)."""
+import datetime
 import json
 
 from PySide6.QtCore import QTimer
@@ -17,7 +18,9 @@ from PySide6.QtWidgets import QInputDialog, QSystemTrayIcon
 
 from . import team
 from .config import INBOX
+from .focus import morning_due
 from .store import closed
+from .team_ui import NoAnswerWindow
 
 TEAM_FIELDS = ("team_id", "from_name", "sent_to", "sent_state", "sent_at")
 STATE_WORDS = {"accepted": "accepted", "declined": "declined", "done": "finished",
@@ -73,7 +76,8 @@ class TeamMailMixin:
             if line:
                 lines.append(line)
                 changed = True
-                self.rem_win.add_team(qid, line)
+                if qid is not None:
+                    self.rem_win.add_team(qid, line)
         self.team_mail = len(messages)
         if changed:
             self.schedule_refresh()
@@ -93,6 +97,19 @@ class TeamMailMixin:
             if how == "updated":
                 return "%s sent again: %s" % (msg["from"], title), qid
             return "New from %s: %s" % (msg["from"], title), qid
+        if msg["kind"] == "withdraw":           # the sender took it back (v0.23.2)
+            qid = st.by_team_id(msg["team_id"], sent=False)
+            if qid is None or st.quests[qid]["from_name"] != msg["from"]:
+                return None, None
+            title = st.quests[qid]["title"]
+            if st.quests[qid]["incoming"]:
+                self.team_declined.add(msg["team_id"])  # undo never brings it back
+                st.delete_quest(qid, quiet=True)
+                if self.selected == qid:
+                    self.selected = None
+                return "%s took back: %s" % (msg["from"], title), None
+            return "%s took back: %s (you had accepted it: it stays yours)" % (
+                msg["from"], title), qid
         qid = st.apply_answer(msg)
         if qid is None:
             return None, None
@@ -130,6 +147,7 @@ class TeamMailMixin:
             tid = team.new_team_id()
             box.append([to, team.quest_message(st.quests[qid], tid, me, to, now)])
             st.mark_sent(qid, to, tid, now.isoformat(timespec="seconds"))
+            self.team_taken_back.discard(qid)
         self.settings.set("team_outbox", box)
         self.settings.save()
         self.schedule_refresh()
@@ -206,9 +224,16 @@ class TeamMailMixin:
                     if q["from_name"] and q["team_id"] in self.team_declined]:
             del st.quests[qid]
             changed = True
+        for qid in self.team_taken_back:        # "Cancel sending" can't be undone either
+            q = st.quests.get(qid)
+            if q is not None and q["sent_to"]:
+                q["team_id"] = q["sent_to"] = q["sent_state"] = q["sent_at"] = ""
+                changed = True
         for qid, old in before.items():
             tid = old.get("team_id")
             if not tid or (old["from_name"] and tid in self.team_declined):
+                continue
+            if qid in self.team_taken_back and old["sent_to"]:
                 continue
             q = st.quests.get(qid)
             if q is None:
@@ -228,3 +253,119 @@ class TeamMailMixin:
                 q["incoming"] = False           # accepted can't be taken back
                 changed = True
         return changed
+
+    # ---- the morning "No answer yet" list (v0.23.2)
+    def team_noanswer_ids(self, now=None):
+        """Quests I sent before today that are still waiting for an answer."""
+        today = (now or self.now_fn()).date()
+        out = []
+        for qid, q in self.store.quests.items():
+            if q["sent_state"] != "waiting" or closed(q):
+                continue
+            try:
+                when = datetime.datetime.fromisoformat(q["sent_at"])
+            except ValueError:
+                continue
+            if when.date() < today:
+                out.append((when, qid))
+        return [qid for _w, qid in sorted(out)]
+
+    def team_morning(self, now=None):
+        """Once a day, after the morning window (or at the first check of the day if that
+        window is off or its time has passed): the list of quests nobody answered."""
+        if self._closed or not self.team_joined() or self.focus_dlg is not None:
+            return None
+        now = now or self.now_fn()
+        today = now.date().isoformat()
+        if self.settings.get("team_noanswer_day") == today:
+            return None
+        if morning_due(now, self.settings.values, self.store.daily):
+            return None                         # the morning window comes first
+        cfg, asked = self.settings.values, self.store.daily.get("morning_asked") == today
+        until = cfg.get("focus_ask_until", "10:00")
+        if cfg.get("focus_on", True) and not asked and now.strftime("%H:%M") < until:
+            return None                         # it may still open this morning: wait for it
+        self.settings.set("team_noanswer_day", today)    # checked today: no more looking
+        self.settings.save()
+        ids = self.team_noanswer_ids(now)
+        if not ids:
+            return None
+        return self.team_open_noanswer(ids, now)
+
+    def team_open_noanswer(self, ids=None, now=None):
+        now = now or self.now_fn()
+        ids = self.team_noanswer_ids(now) if ids is None else ids
+        if self.noanswer_dlg is not None:
+            self.noanswer_dlg.close()
+        dlg = NoAnswerWindow(self.team_noanswer_rows(ids, now), parent=self)
+        dlg.btn_again.clicked.connect(lambda: self.team_send_again(dlg.ticked(), dlg))
+        dlg.btn_cancel_send.clicked.connect(lambda: self.team_take_back(dlg.ticked(), dlg))
+        dlg.destroyed.connect(lambda *_: setattr(self, "noanswer_dlg", None))
+        self.noanswer_dlg = dlg
+        dlg.show()
+        dlg.raise_()
+        return dlg
+
+    def team_noanswer_rows(self, ids, now):
+        rows = []
+        for qid in ids:
+            q = self.store.quests[qid]
+            when = datetime.datetime.fromisoformat(q["sent_at"])
+            days = (now.date() - when.date()).days
+            day = "yesterday" if days == 1 else when.strftime("%a %d %b") if days < 7 \
+                else when.strftime("%d %b")
+            rows.append((qid, q["title"], q["sent_to"], "%s %s" % (day, when.strftime("%H:%M"))))
+        return rows
+
+    def team_send_again(self, ids, dlg=None):
+        """The same quest to the same person again; it replaces the old copy in their
+        Inbox (same team id), and the clock starts again."""
+        st, now, me = self.store, self.now_fn(), self.team_name()
+        ids = [i for i in ids if i in st.quests and st.quests[i]["sent_state"] == "waiting"]
+        if not ids:
+            return []
+        box = list(self.team_outbox())
+        for qid in ids:
+            q = st.quests[qid]
+            box.append([q["sent_to"], team.quest_message(q, q["team_id"], me, q["sent_to"], now)])
+            q["sent_at"] = now.isoformat(timespec="seconds")
+        self.settings.set("team_outbox", box)
+        self.settings.save()
+        self.schedule_refresh()
+        QTimer.singleShot(0, self.team_sync)
+        self.statusBar().showMessage("Sent again: %d quest%s." % (len(ids), "" if len(ids) == 1
+                                                                   else "s"), 6000)
+        self.team_noanswer_left(ids, dlg)
+        return ids
+
+    def team_take_back(self, ids, dlg=None):
+        """Cancel sending: it leaves their Inbox and is a normal quest of mine again."""
+        st, now, me = self.store, self.now_fn(), self.team_name()
+        ids = [i for i in ids if i in st.quests and st.quests[i]["sent_state"] == "waiting"]
+        if not ids:
+            return []
+        box = list(self.team_outbox())
+        for qid in ids:
+            q = st.quests[qid]
+            box.append([q["sent_to"], team.withdraw_message(q["team_id"], me, q["sent_to"],
+                                                            q["title"], now)])
+            q["team_id"] = q["sent_to"] = q["sent_state"] = q["sent_at"] = ""
+            self.team_taken_back.add(qid)
+        self.settings.set("team_outbox", box)
+        self.settings.save()
+        self.schedule_refresh()
+        QTimer.singleShot(0, self.team_sync)
+        self.statusBar().showMessage("Taken back: %d quest%s." % (len(ids), "" if len(ids) == 1
+                                                                   else "s"), 6000)
+        self.team_noanswer_left(ids, dlg)
+        return ids
+
+    def team_noanswer_left(self, done, dlg):
+        """Keep the window open with the quests still left; close it when none are."""
+        if dlg is None or self.noanswer_dlg is not dlg:
+            return
+        left = [i for i in self.team_noanswer_ids() if i not in done]
+        if left:
+            dlg.fill(self.team_noanswer_rows(left, self.now_fn()))
+        else:
+            dlg.close()

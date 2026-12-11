@@ -20,6 +20,7 @@ DEFAULTS = {
     "calm_mode": False,         # card animations off (for slow PCs)
     "chapters_folded": False,   # CHAPTERS column folded to a thin strip (Ctrl+B)
     "mini_hide_waiting": False, # mini window: leave out quests waiting for someone else
+    "mini_hide_sent": False,    # mini window: leave out quests sent to a teammate (v0.23.2)
     # reminders (Phase 8)
     "reminders_on": True,
     "remind_due_morning": True, # on the day a quest is due
@@ -67,6 +68,7 @@ DEFAULTS = {
     "team_pc": "",              # the PC you joined from (a copied settings.json asks again)
     "team_asked": False,        # the welcome window was answered ("Not now" doesn't ask again)
     "team_outbox": [],          # messages not sent yet (folder offline): [[to, message], ...]
+    "team_noanswer_day": "",    # the day the morning "No answer yet" list was last checked
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -116,7 +118,7 @@ class Settings:
         if v["mini_opacity"] not in MINI_OPACITY_CHOICES:
             v["mini_opacity"] = DEFAULTS["mini_opacity"]
         for k in ("mini_visible", "start_in_mini", "mini_show_done", "mini_done_folded", "calm_mode",
-                  "chapters_folded", "mini_hide_waiting", "calendar_all",
+                  "chapters_folded", "mini_hide_waiting", "mini_hide_sent", "calendar_all",
                   "reminders_on", "remind_due_morning", "summary_on", "work_weekends",
                   "reminder_popup", "close_to_tray", "tray_hint_shown", "focus_on", "end_on", "end_report"):
             v[k] = bool(v[k])
@@ -138,7 +140,7 @@ class Settings:
             v["panel_height"] = DEFAULTS["panel_height"]
         if not isinstance(v["eggs"], dict):
             v["eggs"] = {}
-        for k in ("team_name", "team_folder", "team_pc"):
+        for k in ("team_name", "team_folder", "team_pc", "team_noanswer_day"):
             if not isinstance(v[k], str):
                 v[k] = ""
         v["team_asked"] = bool(v["team_asked"])

@@ -121,6 +121,8 @@ class TestParts(EndDayCase):
         found.update(self.widgets(self.w.mini))
         found.update(self.widgets(self.w.open_team()))          # team windows (v0.23)
         found.update(self.widgets(self.w.team_open_join()))
+        from questline.team_ui import NoAnswerWindow                # v0.23.2
+        found.update(self.widgets(NoAnswerWindow([("q", "T", "Ahmet", "yesterday 10:00")])))
         painted = {k for k, _n, _w in P.in_group("map")}
         drawn = {"chapter_row", "blocks_list",       # list items / only when something waits
                  "quest_chip"}                       # painted on the calendar (Phase 19)

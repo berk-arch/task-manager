@@ -85,6 +85,7 @@ PARTS = [
     ("mini", "focus_tab", "Focus tab", "Only today's focus quests."),
     ("mini", "mini_quick_add", "Mini quick add", "Type and press Enter: goes to Loose quests."),
     ("mini", "hide_waiting_tick", "Hide-waiting tick", "Leaves out quests waiting for someone else."),
+    ("mini", "hide_sent_tick", "Hide-sent tick", "Leaves out quests you sent to a teammate."),
     ("mini", "quest_row", "Quest row", "One quest: tick, title, chapter line, deadline. Double-click opens it."),
     ("mini", "row_tick", "Row tick", "Completes the quest."),
     ("mini", "row_deadline", "Row deadline", "When it is due."),
@@ -109,6 +110,10 @@ PARTS = [
     ("team", "team_change_btn", "Change... button", "Team window: rejoin, or fix the name / folder."),
     ("team", "friends_list", "Friends list",
      "Team window: everyone in the team folder, when they joined and were last seen."),
+    ("team", "no_answer_list", "No-answer list",
+     "Morning: quests you sent that nobody answered by midnight (v0.23.2)."),
+    ("team", "send_again_btn", "Send again button",
+     "Sends the ticked quests again; the old copy in their Inbox is replaced."),
 ]
 
 GROUPS = [("main", "Main window"), ("map", "Quest map and cards"), ("panel", "Quest panel"),
@@ -137,6 +142,8 @@ WINDOWS = [
      "Your name box, Team folder box, Browse..., Not now / Join buttons"),
     ("Team window", "Ctrl+T, or right-click the empty map > Team...",
      "You and the folder, Change... button, Friends list, Refresh / Close"),
+    ("No answer yet", "by itself in the morning, after the Morning window",
+     "No-answer list, Cancel sending, Close, Send again button"),
     ("Settings windows", "Right-click \U0001F3AF / \U0001F319, or Settings... in the Reminders window",
      "Focus settings, End-of-day settings, Reminder settings"),
 ]

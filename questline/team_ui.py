@@ -190,3 +190,82 @@ class TeamWindow(QDialog):
     def say(self, text, colour=MUTED):
         self.status.setText(text)
         self.status.setStyleSheet("color:%s;" % colour)
+
+
+class NoAnswerWindow(QDialog):
+    """The morning list (v0.23.2): quests sent before today that nobody answered yet.
+    Tick some, then Send again (same quest, same person; it replaces the old one in their
+    Inbox) or Cancel sending (takes it back). Closing it keeps them for tomorrow morning."""
+
+    def __init__(self, rows, parent=None):
+        """rows: (quest id, title, to whom, when sent as text)."""
+        super().__init__(parent)
+        self.setObjectName("noAnswer")
+        self.setWindowTitle("No answer yet")
+        self.setModal(False)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.resize(520, 320)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(18, 16, 18, 14)
+        v.setSpacing(8)
+        hello = QLabel("No answer yet")
+        hello.setObjectName("focusHello")
+        v.addWidget(hello)
+        why = QLabel("Nobody accepted or declined these by midnight. Tick the ones to send again.")
+        why.setObjectName("muted")
+        why.setWordWrap(True)
+        v.addWidget(why)
+        self.list = QTreeWidget()
+        self.list.setHeaderLabels(["Quest", "Sent to", "When"])
+        self.list.setRootIsDecorated(False)
+        self.list.setUniformRowHeights(True)
+        h = self.list.header()
+        h.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        h.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        h.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        parts.label(self.list, "no_answer_list")
+        v.addWidget(self.list, 1)
+        self.fill(rows)
+        b = QHBoxLayout()
+        self.btn_cancel_send = QPushButton("Cancel sending")
+        self.btn_cancel_send.setToolTip("Take the ticked quests back: they leave the other "
+                                        "person's Inbox and become normal quests of yours")
+        self.btn_close = QPushButton("Close")
+        self.btn_close.clicked.connect(self.close)
+        self.btn_again = QPushButton("Send again")
+        self.btn_again.setObjectName("primary")
+        parts.label(self.btn_again, "send_again_btn")
+        b.addWidget(self.btn_cancel_send)
+        b.addStretch(1)
+        b.addWidget(self.btn_close)
+        b.addWidget(self.btn_again)
+        v.addLayout(b)
+        self.list.itemChanged.connect(lambda *_: self.update_buttons())
+        self.update_buttons()
+
+    def fill(self, rows):
+        self.list.blockSignals(True)
+        self.list.clear()
+        for qid, title, to, when in rows:
+            it = QTreeWidgetItem([title, to, when])
+            it.setData(0, Qt.ItemDataRole.UserRole, qid)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(0, Qt.CheckState.Checked)      # all ticked: one click sends again
+            self.list.addTopLevelItem(it)
+        self.list.blockSignals(False)
+        self.update_buttons()
+
+    def ticked(self):
+        out = []
+        for i in range(self.list.topLevelItemCount()):
+            it = self.list.topLevelItem(i)
+            if it.checkState(0) == Qt.CheckState.Checked:
+                out.append(it.data(0, Qt.ItemDataRole.UserRole))
+        return out
+
+    def update_buttons(self):
+        if not hasattr(self, "btn_again"):
+            return
+        on = bool(self.ticked())
+        self.btn_again.setEnabled(on)
+        self.btn_cancel_send.setEnabled(on)

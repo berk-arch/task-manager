@@ -5,7 +5,7 @@ Part of MainWindow (see window.py); split out of window.py in Phase 15."""
 import os
 import datetime
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QUrl, QTimer
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon, QApplication
 
@@ -216,6 +216,7 @@ class DayMixin:
         if self.end_dlg is None and endday.end_due(now, self.settings.values, self.store.daily):
             self.open_end(now)
             return True
+        self.team_morning(now)              # quests nobody answered (v0.23.2), once a day
         return False
 
     def open_focus(self, now=None):
@@ -252,6 +253,7 @@ class DayMixin:
         self.save()                         # "asked today" is saved even when nothing else changed
         self.refresh_all()
         dlg.deleteLater()
+        QTimer.singleShot(0, lambda: self.team_morning())     # then "No answer yet" (v0.23.2)
 
     def focus_menu(self, pos):
         m = QMenu(self)

@@ -11,6 +11,7 @@ TEAL = "#4fc3a1"
 AMBER = "#f2b04a"
 SIDE = "#8b7cf6"
 BLUE = "#4aa3ff"            # "waiting for someone else" colour
+SENT = "#7b8cff"            # a quest you sent to a teammate (v0.23.2): thin outline only
 WAIT_FILL = "#13233a"
 
 RED = "#ff6b6b"

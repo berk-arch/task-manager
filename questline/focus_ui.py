@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
 from .dialogs import TimeBox
 from .focus import greeting, is_weekend, round5
 from .endday import is_arabic
+from .store import sent_away
 from .theme import MUTED, BLUE, AMBER, DUE_TEXT_COLOR
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -90,6 +91,11 @@ class FocusDialog(QDialog):
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self.apply_filter)
         v.addWidget(self.filter)
+        self.show_sent = QCheckBox("Show sent")    # v0.23.2: quests a teammate has are left out
+        self.show_sent.setToolTip("Also offer quests you sent to a teammate")
+        self.show_sent.toggled.connect(lambda _on: self.fill())
+        self.show_sent.setVisible(any(sent_away(q) for q in store.quests.values()))
+        v.addWidget(self.show_sent)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
@@ -148,8 +154,10 @@ class FocusDialog(QDialog):
     def offered(self, qid):
         """Only quests you can work on today: not done and not locked by unfinished ones,
         and not a quest from a teammate that still waits for your answer (v0.23.1)."""
+        q = self.store.quests[qid]
         return (self.store.status(qid) == "available"      # not done, cancelled or locked
-                and not self.store.quests[qid]["incoming"])
+                and not q["incoming"]
+                and (not sent_away(q) or self.show_sent.isChecked()))
 
     def fill(self):
         st = self.store

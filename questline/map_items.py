@@ -12,7 +12,7 @@ from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFI
 from .textfit import fit, suffix_x
 from .icons import draw_bell, draw_link
 from .eggs_ui import shine_band
-from .theme import (CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
+from .theme import (SENT, CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
 PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
@@ -110,6 +110,8 @@ class QuestNode(QGraphicsItem):
         self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
         self.from_name = q["from_name"] if q.get("incoming") else ""    # from a teammate (v0.23.1)
+        self.sent = ("→ %s · %s" % (q["sent_to"], q["sent_state"])
+                     if q.get("sent_to") and self.status not in ("done", "cancelled") else "")
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
         self.importance = q["importance"]
@@ -320,6 +322,8 @@ class QuestNode(QGraphicsItem):
             border = SIDE
         if self.from_name and self.status not in ("done", "cancelled"):
             border, label = AMBER, "New from " + self.from_name
+        elif self.sent:                     # sent to a teammate (v0.23.2): outline + who / state
+            border, label = SENT, self.sent
         t = self.hover_t
         g = HOVER_GROW * t              # painted grow only; dots and hit areas don't move
         r = QRectF(-g, -g, NODE_W + 2 * g, NODE_H + 2 * g)

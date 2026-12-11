@@ -128,6 +128,11 @@ def set_task_done(task, done):
     task["done_at"] = now_iso() if done else ""
 
 
+def sent_away(q):
+    """Sent to a teammate who has it now (waiting for their answer, or accepted)."""
+    return bool(q.get("sent_to")) and q.get("sent_state") in ("waiting", "accepted")
+
+
 def closed(q):
     """Done or cancelled: out of the way (doesn't block, isn't open)."""
     return bool(q["done"] or q.get("cancelled"))

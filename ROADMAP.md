@@ -184,7 +184,7 @@ brackets only, so older notes still make sense.
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Done, pushed 2026-12-11 |
 | **v0.23** | Team, step 1: join the shared team folder, friends list | High | Done, pushed 2026-12-11 |
 | **v0.23.1** | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Done, pushed 2026-12-12 |
-| v0.23.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
+| **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Built 2026-12-12 (not pushed yet) |
 | v0.23.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
 | v0.23.4 | Team: team overview | High | Chosen 2026-12-11 |
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
@@ -1549,7 +1549,7 @@ only); everyone should update together (messages carry a version number).
   quests. If it ever gets close: write compact JSON (see "What to do when a limit is reached").
 - New file `window_team_mail.py` (sending, answers, undo rule).
 
-## v0.23.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11)
+## v0.23.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11; built 2026-12-12)
 
 - **Sent quests look different, without crowding the map:** your copy of a sent quest gets a
   thin outline in a "sent" colour (one not used yet, e.g. violet-blue) and a short note in the
@@ -1572,6 +1572,21 @@ only); everyone should update together (messages carry a version number).
 **Speed:** all of this runs on the 30-second mailbox check and the existing midnight check,
 in the background. The "sent" outline is part of the card's normal drawing; nothing is added
 to the work done on every click.
+
+**What was built (2026-12-12):**
+- As above. The sent colour is a periwinkle blue (`SENT` in theme.py), different from side
+  quests (violet) and "waiting" (blue). The card shows "→ Ahmet · waiting / accepted /
+  declined / cancelled"; once they finish it, it is a normal done card.
+- **Mini window:** "Hide waiting" and the new "Hide sent" moved to their own small row under the
+  quick-add box (with both next to it, the box was squeezed to "Quick add to Loos...").
+- **Morning window:** "Show sent" only appears when you have sent quests.
+- **"No answer yet":** opens once a day, after the Morning window closes (Done or Later); if
+  that window is off, or it is already past its "ask until" time (10:00), at the first check
+  of the day. All rows start ticked. **Send again** keeps the same quest id, so it replaces
+  the old copy in their Inbox (never doubled) and the clock starts again. **Cancel sending**
+  sends a "take back" message: it leaves their Inbox (if they already accepted it, they keep
+  it and are told). Neither can be undone with Ctrl+Z, like sending itself.
+- Checked once a day (`team_noanswer_day` in settings.json): no quest scan every 30 s.
 
 ## v0.23.3: Your quest waits for the one you sent (idea 3)
 

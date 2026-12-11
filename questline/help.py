@@ -89,6 +89,13 @@ SHORTCUTS = [
                                     "Decline... removes it, with an optional note"),
         ("Answers", "Accepted, declined, finished and cancelled go back to the sender by "
                     "themselves. When they finish it, your copy is ticked too"),
+        ("Sent quests on the map", "A thin violet-blue edge and “→ Ahmet · waiting” (accepted, "
+                                   "declined...) on the card's bottom line"),
+        ("Hide sent", "Mini window: leave out quests a teammate has. The Morning window leaves "
+                      "them out unless “Show sent” is ticked"),
+        ("No answer yet", "In the morning, after the Morning window: quests nobody accepted or "
+                          "declined by midnight. Send again replaces the old copy in their Inbox; "
+                          "Cancel sending takes it back. Closing keeps them for tomorrow"),
         ("Ctrl+Z", "Never takes back what your team was already told: a quest that arrived "
                    "stays, and sending / accepting can't be undone"),
         ("Your quests", "Stay on your PC. The team folder only holds names, the join log and "

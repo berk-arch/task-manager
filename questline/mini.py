@@ -13,6 +13,7 @@ from . import parts
 from .parts_ui import name_mini, name_row
 from .config import IMPORTANCE, MINI_ROW_CHOICES, MINI_OPACITY_CHOICES, JIRA_SUFFIX
 from .settings import fit_on_screen
+from .store import sent_away
 from .textfit import wrap, suffix_x
 from .theme import MUTED, BLUE, RED, TEAL, DUE_TEXT_COLOR, IMPORTANCE_STYLE, DUE_TINT, JIRA
 
@@ -290,6 +291,12 @@ class MiniWindow(QWidget):
                                   "(the count shows how many are hidden)")
         self.hide_wait.setChecked(self.settings.get("mini_hide_waiting"))
         self.hide_wait.toggled.connect(lambda on: self.set_option("mini_hide_waiting", bool(on)))
+        self.hide_sent = QCheckBox("Hide sent")
+        self.hide_sent.setObjectName("miniTick")
+        self.hide_sent.setToolTip("Leave out quests you sent to a teammate "
+                                  "(the count shows how many are hidden)")
+        self.hide_sent.setChecked(self.settings.get("mini_hide_sent"))
+        self.hide_sent.toggled.connect(lambda on: self.set_option("mini_hide_sent", bool(on)))
         for w in (t, self.count):
             hh.addWidget(w)
         hh.addStretch(1)
@@ -322,11 +329,15 @@ class MiniWindow(QWidget):
         self.quick = QLineEdit()
         self.quick.setPlaceholderText("Quick add to Loose quests... (Enter)")
         self.quick.returnPressed.connect(self.quick_add)
-        qrow = QHBoxLayout()
-        qrow.setSpacing(8)
-        qrow.addWidget(self.quick, 1)
-        qrow.addWidget(self.hide_wait)
-        body.addLayout(qrow)
+        body.addWidget(self.quick)
+        self.tick_row = QWidget()           # the two ticks under the box (v0.23.2: room to type)
+        trow = QHBoxLayout(self.tick_row)
+        trow.setContentsMargins(2, 0, 0, 0)
+        trow.setSpacing(14)
+        trow.addWidget(self.hide_wait)
+        trow.addWidget(self.hide_sent)
+        trow.addStretch(1)
+        body.addWidget(self.tick_row)
 
         self.list_host = QWidget()
         lh = QVBoxLayout(self.list_host)
@@ -412,7 +423,7 @@ class MiniWindow(QWidget):
         focus_tab = self.settings.get("mini_tab") == "focus"
         f_done, f_total = self.store.focus_progress()
         self.tab_focus.setText("Focus %d/%d" % (f_done, f_total) if f_total else "Focus")
-        self.hide_wait.setVisible(not focus_tab)
+        self.tick_row.setVisible(not focus_tab)
         self.quick.setPlaceholderText("Quick add to Loose quests + today's focus... (Enter)"
                                       if focus_tab else "Quick add to Loose quests... (Enter)")
         if focus_tab:
@@ -423,13 +434,16 @@ class MiniWindow(QWidget):
         if self.settings.get("mini_hide_waiting"):
             keep = [qid for qid in ids if not self.store.quests[qid]["waiting"]]
             hidden, ids = len(ids) - len(keep), keep
+        if self.settings.get("mini_hide_sent"):
+            keep = [qid for qid in ids if not sent_away(self.store.quests[qid])]
+            hidden, ids = hidden + len(ids) - len(keep), keep
         size = self.settings.get("mini_rows")
         late = sum(1 for qid in ids if self.store.due_state(qid) == "overdue")
         self.count.setText("%d to do" % len(ids) + (
             "  <span style='color:%s'>· %d overdue</span>" % (RED, late) if late else "") + (
             "  <span style='color:%s'>· %d hidden</span>" % (BLUE, hidden) if hidden else ""))
-        self.count.setToolTip(parts.tip("quest_count", "%d waiting for someone else (hidden)" % hidden
-                                        if hidden else None))
+        self.count.setToolTip(parts.tip("quest_count", "%d hidden (waiting for someone else, "
+                                        "or sent to a teammate)" % hidden if hidden else None))
 
         # --- one page of quests to do
         self.pages = max(1, (len(ids) + size - 1) // size)
