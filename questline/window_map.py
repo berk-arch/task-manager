@@ -507,6 +507,8 @@ class MapMixin:
             self.set_all(lambda i: self.store.set_done(i, False), ids)
             self.statusBar().showMessage("Reopened %d quests." % len(ids), 3000)
             return
+        if not self.team_ok_to_finish(ids):
+            return
         locked = self.store.complete_many(ids)
         self.schedule_refresh()
         done = len([q for q in qs if q["done"]])

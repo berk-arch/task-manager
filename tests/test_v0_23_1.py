@@ -331,7 +331,7 @@ class TestTwo(TwoCase):
 
         def add(text, fn, parent=menu):
             a = parent.addAction(text)
-            acts[text] = fn
+            acts.setdefault(text, fn)       # "Send to > Ahmet" comes before "Ask ... first"
             return a
         w.send_menu(menu, add, [self.a])
         self.assertIn("Ahmet", acts)
@@ -341,7 +341,7 @@ class TestTwo(TwoCase):
         acts.clear()
         menu2 = QMenu()
         w.send_menu(menu2, add, [self.a])
-        self.assertEqual([a.text() for a in menu2.actions()], ["Sent to Ahmet · waiting"])
+        self.assertEqual([a.text() for a in menu2.actions()][0], "Sent to Ahmet · waiting")
 
     def test_not_joined_no_send_menu(self):
         from PySide6.QtWidgets import QMenu

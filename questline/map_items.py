@@ -70,8 +70,9 @@ def card_key(store, q, links):
     st = store
     other = tuple((o, st.status(o), st.quests[o]["title"], st.chapter_name(o))
                   for o in links[0] + links[1])
+    held = tuple(st.held_by(q["id"])) if st.status(q["id"]) == "locked" else ()
     return (json.dumps(q, sort_keys=True, default=str), st.status(q["id"]),
-            st.cat_color(q.get("category", "")), st.reminder_waiting(q["id"]), other)
+            st.cat_color(q.get("category", "")), st.reminder_waiting(q["id"]), other, held)
 
 
 class QuestNode(QGraphicsItem):
@@ -112,6 +113,8 @@ class QuestNode(QGraphicsItem):
         self.from_name = q["from_name"] if q.get("incoming") else ""    # from a teammate (v0.23.1)
         self.sent = ("→ %s · %s" % (q["sent_to"], q["sent_state"])
                      if q.get("sent_to") and self.status not in ("done", "cancelled") else "")
+        held = store.held_by(qid) if self.status == "locked" else []     # v0.23.3
+        self.held = "Waits for " + ", ".join(held) if held else ""
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
         self.importance = q["importance"]
@@ -324,6 +327,8 @@ class QuestNode(QGraphicsItem):
             border, label = AMBER, "New from " + self.from_name
         elif self.sent:                     # sent to a teammate (v0.23.2): outline + who / state
             border, label = SENT, self.sent
+        elif self.held:                     # locked by quests teammates have (v0.23.3)
+            label = self.held
         t = self.hover_t
         g = HOVER_GROW * t              # painted grow only; dots and hit areas don't move
         r = QRectF(-g, -g, NODE_W + 2 * g, NODE_H + 2 * g)

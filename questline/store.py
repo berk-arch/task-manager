@@ -723,6 +723,23 @@ class Store:
         s = self.quests[src]
         return self.add_quest(s["chapter"], title, s["x"] + 190, s["y"], [src], category=s["category"])
 
+    def held_by(self, qid):
+        """Locked only by quests sent to teammates: their names, in order (else [])."""
+        q = self.quests[qid]
+        if q["kind"] == "side" or closed(q):
+            return []
+        names, other = [], False
+        for d in q["deps"]:
+            dq = self.quests.get(d)
+            if dq is None or dq["kind"] == "side" or closed(dq):
+                continue
+            if sent_away(dq):
+                if dq["sent_to"] not in names:
+                    names.append(dq["sent_to"])
+            else:
+                other = True
+        return [] if other else names
+
     def add_required(self, target, title):
         t = self.quests[target]
         new = self.add_quest(t["chapter"], title, t["x"] - 190, t["y"], category=t["category"])

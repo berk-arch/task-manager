@@ -91,6 +91,9 @@ SHORTCUTS = [
                     "themselves. When they finish it, your copy is ticked too"),
         ("Sent quests on the map", "A thin violet-blue edge and “→ Ahmet · waiting” (accepted, "
                                    "declined...) on the card's bottom line"),
+        ("Ask a teammate first", "Right-click a quest > Ask a teammate first > a name: type what "
+                                 "they should do. It becomes a required quest in front of yours "
+                                 "and is sent to them; yours unlocks when they finish it"),
         ("Hide sent", "Mini window: leave out quests a teammate has. The Morning window leaves "
                       "them out unless “Show sent” is ticked"),
         ("No answer yet", "In the morning, after the Morning window: quests nobody accepted or "

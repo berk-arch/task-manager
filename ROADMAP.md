@@ -184,8 +184,8 @@ brackets only, so older notes still make sense.
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Done, pushed 2026-12-11 |
 | **v0.23** | Team, step 1: join the shared team folder, friends list | High | Done, pushed 2026-12-11 |
 | **v0.23.1** | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Done, pushed 2026-12-12 |
-| **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Built 2026-12-12 (not pushed yet) |
-| v0.23.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
+| **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Done, pushed 2026-12-12 |
+| **v0.23.3** | Team: your quest waits for the one you sent | High | Built 2026-12-12 (not pushed yet) |
 | v0.23.4 | Team: team overview | High | Chosen 2026-12-11 |
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
@@ -1588,7 +1588,29 @@ to the work done on every click.
   it and are told). Neither can be undone with Ctrl+Z, like sending itself.
 - Checked once a day (`team_noanswer_day` in settings.json): no quest scan every 30 s.
 
-## v0.23.3: Your quest waits for the one you sent (idea 3)
+## v0.23.3: Your quest waits for the one you sent (idea 3; planned and built 2026-12-12)
+
+**Already works since v0.23.1** (no new code): a sent quest stays on your map, so a quest of
+yours can wait for it with an ordinary "Waits for" link. It stays locked while the teammate
+works on it and unlocks by itself when they finish (their "done" ticks your copy).
+
+**What v0.23.3 adds to make that useful:**
+1. **"Ask a teammate first"** (right-click a quest > Ask a teammate first > name): type what
+   they should do; it becomes a required quest in front of yours (like "Required sub-quest")
+   and is sent to them in one step. Your quest waits for it.
+2. **Locked by a teammate shows who:** the card's bottom line says "Waits for Ahmet" instead of
+   "Locked"; the quest panel says "LOCKED · WAITS FOR AHMET"; "Waits for" rows and link menus
+   add "· with Ahmet".
+3. **The answer says what it means for you:** "Ahmet finished: Order bolts → unlocked: Update
+   BOM". A decline or cancel says what is still waiting: "Ahmet declined: Order bolts (Update BOM
+   waits for it)".
+4. **Ticking a sent quest yourself** while the teammate still has it asks first: "Ahmet still
+   has this quest. Mark it done here anyway?" (their copy stays with them).
+
+**What was built (2026-12-12):** all four, as planned. Also: the right-click menu of such a
+quest says "Locked: waits for Ahmet"; when several answers arrive together, the message line
+shows the newest one. Speed: the "who holds it" check only looks at a locked quest's own links;
+size check unchanged (one change 257 ms).
 
 ## v0.23.4: Team overview (idea 4)
 

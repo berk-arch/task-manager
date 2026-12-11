@@ -265,6 +265,9 @@ class PanelMixin:
         if q["waiting"] and st not in ("done", "cancelled"):
             label += "  ·  WAITING"
             col = BLUE
+        held = self.store.held_by(q["id"]) if st == "locked" else []
+        if held:                            # v0.23.3: a teammate has what it waits for
+            label += "  ·  WAITS FOR " + ", ".join(held).upper()
         tip = ""
         if st == "cancelled":
             label = label.replace("CANCELLED", "CANCELLED " + q["cancelled"][8:10] + "."
@@ -522,6 +525,8 @@ class PanelMixin:
         return self.store.quests.get(self.selected)
 
     def set_done(self, qid, done):
+        if done and not self.team_ok_to_finish([qid]):
+            return
         self.store.set_done(qid, done)
         self.schedule_refresh()
 

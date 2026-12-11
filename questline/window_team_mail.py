@@ -14,12 +14,12 @@ import datetime
 import json
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QInputDialog, QSystemTrayIcon
+from PySide6.QtWidgets import QInputDialog, QMessageBox, QSystemTrayIcon
 
 from . import team
 from .config import INBOX
 from .focus import morning_due
-from .store import closed
+from .store import closed, sent_away
 from .team_ui import NoAnswerWindow
 
 TEAM_FIELDS = ("team_id", "from_name", "sent_to", "sent_state", "sent_at")
@@ -116,11 +116,26 @@ class TeamMailMixin:
         line = "%s %s: %s" % (msg["from"], STATE_WORDS[msg["state"]], st.quests[qid]["title"])
         if msg.get("note"):
             line += " - " + msg["note"]
-        return line, qid
+        return line + self.team_what_it_means(qid, msg["state"]), qid
+
+    def team_what_it_means(self, qid, state):
+        """v0.23.3: " -> unlocked: Update BOM", or " (Update BOM waits for it)"."""
+        st = self.store
+        after = [b for b in st.blocks(qid) if b in st.quests and not closed(st.quests[b])]
+        if not after:
+            return ""
+        names = lambda ids: ", ".join(st.quests[b]["title"] for b in ids[:3]) + (
+            " and %d more" % (len(ids) - 3) if len(ids) > 3 else "")
+        if state == "done":
+            free = [b for b in after if st.status(b) == "available"]
+            return " → unlocked: " + names(free) if free else ""
+        if state in ("declined", "cancelled"):
+            return " (%s %s for it)" % (names(after), "waits" if len(after) == 1 else "wait")
+        return ""
 
     def team_tell(self, lines):
-        """A Windows notification, the bell, and the message line."""
-        self.statusBar().showMessage(lines[0], 10000)
+        """A Windows notification, the bell, and the message line (the newest news)."""
+        self.statusBar().showMessage(lines[-1], 10000)
         text = "\n".join(lines[:3]) + ("\n... and %d more" % (len(lines) - 3) if len(lines) > 3 else "")
         if self.tray is not None:
             self.tray.showMessage("Questline team", text, QSystemTrayIcon.MessageIcon.Information,
@@ -369,3 +384,40 @@ class TeamMailMixin:
             dlg.fill(self.team_noanswer_rows(left, self.now_fn()))
         else:
             dlg.close()
+
+    # ---- v0.23.3: your quest waits for the one you sent
+    def team_confirm(self, text):
+        """Yes / No before finishing a quest a teammate still has (tests replace it)."""
+        return QMessageBox.question(self, "A teammate has it", text) == \
+            QMessageBox.StandardButton.Yes
+
+    def team_ok_to_finish(self, ids):
+        away = [self.store.quests[i] for i in ids
+                if i in self.store.quests and sent_away(self.store.quests[i])
+                and not self.store.quests[i]["done"]]
+        if not away:
+            return True
+        if len(away) == 1:
+            q = away[0]
+            text = ("%s still has “%s” (%s).\nMark it done here anyway? Their copy stays "
+                    "with them." % (q["sent_to"], q["title"], q["sent_state"]))
+        else:
+            text = ("%d of these quests are still with teammates.\nMark them done here "
+                    "anyway? Their copies stay with them." % len(away))
+        return self.team_confirm(text)
+
+    def team_ask_first(self, qid, to):
+        """A new required quest in front of this one, sent to `to` in one step."""
+        q = self.store.quests.get(qid)
+        if q is None or not self.team_joined():
+            return None
+        title = self.ask("Ask %s first" % to, "What should %s do before “%s”?" % (to, q["title"]))
+        if not title:
+            return None
+        new = self.store.add_required(qid, title)
+        if not self.team_send([new], to):
+            self.schedule_refresh()
+            return new
+        self.statusBar().showMessage("Sent to %s: %s.  “%s” waits for it." % (to, title, q["title"]),
+                                     8000)
+        return new

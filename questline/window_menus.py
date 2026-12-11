@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QMenu, QInputDialog
 from .config import GRID, IMPORTANCE
 from .theme import swatch
 from .map_items import QuestNode, Edge, MARK
-from .store import closed
+from .store import closed, sent_away
 from .icons import link_icon
 from . import links_ui
 from .links_ui import WAITS, BLOCKS
@@ -82,7 +82,9 @@ class MenuMixin:
         elif st.status(qid) != "locked":
             add("Mark complete\tSpace", lambda: self.set_done(qid, True))
         else:
-            a = menu.addAction("Locked: waits for unfinished quests")
+            held = st.held_by(qid)
+            a = menu.addAction("Locked: waits for " + ", ".join(held) if held
+                               else "Locked: waits for unfinished quests")
             a.setEnabled(False)
         menu.addSeparator()
         sub = menu.addMenu("Deadline: " + st.due_label(qid) if q["due"] else "Deadline")
@@ -135,26 +137,29 @@ class MenuMixin:
         add("Delete quest\tDel", lambda: self.delete_quest(qid))
 
     def send_menu(self, menu, add, ids):
-        """Send to... > a teammate (v0.23.1). Only after joining a team."""
+        """Send to... > a teammate (v0.23.1), and Ask a teammate first (v0.23.3).
+        Only after joining a team."""
         if not self.team_joined():
             return
         st = self.store
-        if len(ids) == 1:
-            q = st.quests[ids[0]]
-            if q["sent_state"] in ("waiting", "accepted"):
-                a = menu.addAction("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
-                a.setEnabled(False)
-                return
-        ok = [i for i in ids if self.team_can_send(i)]
-        if not ok:
-            return
-        sub = menu.addMenu("Send to" if len(ok) == 1 else "Send %d quests to" % len(ok))
         names = [n for n in self.team_names if n != self.team_name()]
-        for n in names:
-            add(n, lambda n=n: self.team_send(ok, n), sub)
-        if not names:
-            a = sub.addAction("(nobody else yet - Ctrl+T shows your team)")
+        q = st.quests[ids[0]]
+        if len(ids) == 1 and q["sent_state"] in ("waiting", "accepted"):
+            a = menu.addAction("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
             a.setEnabled(False)
+        else:
+            ok = [i for i in ids if self.team_can_send(i)]
+            if ok:
+                sub = menu.addMenu("Send to" if len(ok) == 1 else "Send %d quests to" % len(ok))
+                for n in names:
+                    add(n, lambda n=n: self.team_send(ok, n), sub)
+                if not names:
+                    a = sub.addAction("(nobody else yet - Ctrl+T shows your team)")
+                    a.setEnabled(False)
+        if len(ids) == 1 and names and q["kind"] == "main" and not closed(q):
+            sub = menu.addMenu("Ask a teammate first")      # v0.23.3
+            for n in names:
+                add(n, lambda n=n: self.team_ask_first(ids[0], n), sub)
 
     def bulk_menu(self, menu, add):
         """Right-click on one of several selected quests: every choice applies to all of them."""
@@ -245,6 +250,8 @@ class MenuMixin:
         text = "%s  %s" % (mark, o["title"])
         if o["chapter"] != here_cid:
             text += "   · " + st.chapter_name(other)
+        if sent_away(o):                    # a teammate has it (v0.23.3)
+            text += "   · with " + o["sent_to"]
         return text
 
     def links_menu(self, menu, add, ids):
