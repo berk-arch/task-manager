@@ -109,6 +109,7 @@ class QuestNode(QGraphicsItem):
         self.waiting = bool(q.get("waiting")) and self.status not in ("done", "cancelled")
         self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
+        self.from_name = q["from_name"] if q.get("incoming") else ""    # from a teammate (v0.23.1)
         subs = q["subtasks"]
         self.sub = (sum(1 for s in subs if s["done"]), len(subs))
         self.importance = q["importance"]
@@ -317,6 +318,8 @@ class QuestNode(QGraphicsItem):
             label = ("Waiting on " + self.waiting_on) if self.waiting_on else "Waiting for input"
         elif self.kind == "side" and self.status not in ("locked", "cancelled"):
             border = SIDE
+        if self.from_name and self.status not in ("done", "cancelled"):
+            border, label = AMBER, "New from " + self.from_name
         t = self.hover_t
         g = HOVER_GROW * t              # painted grow only; dots and hit areas don't move
         r = QRectF(-g, -g, NODE_W + 2 * g, NODE_H + 2 * g)

@@ -100,7 +100,7 @@ class TestRules(FolderCase):
         os.makedirs(os.path.join(self.root, T.PEOPLE, "stray folder"))     # no profile: skipped
         self.assertEqual([p["name"] for p in T.people(self.root)], ["Ahmet", "zeynep"])
         self.assertEqual(T.mail_count(self.root, "Ahmet"), 0)
-        open(os.path.join(T.person_dir(self.root, "Ahmet"), T.INBOX, "m1.json"), "w").close()
+        T.post(self.root, [("Ahmet", T.answer_message("x", "Berk", "Ahmet", "done", "t", NOW))])
         self.assertEqual(T.mail_count(self.root, "Ahmet"), 1)
         self.assertEqual(T.mail_count(self.root, "Nobody"), 0)
         with self.assertRaises(OSError):
@@ -311,7 +311,7 @@ class TestWindow(TeamCase):
     def test_mailbox_count(self):
         w = self.w
         self.join()
-        open(os.path.join(T.person_dir(self.root, "Berk"), T.INBOX, "m.json"), "w").close()
+        T.post(self.root, [("Berk", T.answer_message("x", "Ahmet", "Berk", "done", "t", NOW))])
         w.team_check_mail()
         self.assertEqual(w.team_mail, 1)
 

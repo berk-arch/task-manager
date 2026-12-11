@@ -385,9 +385,9 @@ class MapMixin:
         return self.search_win
 
     def quick_add(self):
-        t = self.ask("Quick add", "What popped up? (goes to your Inbox)")
+        t = self.ask("Quick add", "What popped up? (goes to Loose quests)")
         if t:
-            self.store.add_to_inbox(t)
+            self.store.add_to_loose(t)
             self.schedule_refresh()
 
     def detach_side(self, qid):

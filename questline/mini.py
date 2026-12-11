@@ -320,7 +320,7 @@ class MiniWindow(QWidget):
         trow.addStretch(1)
         body.addLayout(trow)
         self.quick = QLineEdit()
-        self.quick.setPlaceholderText("Quick add to Inbox... (Enter)")
+        self.quick.setPlaceholderText("Quick add to Loose quests... (Enter)")
         self.quick.returnPressed.connect(self.quick_add)
         qrow = QHBoxLayout()
         qrow.setSpacing(8)
@@ -413,8 +413,8 @@ class MiniWindow(QWidget):
         f_done, f_total = self.store.focus_progress()
         self.tab_focus.setText("Focus %d/%d" % (f_done, f_total) if f_total else "Focus")
         self.hide_wait.setVisible(not focus_tab)
-        self.quick.setPlaceholderText("Quick add to Inbox + today's focus... (Enter)" if focus_tab
-                                      else "Quick add to Inbox... (Enter)")
+        self.quick.setPlaceholderText("Quick add to Loose quests + today's focus... (Enter)"
+                                      if focus_tab else "Quick add to Loose quests... (Enter)")
         if focus_tab:
             self.refresh_focus(f_done, f_total)
             return
@@ -547,13 +547,14 @@ class MiniWindow(QWidget):
         t = self.quick.text().strip()
         if not t:
             return
-        qid = self.store.add_to_inbox(t)
+        qid = self.store.add_to_loose(t)
         focus_tab = self.settings.get("mini_tab") == "focus"
         if focus_tab:
             self.store.add_to_focus(qid)
         self.quick.clear()
         self.main.schedule_refresh()
-        self.show_toast("Added to Inbox and today's focus" if focus_tab else "Added to Inbox")
+        self.show_toast("Added to Loose quests and today's focus" if focus_tab
+                        else "Added to Loose quests")
 
     def show_toast(self, text):
         fm = QFontMetrics(self.toast.font())

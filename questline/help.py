@@ -28,7 +28,7 @@ SHORTCUTS = [
         ("Ctrl+0", "Zoom to fit: show the whole chapter"),
         ("Ctrl+Shift+S", "Export backup: a dated copy of all your quests, in a folder you choose "
                          "the first time (right-click the empty map to change it)"),
-        ("Ctrl+N", "Quick add an idea to the Inbox"),
+        ("Ctrl+N", "Quick add an idea to Loose quests (the Inbox is for quests from your team)"),
         ("Ctrl+M", "Show / hide the always-on-top mini window"),
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
@@ -82,8 +82,17 @@ SHORTCUTS = [
                         "(“active now” = Questline is running on their PC)"),
         ("Team: offline", "Shown at the bottom right when the folder can't be reached. "
                           "Questline keeps working as before and tries again by itself"),
-        ("Your quests", "Stay on your PC. The team folder only holds names, the join log and, "
-                        "from the next versions, the quests you send each other"),
+        ("Send to...", "Right-click a quest (or several) > Send to > a name. A copy goes to "
+                       "them; your quest shows “Sent to Ahmet · waiting” in the quest panel"),
+        ("A quest from a teammate", "Arrives in your Inbox within about 30 seconds (“New from "
+                                    "Berk”, a notification and the bell). Accept makes it yours; "
+                                    "Decline... removes it, with an optional note"),
+        ("Answers", "Accepted, declined, finished and cancelled go back to the sender by "
+                    "themselves. When they finish it, your copy is ticked too"),
+        ("Ctrl+Z", "Never takes back what your team was already told: a quest that arrived "
+                   "stays, and sending / accepting can't be undone"),
+        ("Your quests", "Stay on your PC. The team folder only holds names, the join log and "
+                        "the messages on their way"),
     ]),
     ("Calendar  (📅 or Ctrl+K)", [
         ("What it shows", "The same quests as the map, by date: each quest sits on its deadline "
@@ -218,7 +227,7 @@ SHORTCUTS = [
         ("Double-click a quest", "Open it on the map in the main window"),
         ("All  |  Focus", "Tabs: every quest you can do now, or only today's focus (done ones stay, "
                           "ticked and dimmed).  The tab is remembered"),
-        ("Type + Enter at the top", "Quick add to the Inbox (on the Focus tab: also to today's focus)"),
+        ("Type + Enter at the top", "Quick add to Loose quests (on the Focus tab: also to today's focus)"),
         ("Hide waiting (tick)", "Leave out quests that need input from someone else.  The header "
                                 "shows how many are hidden.  Remembered"),
         ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),

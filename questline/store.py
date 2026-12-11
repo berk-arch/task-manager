@@ -103,7 +103,15 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "remind_at": "",            # "YYYY-MM-DDTHH:MM" or "": a reminder you set   (format v6)
     "cancelled": "",            # when it was cancelled (like done_at), "" = not   (format v8)
     "cancel_note": "",          # why (optional, one line)                        (format v8)
+    # Team (format v9, v0.23.1). One id links the sender's quest and the receiver's copy.
+    "team_id": "",              # "" = never sent or received
+    "from_name": "",            # received: who sent it
+    "incoming": False,          # received and not answered yet (waits in the Inbox)
+    "sent_to": "",              # sent: who it went to
+    "sent_state": "",           # sent: "waiting", "accepted", "declined", "done", "cancelled"
+    "sent_at": "",              # sent: when
 }
+SENT_STATES = ("waiting", "accepted", "declined", "done", "cancelled")
 TASK_DEFAULTS = {"text": "", "done": False,
                  "added": "",               # when the task was added   (format v8; "" = before)
                  "done_at": ""}             # when it was ticked, "" = not ticked
@@ -157,6 +165,7 @@ def migrate(data):
     # v5 -> v6: remind_at per quest, plus "reminded" (which reminders have already been shown).
     # v6 -> v7: "focus" (today's focus list + arrival time) and "daily" (what was asked today).
     # v7 -> v8: cancelled / cancel_note per quest; tasks get added / done_at.
+    # v8 -> v9: team_id / from_name / incoming / sent_to / sent_state / sent_at per quest.
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -195,9 +204,15 @@ def migrate(data):
         q["jira_url"] = url if valid_url(url) else ""
         if parse_stamp(q["remind_at"]) is None:
             q["remind_at"] = ""
-        for k in ("cancelled", "cancel_note"):
+        for k in ("cancelled", "cancel_note", "team_id", "from_name", "sent_to", "sent_state",
+                  "sent_at"):
             if not isinstance(q[k], str):
                 q[k] = ""
+        q["incoming"] = bool(q["incoming"]) and bool(q["team_id"] and q["from_name"])
+        if not q["team_id"]:
+            q["from_name"] = ""
+        if not (q["team_id"] and q["sent_to"]) or q["sent_state"] not in SENT_STATES:
+            q["sent_to"] = q["sent_state"] = q["sent_at"] = ""
         if q["done"]:
             q["cancelled"] = q["cancel_note"] = ""      # never both
         elif not q["cancelled"]:
@@ -302,7 +317,7 @@ class Store:
         self.focus = clean_focus(None, {})      # today's focus list (part of undo)
         self.daily = dict(DAILY_DEFAULTS)       # what was asked today (never part of undo)
         self.load_warning = ""      # shown to the user once after start-up
-        self.listener = None        # told when quests are finished / deleted (easter eggs)
+        self.listeners = []         # told when quests are finished / cancelled / deleted
         self.load()
 
     # ---- file handling
@@ -627,8 +642,77 @@ class Store:
         return name
 
     def add_to_inbox(self, title):
+        """The Inbox receives quests from your team (v0.23.1); your own ideas go to Loose."""
         n = len(self.chapter_quests(INBOX))
         return self.add_quest(INBOX, title, (n % 4) * 190, (n // 4) * 100)
+
+    def add_to_loose(self, title):
+        """Quick add (Ctrl+N, the mini window): your own idea, in Loose quests (v0.23.1)."""
+        n = len(self.chapter_quests(LOOSE))
+        return self.add_quest(LOOSE, title, (n % 4) * 190, (n // 4) * 100)
+
+    # ---- team (v0.23.1): quests sent to / received from a teammate
+    def by_team_id(self, team_id, sent=None):
+        """The quest with this team id (sent=True: my sent one, False: one I received)."""
+        if not team_id:
+            return None
+        for qid, q in self.quests.items():
+            if q["team_id"] == team_id and (sent is None or bool(q["sent_to"]) == sent):
+                return qid
+        return None
+
+    def receive_quest(self, msg):
+        """A quest from a teammate arrives in the Inbox, waiting for an answer. Sent again
+        (same team id, still unanswered): the copy is updated, never doubled. Returns
+        (quest id, "new" / "updated" / "old")."""
+        tid, data = msg["team_id"], msg["quest"]
+        qid = self.by_team_id(tid, sent=False)
+        if qid is not None and not self.quests[qid]["incoming"]:
+            return qid, "old"               # answered already: a late copy changes nothing
+        how = "updated"
+        if qid is None:
+            qid, how = self.add_to_inbox(data["title"]), "new"
+        q = self.quests[qid]
+        cat = data.get("category", "")
+        if cat:
+            cat = self.add_category(cat)
+        q.update({"title": data["title"], "desc": data.get("desc", ""), "category": cat,
+                  "due": data.get("due", ""), "due_time": data.get("due_time", ""),
+                  "importance": data.get("importance", DEFAULT_IMPORTANCE),
+                  "subtasks": [new_task(t["text"], t.get("done", False))
+                               for t in data.get("tasks", [])],
+                  "team_id": tid, "from_name": msg["from"], "incoming": True,
+                  "done": False, "done_at": "", "cancelled": "", "cancel_note": ""})
+        if parse_date(q["due"]) is None:
+            q["due"] = ""
+        if not q["due"] or parse_time(q["due_time"]) is None:
+            q["due_time"] = ""
+        if not isinstance(q["importance"], int) or not 0 <= q["importance"] < len(IMPORTANCE):
+            q["importance"] = DEFAULT_IMPORTANCE
+        return qid, how
+
+    def accept(self, qid):
+        self.quests[qid]["incoming"] = False
+
+    def mark_sent(self, qid, to, team_id, when=None):
+        q = self.quests[qid]
+        q.update({"team_id": team_id, "sent_to": to, "sent_state": "waiting",
+                  "sent_at": when or now_iso()})
+
+    def apply_answer(self, msg):
+        """An answer from the person I sent a quest to. "done" ticks my copy too; "cancelled"
+        only tells me. Returns my quest id, or None if I no longer have it (or it came from
+        someone else)."""
+        qid = self.by_team_id(msg["team_id"], sent=True)
+        if qid is None or self.quests[qid]["sent_to"] != msg["from"]:
+            return None
+        q = self.quests[qid]
+        if msg["state"] == "accepted" and q["sent_state"] in ("done", "cancelled", "declined"):
+            return None                     # a late "accepted" never undoes a final answer
+        q["sent_state"] = msg["state"]
+        if msg["state"] == "done" and not closed(q):
+            self.set_done(qid, True)
+        return qid
 
     def add_next(self, src, title):
         s = self.quests[src]
@@ -844,7 +928,7 @@ class Store:
         """What to do next, for the mini window: every quest that is not done and not
         locked (all chapters, Inbox included), most urgent first."""
         ids = [qid for qid, q in self.quests.items()
-               if not closed(q) and self.status(qid) != "locked"]
+               if not closed(q) and not q["incoming"] and self.status(qid) != "locked"]
         return sorted(ids, key=lambda qid: self.urgency_key(qid, now))
 
     def done_today(self, now=None):
@@ -903,10 +987,10 @@ class Store:
             self.focus["ids"].append(qid)
 
     def tell(self, kind, value):
-        """Let the window know something happened ("done": a quest id, "deleted": how many).
-        Only the easter eggs listen (v0.22); without a listener it does nothing."""
-        if self.listener is not None:
-            self.listener(kind, value)
+        """Let the window know something happened ("done": a quest id, "cancelled": a list of
+        ids, "deleted": how many). The easter eggs (v0.22) and the team (v0.23.1) listen."""
+        for fn in self.listeners:
+            fn(kind, value)
 
     def set_done(self, qid, done):
         q = self.quests[qid]
@@ -935,6 +1019,8 @@ class Store:
                 q["cancelled"], q["cancel_note"], q["remind_at"] = when, note, ""
                 out.append(c)
         self.focus["ids"] = [q for q in self.focus["ids"] if q not in out]
+        if out:
+            self.tell("cancelled", out)
         return out
 
     def restore_quests(self, ids):
@@ -950,11 +1036,12 @@ class Store:
                     out.append(c)
         return out
 
-    def delete_quest(self, qid):
+    def delete_quest(self, qid, quiet=False):
+        """quiet: not counted as a deletion (a declined team quest, v0.23.1)."""
         if qid not in self.quests:
             return
         for c in [c for c in self.dependents(qid) if self.quests[c]["kind"] == "side"]:
-            self.delete_quest(c)
+            self.delete_quest(c, quiet)
         q = self.quests[qid]
         for other in self.quests.values():
             if qid in other["deps"]:     # reconnect the chain around the deleted quest
@@ -962,7 +1049,8 @@ class Store:
                 if q["kind"] != "side":
                     other["deps"] += [d for d in q["deps"] if d not in other["deps"] and d != other["id"]]
         del self.quests[qid]
-        self.tell("deleted", 1)
+        if not quiet:
+            self.tell("deleted", 1)
 
     def copy_quests(self, ids):
         """Deep copies of these quests, for the clipboard (unknown ids are skipped)."""
@@ -998,6 +1086,8 @@ class Store:
                       "x": int(x + src["x"] - x0), "y": int(y + src["y"] - y0),
                       "done": False, "done_at": "", "created": now_iso(),
                       "cancelled": "", "cancel_note": "",
+                      "team_id": "", "from_name": "", "incoming": False,    # a copy is yours
+                      "sent_to": "", "sent_state": "", "sent_at": "",
                       "subtasks": [new_task(s["text"]) for s in src["subtasks"]]})
             self.quests[q["id"]] = q
             out.append(q["id"])

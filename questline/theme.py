@@ -161,4 +161,6 @@ QLabel#focusHello {{ font-size:18px; font-weight:700; color:{AMBER}; }}
 QPushButton#focusBtn {{ padding:8px 12px; }}
 QLabel#byeLine {{ font-size:15px; color:{TEXT}; }}
 QLabel#eggLine {{ font-size:18px; color:{TEXT}; }}
+QFrame#teamBox {{ background:#1d2430; border:1px solid #3a4656; border-radius:8px; }}
+QFrame#teamBox QLabel {{ border:0; background:transparent; }}
 """

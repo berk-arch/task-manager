@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QPlainTextEdit, QComboBox, QMenu, QInputDialog, QMessageBox,
-                               QCheckBox, QBoxLayout)
+                               QCheckBox, QBoxLayout, QFrame)
 
 from .config import IMPORTANCE
 from .store import valid_url, new_task, set_task_done
@@ -129,7 +129,29 @@ class PanelMixin:
         end_row.setSpacing(8)
         end_row.addWidget(self.btn_complete, 1)        # wide, on the left
         end_row.addWidget(self.btn_del)
-        for wdg in (self.tag, self.title_edit):
+        self.team_box = QFrame()            # "New from Berk" + Accept / Decline (v0.23.1)
+        self.team_box.setObjectName("teamBox")
+        tb = QVBoxLayout(self.team_box)
+        tb.setContentsMargins(10, 8, 10, 8)
+        tb.setSpacing(6)
+        self.team_line = QLabel("")
+        self.team_line.setWordWrap(True)
+        tb.addWidget(self.team_line)
+        self.team_btns = QWidget()
+        tr = QHBoxLayout(self.team_btns)
+        tr.setContentsMargins(0, 0, 0, 0)
+        tr.setSpacing(8)
+        self.btn_accept = QPushButton("Accept")
+        self.btn_accept.setObjectName("primary")
+        self.btn_accept.clicked.connect(lambda: self.selected and self.team_accept(self.selected))
+        self.btn_decline = QPushButton("Decline...")
+        self.btn_decline.clicked.connect(lambda: self.selected and self.team_decline(self.selected))
+        tr.addWidget(self.btn_accept, 1)
+        tr.addWidget(self.btn_decline, 1)
+        tb.addWidget(self.team_btns)
+        parts.label(self.team_box, "team_box")
+        self.team_box.hide()
+        for wdg in (self.tag, self.team_box, self.title_edit):
             v.addWidget(wdg)
         v.addLayout(due_row)
         for wdg in (self.remind_btn, self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
@@ -254,6 +276,7 @@ class PanelMixin:
         self.tag.setText(label)
         self.tag.setToolTip(tip)
         self.tag.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % col)
+        self.refresh_team_box(q)
         self.title_edit.setText(q["title"])
         if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
             self.desc_edit.setPlainText(q["desc"])
@@ -296,6 +319,18 @@ class PanelMixin:
                                   "Reopen quest" if q["done"] else "Complete quest")
         self.btn_complete.setEnabled(st in ("done", "cancelled") or st != "locked")
         self._loading = False
+
+    def refresh_team_box(self, q):
+        """Received and not answered: Accept / Decline. Sent: to whom, and their answer."""
+        if q["incoming"]:
+            self.team_line.setText("<b>New from %s</b><br>Accept it to make it yours, or decline "
+                                   "with a short note." % q["from_name"])
+        elif q["from_name"]:
+            self.team_line.setText("From %s" % q["from_name"])
+        elif q["sent_to"]:
+            self.team_line.setText("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
+        self.team_btns.setVisible(q["incoming"])
+        self.team_box.setVisible(bool(q["incoming"] or q["from_name"] or q["sent_to"]))
 
     def refresh_remind_button(self, q):
         live = self.store.reminder_waiting(q["id"])

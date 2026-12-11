@@ -69,6 +69,11 @@ class ReminderWindow(QWidget):
         self.items = new + keep
         self.rebuild()
 
+    def add_team(self, qid, text):
+        """A team message (v0.23.1): "New from Berk: ...", "Ahmet accepted: ...". On top."""
+        self.items.insert(0, {"kind": "team", "qid": qid, "text": text})
+        self.rebuild()
+
     def remove(self, item):
         if item in self.items:
             self.items.remove(item)
@@ -88,6 +93,9 @@ class ReminderWindow(QWidget):
             if i["kind"] == "quest":
                 q = st.quests.get(i["qid"])
                 if q is None or closed(q):
+                    continue
+            elif i["kind"] == "team":
+                if i["qid"] not in st.quests:        # declined or deleted meanwhile
                     continue
             else:
                 i["qids"] = [x for x in i["qids"] if x in st.quests and not closed(st.quests[x])]
@@ -155,6 +163,13 @@ class ReminderWindow(QWidget):
             sn.setToolTip("Remind me again later")
             sn.clicked.connect(lambda: self.snooze_menu(item, sn))
             buttons.addWidget(sn)
+        elif item["kind"] == "team":
+            t = QLabel(item["text"])
+            t.setWordWrap(True)
+            t.setStyleSheet("font-weight:600;color:%s;" % TEXT)
+            v.addWidget(t)
+            qid = item["qid"]
+            btn("Open", lambda: self.main.open_quest(qid), "Show it on the map")
         else:
             n = len(item["qids"])
             t = QLabel("%d quest%s overdue" % (n, " is" if n == 1 else "s are"))

@@ -86,7 +86,7 @@ class MiniCase(unittest.TestCase):
         self.assertFalse(st.quests[self.a]["done"])
         self.assertEqual(self.titles(), ["Gamma overdue", "Alpha"])
 
-    def test_quick_add_goes_to_inbox(self):
+    def test_quick_add_goes_to_loose(self):          # the Inbox is for team quests (v0.23.1)
         self.w.toggle_mini()
         spin()
         self.w.mini.quick.setFocus()
@@ -95,7 +95,7 @@ class MiniCase(unittest.TestCase):
         spin(5)
         q = [q for q in self.w.store.quests.values() if q["title"] == "Call supplier"]
         self.assertEqual(len(q), 1)
-        self.assertEqual(q[0]["chapter"], "inbox")
+        self.assertEqual(q[0]["chapter"], "loose")
         self.assertIn("Call supplier", self.titles())
         on_disk = json.load(open(self.path, encoding="utf-8"))
         self.assertIn("Call supplier", [x["title"] for x in on_disk["quests"]])

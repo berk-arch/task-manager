@@ -11,13 +11,20 @@ The shared folder looks like this:
       people\\
         Berk\\
           profile.txt       name, joined, PC name, version, last seen
-          inbox\\            this person's mailbox (sending quests comes in v0.23.1)
+          inbox\\            this person's mailbox: one small .json file per message
+
+Messages (v0.23.1) are written as "<name>.tmp" and then renamed, so a half-written file is never
+read. The receiver deletes them once they are safely in its own quests.json.
+    quest:  a quest sent to someone (title, notes, tasks, deadline, importance, category)
+    answer: what became of it - "accepted", "declined" (with a note), "done", "cancelled"
 """
 import datetime
 import getpass
+import json
 import os
 import re
 import socket
+import uuid
 
 LOG_FILE = "team_log.txt"
 PEOPLE = "people"
@@ -184,7 +191,7 @@ def mail_count(root, name):
     d = os.path.join(person_dir(root, name), INBOX)
     if not os.path.isdir(d) and os.path.isdir(os.path.join(root, PEOPLE)):
         return 0                # the folder is there, my inbox isn't (yet): nothing waits
-    return sum(1 for e in os.listdir(d) if not e.endswith(".tmp"))
+    return sum(1 for e in os.listdir(d) if e.endswith(".json"))
 
 
 # ---- wording
@@ -209,3 +216,109 @@ def seen_text(last_seen, now):
 def joined_text(joined):
     t = parse_stamp(joined)
     return "%d %s %d" % (t.day, t.strftime("%b"), t.year) if t else ""
+
+
+# ---- messages (v0.23.1)
+MSG_VERSION = 1             # newer Questlines can tell what an older one wrote
+ANSWERS = ("accepted", "declined", "done", "cancelled")
+
+
+def new_team_id():
+    return uuid.uuid4().hex
+
+
+def quest_message(q, team_id, sender, to, now):
+    """What goes to the receiver: the quest's own content, nothing about my map or links."""
+    return {"kind": "quest", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
+            "at": stamp(now),
+            "quest": {"title": q["title"], "desc": q["desc"], "category": q["category"],
+                      "due": q["due"], "due_time": q["due_time"],
+                      "importance": q["importance"],
+                      "tasks": [{"text": t["text"], "done": bool(t["done"])}
+                                for t in q["subtasks"]]}}
+
+
+def answer_message(team_id, sender, to, state, title, now, note=""):
+    return {"kind": "answer", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
+            "at": stamp(now), "state": state, "title": title,
+            "note": " ".join((note or "").split())}
+
+
+def valid_message(m):
+    if not isinstance(m, dict) or not all(isinstance(m.get(k), str) and m.get(k)
+                                          for k in ("kind", "team_id", "from")):
+        return False
+    if m["kind"] == "quest":
+        q = m.get("quest")
+        return (isinstance(q, dict) and isinstance(q.get("title"), str)
+                and isinstance(q.get("tasks", []), list)
+                and all(isinstance(t, dict) and isinstance(t.get("text"), str)
+                        for t in q.get("tasks", [])))
+    if m["kind"] == "answer":
+        return m.get("state") in ANSWERS
+    return False
+
+
+def post(root, items):
+    """Write messages into people's inboxes. items: [(to, message)]. Returns one result per
+    item: "ok", or "nobody" when that person's folder is not there (left the team?).
+    Raises OSError if the team folder can't be reached (then nothing is lost: try again)."""
+    if not os.path.isdir(os.path.join(root, PEOPLE)):
+        raise OSError("The team folder can't be reached.")
+    out = []
+    for n, (to, msg) in enumerate(items):
+        d = os.path.join(person_dir(root, to), INBOX)
+        if not os.path.isdir(person_dir(root, to)):
+            out.append("nobody")
+            continue
+        os.makedirs(d, exist_ok=True)
+        # sorts in the order written (microseconds, then the place in this batch)
+        name = "%s-%03d_%s_%s" % (datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"), n,
+                                  msg["kind"], uuid.uuid4().hex[:8])
+        tmp = os.path.join(d, name + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(msg, f, ensure_ascii=False)
+        os.replace(tmp, os.path.join(d, name + ".json"))
+        out.append("ok")
+    return out
+
+
+def take_inbox(root, name, handled=()):
+    """Delete the messages already handled, then read what waits (oldest first).
+    Returns [(file name, message)]. A file that can't be read as a message is renamed
+    "...bad" so it isn't read again every 30 s. Messages of an unknown kind (from a newer
+    Questline) are left where they are."""
+    d = os.path.join(person_dir(root, name), INBOX)
+    if not os.path.isdir(d):
+        if os.path.isdir(os.path.join(root, PEOPLE)):
+            return []
+        raise OSError("The team folder can't be reached.")
+    for f in handled:
+        try:
+            os.remove(os.path.join(d, f))
+        except FileNotFoundError:
+            pass
+    out = []
+    for f in sorted(os.listdir(d)):
+        if not f.endswith(".json"):
+            continue
+        path = os.path.join(d, f)
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                m = json.load(fh)
+        except ValueError:
+            m = None
+        if isinstance(m, dict) and m.get("kind") not in ("quest", "answer"):
+            continue                    # a newer kind: leave it for a newer Questline
+        if not valid_message(m):
+            os.replace(path, path + ".bad")
+            continue
+        out.append((f, m))
+    return out
+
+
+def sync(root, name, outbox, handled):
+    """The 30-second job: send what waits in my outbox, then read my inbox.
+    Returns (one post() result per outbox item, take_inbox() messages)."""
+    results = post(root, outbox) if outbox else []
+    return results, take_inbox(root, name, handled)

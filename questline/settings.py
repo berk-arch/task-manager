@@ -2,6 +2,7 @@
 
 Separate from the quest data on purpose: losing or resetting this file never
 touches a quest, and undo/redo never changes it. Pure Python (no Qt)."""
+import copy
 import os
 import json
 import datetime
@@ -65,6 +66,7 @@ DEFAULTS = {
     "team_folder": "",          # e.g. \\server\team\Questline
     "team_pc": "",              # the PC you joined from (a copied settings.json asks again)
     "team_asked": False,        # the welcome window was answered ("Not now" doesn't ask again)
+    "team_outbox": [],          # messages not sent yet (folder offline): [[to, message], ...]
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
 
@@ -87,7 +89,7 @@ def end_times_ok(v):
 class Settings:
     def __init__(self, path):
         self.path = path
-        self.values = dict(DEFAULTS)
+        self.values = copy.deepcopy(DEFAULTS)      # its own lists and dicts, never shared
         self.load()
 
     def load(self):
@@ -140,6 +142,10 @@ class Settings:
             if not isinstance(v[k], str):
                 v[k] = ""
         v["team_asked"] = bool(v["team_asked"])
+        box = v["team_outbox"]
+        v["team_outbox"] = [list(x) for x in box if isinstance(x, list) and len(x) == 2
+                            and isinstance(x[0], str) and isinstance(x[1], dict)] \
+            if isinstance(box, list) else []
         if v["calendar_view"] not in ("month", "week"):
             v["calendar_view"] = "month"
         if v["mini_tab"] not in ("all", "focus"):

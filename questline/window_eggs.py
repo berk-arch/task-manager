@@ -42,7 +42,7 @@ class EggsMixin:
         self.egg_party = None               # the "Chapter cleared!" banner while it shows
         self.egg_done_n = len(self.store.done_today(self.now_fn()))     # one count at start
         self.egg_done_day = self.now_fn().date()
-        self.store.listener = self.egg_event
+        self.store.listeners.append(self.egg_event)
         self.view.on_key = self.egg_key
         title = self.findChild(QLabel, "appTitle")
         if title is not None:

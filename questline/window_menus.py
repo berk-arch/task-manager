@@ -43,7 +43,7 @@ class MenuMixin:
                 add("Detach side quest (make it a main quest)", lambda: self.detach_side(b))
         else:
             add("New quest here", lambda: self.new_quest_at(spos.x(), spos.y()))
-            add("Quick add to Inbox\tCtrl+N", self.quick_add)
+            add("Quick add\tCtrl+N", self.quick_add)
             if self.clip or QGuiApplication.clipboard().text().strip():
                 add("Paste here\tCtrl+V", lambda: self.paste(
                     (round(spos.x() / GRID) * GRID, round(spos.y() / GRID) * GRID)))
@@ -69,6 +69,12 @@ class MenuMixin:
     def quest_menu(self, menu, add, qid):
         st = self.store
         q = st.quests[qid]
+        if q["incoming"]:                   # from a teammate, not answered yet (v0.23.1)
+            head = menu.addAction("New from %s" % q["from_name"])
+            head.setEnabled(False)
+            add("Accept", lambda: self.team_accept(qid))
+            add("Decline...", lambda: self.team_decline(qid))
+            menu.addSeparator()
         if q["cancelled"]:
             add("Restore quest", lambda: self.restore_cancelled([qid]))
         elif q["done"]:
@@ -118,6 +124,7 @@ class MenuMixin:
         else:
             add("Make it a main quest", lambda: self.detach_side(qid))
         self.chapter_move_menu(menu, add, [qid], q["chapter"])
+        self.send_menu(menu, add, [qid])
         menu.addSeparator()
         add("Copy\tCtrl+C", lambda: self.copy_selected([qid]))
         add("Cut\tCtrl+X", lambda: self.cut_selected([qid]))
@@ -126,6 +133,28 @@ class MenuMixin:
         if not closed(q):
             add("Cancel quest...", lambda: self.cancel([qid]))
         add("Delete quest\tDel", lambda: self.delete_quest(qid))
+
+    def send_menu(self, menu, add, ids):
+        """Send to... > a teammate (v0.23.1). Only after joining a team."""
+        if not self.team_joined():
+            return
+        st = self.store
+        if len(ids) == 1:
+            q = st.quests[ids[0]]
+            if q["sent_state"] in ("waiting", "accepted"):
+                a = menu.addAction("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
+                a.setEnabled(False)
+                return
+        ok = [i for i in ids if self.team_can_send(i)]
+        if not ok:
+            return
+        sub = menu.addMenu("Send to" if len(ok) == 1 else "Send %d quests to" % len(ok))
+        names = [n for n in self.team_names if n != self.team_name()]
+        for n in names:
+            add(n, lambda n=n: self.team_send(ok, n), sub)
+        if not names:
+            a = sub.addAction("(nobody else yet - Ctrl+T shows your team)")
+            a.setEnabled(False)
 
     def bulk_menu(self, menu, add):
         """Right-click on one of several selected quests: every choice applies to all of them."""
@@ -168,6 +197,7 @@ class MenuMixin:
         if len(ids) >= 3:
             add("Space evenly", lambda: self.align_selected("even", ids), sub)
         self.chapter_move_menu(menu, add, ids, self.cur, many=True)
+        self.send_menu(menu, add, ids)
         menu.addSeparator()
         add("Copy\tCtrl+C", lambda: self.copy_selected(ids))
         add("Cut\tCtrl+X", lambda: self.cut_selected(ids))

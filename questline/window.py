@@ -30,10 +30,11 @@ from .window_map import MapMixin
 from .window_calendar import CalendarMixin
 from .window_eggs import EggsMixin
 from .window_team import TeamMixin
+from .window_team_mail import TeamMailMixin
 
 
 class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, CalendarMixin,
-                 EggsMixin, TeamMixin, QMainWindow):
+                 EggsMixin, TeamMixin, TeamMailMixin, QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)
@@ -178,7 +179,10 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
             self.restore(snap)
 
     def restore(self, snap):
+        before = self.store.quests
         self.store.load_state(json.loads(snap))
+        if self.team_carry(before):         # the team already knows: keep it (v0.23.1)
+            self.history.current = self.store.snapshot()
         self.save()
         if self.store.chapter(self.cur) is None:
             self.cur = INBOX

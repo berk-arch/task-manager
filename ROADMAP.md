@@ -183,7 +183,7 @@ brackets only, so older notes still make sense.
 | --- | --- | --- | --- |
 | **v0.22** | Easter eggs (9 chosen, see below) | Medium | Done, pushed 2026-12-11 |
 | **v0.23** | Team, step 1: join the shared team folder, friends list | High | Done, pushed 2026-12-11 |
-| v0.23.1 | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Agreed 2026-12-11 |
+| **v0.23.1** | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Built 2026-12-12 (not pushed yet) |
 | v0.23.2 | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Agreed 2026-12-11 |
 | v0.23.3 | Team: your quest waits for the one you sent | High | Chosen 2026-12-11 |
 | v0.23.4 | Team: team overview | High | Chosen 2026-12-11 |
@@ -1494,7 +1494,7 @@ PC-name check catches it).
 Notes from the brainstorm: anyone with access to the folder can read the files (work quests
 only); everyone should update together (messages carry a version number).
 
-## v0.23.1: Send a quest; accept or decline (owner's rules, 2026-12-11)
+## v0.23.1: Send a quest; accept or decline (owner's rules, 2026-12-11; built 2026-12-12)
 
 - **Inbox = the team mailbox.** The **Inbox** chapter becomes the place where quests from
   others arrive. Your own quick ideas go elsewhere:
@@ -1521,6 +1521,32 @@ only); everyone should update together (messages carry a version number).
   are told and decide yourself.
 - **Data format v9:** each quest remembers who sent it / who it went to and the answer so far.
   The old file is kept as `quests.json.v8.bak`. (Milestones then become format v10.)
+
+**What was built (2026-12-12):**
+- As above. Right-click > **Send to** (one quest or several); the quest panel shows
+  "Sent to Ahmet · waiting / accepted / ..." on my copy, and "New from Berk" with **Accept /
+  Decline...** on theirs. The received card has an amber edge and "New from Berk" on its
+  bottom line until answered (the sent-quest look on the map comes in v0.23.2).
+- **One background job every 30 s** sends my outbox and reads my inbox; sending and answering
+  also start it right away. Checked with the real background thread: the Send click took 5.5 ms.
+- **Outbox in settings.json:** if the folder is offline, messages wait there (also over a
+  restart) and go out at the next check that works.
+- **Ctrl+Z never takes back what the team was told** (found while building): without this, Ctrl+Z
+  right after a quest arrived would have made it vanish, with its message already deleted from
+  the folder. Now a quest that arrived stays, sending and accepting stay, a declined quest stays
+  gone. Everything else undoes as before.
+- Declining is not counted as deleting (the "SM" easter egg doesn't fire for it).
+- Message files are named so they always sort in the order written, and a late "accepted" can
+  never overwrite "done" (found by a test that failed only sometimes).
+- A name that left the team folder: "Couldn't send to Ahmet", and the quest is unmarked.
+- Messages from a newer Questline of a kind this one doesn't know are left in the inbox; damaged
+  ones are renamed `.bad`.
+- **Fixed on the way:** every settings.json shared one empty list / dict in memory (easter egg
+  memory, outbox). Harmless with one Questline running, but wrong; each now has its own.
+- **Size check:** quests.json is about 13% bigger at 2,000 quests (6 new fields per quest):
+  save 139 ms (limit 150), one change 276 ms (limit 300). Still OK; the owner has far fewer
+  quests. If it ever gets close: write compact JSON (see "What to do when a limit is reached").
+- New file `window_team_mail.py` (sending, answers, undo rule).
 
 ## v0.23.2: Sent quests on the map, hiding them, and the no-answer list (2026-12-11)
 

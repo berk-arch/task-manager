@@ -133,7 +133,7 @@ class TestFormat(Chain):
         s.save()
         with open(self.path, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["version"], SCHEMA_VERSION)
-        self.assertEqual(SCHEMA_VERSION, 8)
+        self.assertGreaterEqual(SCHEMA_VERSION, 8)
 
     def test_bad_values_are_repaired(self):
         data = migrate({"version": 8, "chapters": [], "quests": [

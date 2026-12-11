@@ -206,6 +206,8 @@ class WindowCase(unittest.TestCase):
         self.w.show()
         self.w.timer.stop()
         self.w.day_timer.stop()
+        self.clock = at(TODAY, 7, 0)            # the fake clock from the start: no test may
+        self.w.now_fn = lambda: self.clock      # depend on the real time of day (e.g. 21:00)
         s = self.s = self.w.store
         s.daily["morning_asked"] = TODAY.isoformat()       # the real clock must not open them
         s.daily.update(end_day=TODAY.isoformat(), end_next="")

@@ -1,7 +1,7 @@
 """Constants shared by the data layer and the UI (no Qt imports here)."""
 
-VERSION = "0.23"
-SCHEMA_VERSION = 8          # bump when the layout of quests.json changes (see store.migrate)
+VERSION = "0.23.1"
+SCHEMA_VERSION = 9          # bump when the layout of quests.json changes (see store.migrate)
 
 # Importance levels (index is what is stored in quests.json)
 IMPORTANCE = ["Low", "Normal", "High", "Critical"]

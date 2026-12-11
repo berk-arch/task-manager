@@ -25,7 +25,11 @@ class TeamMixin:
         self.team = TeamLink(self)
         self.team_pc = team.pc_name()
         self.team_offline = False
-        self.team_mail = 0                  # messages waiting (used from v0.23.1)
+        self.team_mail = 0                  # messages handled at the last mailbox check
+        self.team_names = []                # the friends list, for "Send to..." (cached)
+        self.team_handled = []              # message files applied: deleted at the next check
+        self.team_declined = set()          # team ids I declined (undo never brings them back)
+        self.store.listeners.append(self.team_event)
         self.team_note = ""                 # a problem worth telling (e.g. name moved)
         self.join_dlg = None
         self.team_win = None
@@ -36,7 +40,7 @@ class TeamMixin:
         self.team_state.hide()
         self.statusBar().addPermanentWidget(self.team_state)
         self.team_mail_timer = QTimer(self)
-        self.team_mail_timer.timeout.connect(self.team_check_mail)
+        self.team_mail_timer.timeout.connect(self.team_sync)
         self.team_seen_timer = QTimer(self)
         self.team_seen_timer.timeout.connect(self.team_seen)
         if self.team_joined():
@@ -94,18 +98,17 @@ class TeamMixin:
             self.team_note = "Your team profile is missing. Team > Change... to join again."
         else:
             self.team_note = ""
+            # the friends list for "Send to...": read with "last seen", every 10 minutes
+            self.team.run(team.people, (self.team_folder(),), self.team_names_done)
         self.team_show_window()
 
-    def team_check_mail(self):
-        """Look in my inbox (every 30 s). Skipped while the folder is still busy."""
-        if not self.team_joined():
-            return
-        self.team.run(team.mail_count, (self.team_folder(), self.team_name()), self.team_mail_done)
-
-    def team_mail_done(self, ok, value):
-        self.team_set_offline(not ok)
+    def team_names_done(self, ok, value):
         if ok:
-            self.team_mail = value
+            self.team_names = [p["name"] for p in value]
+
+    def team_check_mail(self):
+        """The 30-second mailbox check (see window_team_mail.team_sync)."""
+        self.team_sync()
 
     def team_set_offline(self, off):
         """A quiet "Team: offline" at the bottom right; tried again at the next check."""
@@ -200,11 +203,15 @@ class TeamMixin:
         if _alive(dlg):
             dlg.close()
         self.statusBar().showMessage("Team: you joined as %s." % name, 8000)
+        self.team_names = []
         self.team_stop()
         self.team_mail_timer.start(team.MAIL_EVERY_S * 1000)
         self.team_seen_timer.start(team.SEEN_EVERY_S * 1000)
         self.team_show_window()
-        self.team_refresh_people()
+        if self.team_win is not None and self.team_win.isVisible():
+            self.team_refresh_people()
+        else:
+            self.team_seen()                # also fills the friends list for "Send to..."
 
     # ---- the Team window (Ctrl+T)
     def open_team(self):
@@ -254,6 +261,7 @@ class TeamMixin:
             return
         now = self.now_fn()
         me = self.team_name()
+        self.team_names = [p["name"] for p in value]
         rows = []
         for p in value:
             seen = team.seen_text(p.get("last_seen", ""), now)
