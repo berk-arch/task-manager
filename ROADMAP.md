@@ -191,7 +191,7 @@ brackets only, so older notes still make sense.
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
-| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | Requested 2026-12-12, plan below |
+| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
 | v0.26 | Milestones and a milestone timeline (format v10) | Medium | Planned |
 | v0.27 | Notes area linked to quests and tasks | High | Design talk first |
@@ -1589,7 +1589,7 @@ PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look 
 
 ## v0.24.1: Progress page - more tracks (owner: "add other useful track options too")
 
-Proposed by Claude 2026-12-12; **the owner picks which to keep before building.**
+Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
 4. **Focus hits:** how much of the morning focus list got done each day (e.g. "3 of 4", as %).
 5. **Opened vs closed:** new quests against closed ones per period, so you see whether the pile
    is growing or shrinking. (The day numbers from v0.20 already count both.)
