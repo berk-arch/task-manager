@@ -190,6 +190,7 @@ brackets only, so older notes still make sense.
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
+| v0.23.8 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -1581,6 +1582,39 @@ to the work done on every click.
 ## v0.23.6: Send back / ask for help (idea 6)
 
 ## v0.23.7: Team message (idea 7)
+
+## v0.23.8: Broad check and test of the whole program (requested 2026-12-12)
+
+Once the team steps (v0.23 - v0.23.7) are done, and before the progress page, go through
+**all of Questline**, not only the newest parts. No new features in this version: only checking
+and fixing what the check finds.
+
+**What gets checked**
+1. **Every automatic check:** all tests, the code check (pyflakes), Python 3.10 syntax, and the
+   size check at 2,000 and also 5,000 quests.
+2. **A read-through of every module** looking for bugs: things that can break, data that can be
+   lost, timers that keep running, windows that can get stuck. Also files near the
+   2,500-line limit, and code that is no longer used.
+3. **Your data is safe:** opening files from every older format (v1 to today's), a damaged or
+   half-written quests.json, a locked file (Excel or a backup tool holding it), settings.json
+   and the day log damaged or missing, backups and the `.bak` copies.
+4. **A whole simulated week** on a fake clock: start-up, the morning window, reminders,
+   deadlines going overdue, end of day, overtime, midnight, Friday, the weekly question, a
+   restart in the middle of the day.
+5. **The team, with two Questlines on one shared folder** and the real background helper:
+   sending and answering, the folder offline or very slow, a restart with messages waiting,
+   two PCs answering at the same moment.
+6. **Every window and shortcut** in the F1 list: opened, used and closed, with screenshots in
+   both layouts (side by side and tall), so you can look through them.
+7. **Speed on a slow PC:** the size check numbers compared with the limits, allowing for the
+   work PC being 2-3x slower.
+
+**What you get**
+- A short report in plain words: what was checked, what was found, what was fixed.
+- Small fixes are done in this version (and pushed as v0.23.8). Anything bigger goes into the
+  roadmap first and is shown to you, as usual.
+- **One combined list for the work PC:** every "to check on the work PC" item from earlier
+  versions that is still open, in one place, so you can tick them off in one go.
 
 ## v0.24: Progress page - requested 2026-12-12
 
