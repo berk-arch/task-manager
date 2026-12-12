@@ -1,0 +1,132 @@
+"""The admin password windows (v0.23.5): set it up, check it (Team report...), change it.
+
+Not modal. The password is only held while the background helper uses it; it is never saved
+(see teamlock.py). The wiring is in window_admin.py."""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton
+
+from . import parts
+from .teamlock import MIN_PASSWORD
+from .theme import MUTED, RED, TEAL
+
+TEXT = {
+    "setup": ("Set the admin password",
+              "Only the admin makes the team report. Everyone's shared chapters are locked so "
+              "that only this password opens them. Choose one only you know (at least %d "
+              "characters). It is never saved, and it can't be shown again if you forget it."
+              % MIN_PASSWORD,
+              ["Password", "Password again"], "Set password"),
+    "check": ("Team report",
+              "Type the admin password. This version checks that everyone's shared file can "
+              "be opened; the Excel team report itself comes in the next version (v0.23.6).",
+              ["Password"], "Check"),
+    "change": ("Change the admin password",
+               "The shared files stay readable: only the password that opens them changes.",
+               ["Old password", "New password", "New password again"], "Change"),
+}
+
+
+class AdminWindow(QDialog):
+    def __init__(self, mode, parent=None):
+        super().__init__(parent)
+        self.mode = mode
+        title, why, labels, ok = TEXT[mode]
+        self.setObjectName("adminWindow")
+        self.setWindowTitle(title)
+        self.setModal(False)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.resize(440, 200)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(18, 16, 18, 14)
+        v.setSpacing(8)
+        hello = QLabel(title)
+        hello.setObjectName("focusHello")
+        v.addWidget(hello)
+        text = QLabel(why)
+        text.setObjectName("muted")
+        text.setWordWrap(True)
+        v.addWidget(text)
+        self.fields = []
+        for label in labels:
+            v.addWidget(QLabel(label))
+            box = QLineEdit()
+            box.setEchoMode(QLineEdit.EchoMode.Password)
+            box.setMaxLength(200)
+            parts.label(box, "admin_password_box")
+            box.returnPressed.connect(lambda: self.btn_ok.click())
+            v.addWidget(box)
+            self.fields.append(box)
+        self.info = QLabel("")
+        self.info.setWordWrap(True)
+        self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        v.addWidget(self.info)
+        b = QHBoxLayout()
+        b.addStretch(1)
+        self.btn_close = QPushButton("Close")
+        self.btn_close.clicked.connect(self.close)
+        self.btn_ok = QPushButton(ok)
+        self.btn_ok.setObjectName("primary")
+        self.btn_ok.setDefault(True)
+        parts.label(self.btn_ok, "admin_ok_btn")
+        b.addWidget(self.btn_close)
+        b.addWidget(self.btn_ok)
+        v.addLayout(b)
+
+    def values(self):
+        return [f.text() for f in self.fields]
+
+    def problem(self):
+        """What's wrong with what was typed ("" when it can be sent)."""
+        vals = self.values()
+        if not all(vals):
+            return "Type the password%s." % ("" if len(vals) == 1 else "s")
+        if self.mode in ("setup", "change"):
+            new, again = vals[-2], vals[-1]
+            if len(new) < MIN_PASSWORD:
+                return "The password needs at least %d characters." % MIN_PASSWORD
+            if new != again:
+                return "The two passwords are not the same."
+        return ""
+
+    def say(self, text, colour=MUTED):
+        self.info.setText(text)
+        self.info.setStyleSheet("color:%s;" % colour)
+
+    def busy(self, text):
+        self.say(text)
+        self.btn_ok.setEnabled(False)
+
+    def error(self, text, clear=False):
+        self.say(text, RED)
+        self.btn_ok.setEnabled(True)
+        if clear:
+            for f in self.fields:
+                f.clear()
+            self.fields[0].setFocus()
+
+    def finished_ok(self, text):
+        """Done: the message stays, the boxes are emptied and Close is all that is left."""
+        self.say(text, TEAL)
+        for f in self.fields:
+            f.clear()
+            f.setEnabled(False)
+        self.btn_ok.hide()
+        self.btn_close.setDefault(True)
+
+
+WORDS = {"nothing": "shares nothing", "old version": "older Questline (%s): update it",
+         "not yet": "not written with the current padlock yet (needs their Questline running)",
+         "damaged": "file damaged; it is written again within 10 minutes"}
+
+
+def check_text(rows):
+    """The admin check's answer in plain words."""
+    ready = ["%s (%d chapter%s)" % (n, d, "" if d == 1 else "s")
+             for n, st, d in rows if st == "ready"]
+    lines = ["Password OK."]
+    lines.append("Ready for the team report: " + (", ".join(ready) if ready else "nobody yet") + ".")
+    for name, st, detail in rows:
+        if st != "ready":
+            w = WORDS.get(st, st)
+            lines.append("%s: %s." % (name, w % detail if "%s" in w else w))
+    return "\n".join(lines)

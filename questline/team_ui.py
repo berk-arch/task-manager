@@ -175,6 +175,19 @@ class TeamWindow(QDialog):
         self.list.itemSelectionChanged.connect(
             lambda: self.btn_look.setEnabled(bool(self.list.selectedItems())))
 
+        a = QHBoxLayout()                   # v0.23.5: the admin (only they make team reports)
+        self.btn_report = QPushButton("Team report...")
+        parts.label(self.btn_report, "team_report_btn")
+        self.admin_note = QLabel("")
+        self.admin_note.setObjectName("muted")
+        self.btn_password = QPushButton("Change password...")
+        parts.label(self.btn_password, "admin_password_btn")
+        a.addWidget(self.btn_report)
+        a.addWidget(self.admin_note, 1)
+        a.addWidget(self.btn_password)
+        v.addLayout(a)
+        self.show_admin(False, None, "")
+
         b = QHBoxLayout()
         self.status = QLabel("")
         self.status.setObjectName("teamStatus")
@@ -200,8 +213,11 @@ class TeamWindow(QDialog):
         """rows: (name, joined, last seen, is it me, active now, open, overdue);
         open / overdue are None for someone who shares nothing."""
         self.list.clear()
-        for name, joined, seen, me, active, n_open, late in rows:
-            it = QTreeWidgetItem([name + ("  (you)" if me else ""),
+        for row in rows:
+            name, joined, seen, me, active, n_open, late = row[:7]
+            note = row[7] if len(row) > 7 else ""       # v0.23.5: "old version" (admin only)
+            it = QTreeWidgetItem([name + ("  (you)" if me else "") + ("  (%s)" % note if note
+                                                                         else ""),
                                   "" if n_open is None else str(n_open),
                                   "" if late is None else str(late), seen])
             it.setData(0, Qt.ItemDataRole.UserRole, name)
@@ -212,12 +228,32 @@ class TeamWindow(QDialog):
                 it.setForeground(2, QBrush(QColor(RED)))
             if active:
                 it.setForeground(3, QBrush(QColor(TEAL)))
+            if note:
+                it.setForeground(0, QBrush(QColor(RED)))
             self.list.addTopLevelItem(it)
         self.btn_look.setEnabled(False)
 
     def picked(self):
         items = self.list.selectedItems()
         return items[0].data(0, Qt.ItemDataRole.UserRole) if items else None
+
+    def show_admin(self, joined, admin, me):
+        """admin: None = not known yet, "" = nobody set the admin password, else their name."""
+        self.btn_password.setVisible(bool(joined and admin and admin == me))
+        if not joined or admin is None:
+            on, why, note = False, None, ""
+        elif admin == "":
+            on, why, note = True, ("Set the admin password: then only you make team "
+                                   "reports"), "Team report: not set up yet"
+        elif admin == me:
+            on, why, note = True, "The team report (needs the admin password)", \
+                "You are the admin"
+        else:
+            on, why, note = False, "Only %s makes team reports" % admin, \
+                "Only %s makes team reports" % admin
+        self.btn_report.setEnabled(on)
+        self.btn_report.setToolTip(parts.tip("team_report_btn", why))
+        self.admin_note.setText(note)
 
     def show_shared(self, n):
         self.shared.setText("You share nothing yet" if not n else

@@ -2,8 +2,13 @@
 
 Only the chapters a person ticked in Team > Share... are in it, and from them only the open
 quests: title, locked / waiting, deadline, importance, who sent it or who has it. Notes, tasks
-and closed quests stay on their PC. It is written to people/<name>/overview.json by the
-background helper (team.write_overview) and read back by the Team window.
+and closed quests stay on their PC.
+
+From v0.23.5 the file (people/<name>/overview.json, written by teamlock.publish in the
+background helper) has two parts:
+- "sent": open quests sent between colleagues (to me or from me), readable by the whole team in
+  Their quests (`build_sent`, `public`);
+- "private": the shared chapters (`build`), locked so that only the admin opens them.
 """
 import datetime
 
@@ -31,17 +36,45 @@ def build(store, chapter_ids, name):
         for q in store.chapter_quests(cid):
             if closed(q):
                 continue
-            st = store.status(q["id"])
-            rows.append({"title": q["title"],
-                         "state": "waiting" if q["waiting"] else st,
-                         "due": q["due"], "due_time": q["due_time"],
-                         "importance": q["importance"],
-                         "from": q.get("from_name", ""),
-                         "with": q["sent_to"] if sent_away(q) else ""})
+            rows.append(_row(store, q))
         rows.sort(key=lambda r: (r["due"] == "", r["due"], -r["importance"], r["title"].lower()))
         out.append({"name": cname, "done": done, "total": total,
                     "quests": rows[:MAX_PER_CHAPTER], "more": max(0, len(rows) - MAX_PER_CHAPTER)})
     return {"format": FORMAT, "name": name, "chapters": out}
+
+
+def _row(store, q):
+    return {"title": q["title"],
+            "state": "waiting" if q["waiting"] else store.status(q["id"]),
+            "due": q["due"], "due_time": q["due_time"],
+            "importance": q["importance"],
+            "from": q.get("from_name", ""),
+            "with": q["sent_to"] if sent_away(q) else ""}
+
+
+def build_sent(store):
+    """The open quests sent between colleagues (v0.23.5): sent to me, or sent by me and still
+    with them. Grouped by chapter. Not locked: the whole team can follow them."""
+    out = []
+    for c in store.chapters:
+        rows = [_row(store, q) for q in store.chapter_quests(c["id"])
+                if not closed(q) and (q.get("from_name") or sent_away(q))]
+        if rows:
+            rows.sort(key=lambda r: (r["due"] == "", r["due"], -r["importance"],
+                                     r["title"].lower()))
+            out.append({"name": c["name"], "quests": rows[:MAX_PER_CHAPTER],
+                        "more": max(0, len(rows) - MAX_PER_CHAPTER)})
+    return out
+
+
+def public(d):
+    """What everyone may see of someone's file: their sent quests, as a summary (chapters
+    without "done of total"). None for a file from before v0.23.5 (plain shared chapters,
+    not shown any more) or a bad one."""
+    if not isinstance(d, dict) or d.get("format") != 2 or not isinstance(d.get("sent"), list):
+        return None
+    out = {"name": d.get("name", ""), "updated": d.get("updated", ""), "chapters": d["sent"]}
+    return out if valid(out) else None
 
 
 def stamped(summary, now):

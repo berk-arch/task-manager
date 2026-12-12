@@ -78,14 +78,19 @@ SHORTCUTS = [
         ("Joining", "On the first start Questline asks for your name and the shared team folder "
                     "(your team lead sends it, e.g. \\\\server\\team\\Questline). "
                     "“Not now” is fine: join later with Ctrl+T > Join..."),
-        ("Team window", "Everyone who joined: how many open and overdue quests they share, and "
+        ("Team window", "Everyone who joined: how many open and overdue sent quests they have, and "
                         "when they were last seen (“active now” = Questline is running on their "
                         "PC). Point at a name to see when they joined"),
-        ("Share...", "Team window > Share...: tick the chapters your team may see. Nothing is "
-                     "shared until you do. They see the open quests (title, locked / waiting, "
-                     "deadline, importance), never notes or tasks"),
-        ("Their quests", "Double-click a person in the Team window: their shared chapters and "
-                         "open quests, read-only. Updated about every 10 minutes"),
+        ("Share...", "Team window or Ctrl+E > Share...: tick the chapters for your Excel report "
+                     "and the team report. Nothing is shared until you do. They are locked so "
+                     "that only the admin's password opens them (open quests: title, locked / "
+                     "waiting, deadline, importance), never notes or tasks"),
+        ("Their quests", "Double-click a person in the Team window: the open quests sent to or "
+                         "from them, read-only (sent quests are never locked). Updated about "
+                         "every 10 minutes"),
+        ("Team report...", "Only the admin: the first one to press it sets the admin password; "
+                           "on everyone else's PC it is greyed out. It asks for the password "
+                           "every time.  Change password... (admin only) needs the old one"),
         ("Team: offline", "Shown at the bottom right when the folder can't be reached. "
                           "Questline keeps working as before and tries again by itself"),
         ("Send to...", "Right-click a quest (or several) > Send to > a name. A copy goes to "
@@ -223,14 +228,15 @@ SHORTCUTS = [
                     "closed.  Answering again updates the entry.  A day left unanswered is "
                     "logged as “no answer”"),
         ("Also save the Excel report", "Tick in the finish window: Save also writes today's "
-                                       "Excel report (same folder and chapters as your last "
-                                       "Ctrl+E export).  The tick is remembered"),
+                                       "Excel report (same folder as your last Ctrl+E "
+                                       "export, the Share... chapters).  The tick is remembered"),
     ]),
     ("Excel report (Ctrl+E, or the tray menu)", [
         ("What it is", "“Open quests YYYY-MM-DD.xlsx”: a Summary, every open quest and what "
                        "you closed in the last 30 days.  Your notes are never included"),
-        ("In the export window", "Your name, the chapters to include and the folder "
-                                 "(“Change folder…”).  All three are remembered"),
+        ("In the export window", "Your name and the folder (“Change folder…”), both "
+                                 "remembered.  The chapters are the ones ticked in Share... "
+                                 "(the Share... button is there too; the Inbox is never in it)"),
         ("Your supervisor", "Can pick her own priority and write comments in the yellow "
                             "columns, and add quests in the yellow rows at the bottom.  "
                             "Everything else is locked; the filters still work"),

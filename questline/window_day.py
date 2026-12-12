@@ -335,6 +335,7 @@ class DayMixin:
         dlg.exported.connect(lambda path: self.statusBar().showMessage(
             "Excel report saved: %s" % path, 8000))
         dlg.finished.connect(lambda _r, d=dlg: self.export_closed(d))
+        dlg.share_requested.connect(self.team_open_share)          # v0.23.5
         self.export_dlg = dlg
         dlg.show()
         dlg.raise_()

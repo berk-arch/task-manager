@@ -53,11 +53,14 @@ prefers plain language: explain what changed and why, without jargon.
     `window_calendar.py` (switching map / calendar, what the chips do, v0.21),
     `window_eggs.py` (easter eggs, v0.22),
     `window_team.py` (the team: joining, Team window Ctrl+T, regular checks, v0.23),
-    `window_team_mail.py` (sending quests, answers, the outbox, what undo keeps, v0.23.1).
+    `window_team_mail.py` (sending quests, answers, the outbox, what undo keeps, v0.23.1),
+    `window_admin.py` (the admin password windows, v0.23.5).
   - `mini.py`: the always-on-top mini window.
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `eggs.py` + `eggs_ui.py`: easter eggs. Hidden on purpose: keep them out of F1 help.
   - `overview.py` + `overview_ui.py`: the team overview (v0.23.4): Share... and Their quests.
+  - `teamlock.py` + `admin_ui.py`: the admin password and the locked shared files (v0.23.5),
+    standard library only. The password is never saved; sent quests stay unlocked.
   - `team.py` + `team_ui.py` + `team_link.py`: the shared team folder (v0.23). **Every access to
     the team folder goes through `TeamLink.run` (background thread, 10 s time limit)**, never
     directly from the window: a slow network folder must never make a click wait.

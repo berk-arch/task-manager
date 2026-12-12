@@ -50,7 +50,7 @@ DEFAULTS = {
     # the Excel report (Phase 13)
     "report_folder": "",        # where it is saved ("" = not chosen yet: Documents is offered)
     "report_name": "",          # your name on the report
-    "report_skip": [],          # chapter ids left out (new chapters are included)
+    "report_skip": [],          # not used since v0.23.5 (the report uses team_share)
     "end_report": False,        # the finish window's "Also save the Excel report" tick
     # Export backup (Phase 15)
     "backup_folder": "",        # where backups go ("" = asked the first time)

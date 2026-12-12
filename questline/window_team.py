@@ -8,7 +8,7 @@ is noticed and asks again)."""
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLabel
 
-from . import overview, team, parts
+from . import overview, team, teamlock, parts
 from .config import VERSION
 from .overview_ui import OverviewWindow, ShareWindow
 from .team_link import TeamLink
@@ -32,7 +32,8 @@ class TeamMixin:
         self.team_declined = set()          # team ids I declined (undo never brings them back)
         self.team_taken_back = set()        # my quests I took back ("Cancel sending")
         self.noanswer_dlg = None            # the morning "No answer yet" window (v0.23.2)
-        self.team_published = None          # the last summary written (v0.23.4): skip if same
+        self.team_published = None          # signature of the last file written: skip if same
+        self.team_admin = None              # v0.23.5: None = not read yet, "" = no admin, name
         self.team_people = []               # the last list read for the Team window
         self.share_dlg = None
         self.overview_dlg = None
@@ -116,30 +117,32 @@ class TeamMixin:
 
     # ---- the team overview (v0.23.4)
     def team_publish(self, retry=0):
-        """Write my overview.json when it changed (with "last seen", and after Share...)."""
+        """Write my shared file (with "last seen", and after Share...), v0.23.5: the sent
+        quests open, the shared chapters locked for the admin (teamlock.publish). The helper
+        writes nothing when nothing changed."""
         if self._closed or not self.team_joined():
             return
-        summary = overview.build(self.store, self.settings.get("team_share"), self.team_name())
-        if summary == self.team_published:
-            return
-        data = overview.stamped(summary, self.now_fn())
-        if self.team.run(team.write_overview, (self.team_folder(), self.team_name(), data),
-                         lambda ok, value: self.team_published_done(ok, summary)):
+        share = self.settings.get("team_share")
+        private = overview.build(self.store, share, self.team_name()) if share else None
+        sent = overview.build_sent(self.store)
+        if self.team.run(teamlock.publish, (self.team_folder(), self.team_name(), sent, private,
+                                            VERSION, self.now_fn(), self.team_published),
+                         self.team_published_done):
             return
         if retry < 5:                       # the helper is busy: try again in a moment
             QTimer.singleShot(2000, lambda: self.team_publish(retry + 1))
 
-    def team_published_done(self, ok, summary):
+    def team_published_done(self, ok, sig):
         self.team_set_offline(not ok)
         if ok:
-            self.team_published = summary
+            self.team_published = sig
 
     def team_open_share(self):
         if self.share_dlg is not None and _alive(self.share_dlg):
             self.share_dlg.raise_()
             return self.share_dlg
         dlg = ShareWindow(overview.shareable(self.store), self.settings.get("team_share"),
-                          self.team_win or self)
+                          self.export_dlg or self.team_win or self)
         dlg.btn_save.clicked.connect(lambda: self.team_share_saved(dlg))
         self.share_dlg = dlg
         dlg.show()
@@ -147,10 +150,13 @@ class TeamMixin:
 
     def team_share_saved(self, dlg):
         self.settings.set("team_share", dlg.ticked())
+        self.settings.save()
         dlg.close()
         self.share_dlg = None
         self.team_publish()
         self.team_show_window()
+        if self.export_dlg is not None:     # v0.23.5: Ctrl+E uses the Share... chapters
+            self.export_dlg.show_chapters()
 
     def team_open_overview(self, name=None):
         w = self.team_win
@@ -160,10 +166,12 @@ class TeamMixin:
             return None
         if self.overview_dlg is None or not _alive(self.overview_dlg):
             self.overview_dlg = OverviewWindow(self.team_win or self)
-        data = p.get("overview")
+        raw = p.get("overview")
+        data = overview.public(raw)         # v0.23.5: only the quests sent between colleagues
+        old = isinstance(raw, dict) and data is None
         now = self.now_fn()
         when = overview.updated_text(data, now) if isinstance(data, dict) else ""
-        self.overview_dlg.show_person(name, data, when or "?", now)
+        self.overview_dlg.show_person(name, data, when or "?", now, old=old)
         self.overview_dlg.show()
         self.overview_dlg.raise_()
         return self.overview_dlg
@@ -283,6 +291,8 @@ class TeamMixin:
             w.btn_refresh.clicked.connect(self.team_refresh_people)
             w.btn_share.clicked.connect(self.team_open_share)
             w.btn_look.clicked.connect(lambda: self.team_open_overview())
+            w.btn_report.clicked.connect(self.admin_open)          # v0.23.5
+            w.btn_password.clicked.connect(lambda: self.admin_open("change"))
             w.list.itemDoubleClicked.connect(lambda *_: self.team_open_overview())
             self.team_win = w
         self.team_show_window()
@@ -302,6 +312,7 @@ class TeamMixin:
         ids = {c for c, _ in overview.shareable(self.store)}
         w.show_shared(len([c for c in self.settings.get("team_share") if c in ids])
                       if joined else 0)
+        w.show_admin(joined, self.team_admin, self.team_name())
         if self.team_note:
             w.say(self.team_note, RED)
         elif joined and self.team_offline:
@@ -317,7 +328,7 @@ class TeamMixin:
             w.say("")
             return
         w.say("Reading the team folder...")
-        if not self.team.run(team.people_overviews, (self.team_folder(),), self.team_people_done):
+        if not self.team.run(teamlock.team_view, (self.team_folder(),), self.team_people_done):
             w.say("The team folder is busy. Press Refresh in a moment.")
 
     def team_people_done(self, ok, value):
@@ -330,15 +341,21 @@ class TeamMixin:
             return
         now = self.now_fn()
         me = self.team_name()
+        lock, value = value["lock"], value["people"]
+        self.team_admin = lock["admin"] if lock else ""
         self.team_names = [p["name"] for p in value]
         self.team_people = value
         rows = []
         for p in value:
             seen = team.seen_text(p.get("last_seen", ""), now)
-            n_open, late = overview.counts(p.get("overview"), now)
+            n_open, late = overview.counts(overview.public(p.get("overview")), now)
+            old = (self.team_admin == me and p["name"] != me
+                   and teamlock.version_tuple(p.get("version")) < teamlock.FIRST_VERSION)
             rows.append((p["name"], team.joined_text(p.get("joined", "")), seen,
-                         p["name"] == me, seen == "active now", n_open, late))
+                         p["name"] == me, seen == "active now", n_open, late,
+                         "old version" if old else ""))
         w.show_people(rows)
+        self.team_show_window()
         if self.team_note:
             w.say(self.team_note, RED)
         else:
@@ -348,7 +365,7 @@ class TeamMixin:
         self.team_stop()
         self.team.stop()
         for d in (self.join_dlg, self.share_dlg, self.overview_dlg, self.team_win,
-                  self.noanswer_dlg):
+                  self.noanswer_dlg, self.admin_dlg):
             if d is not None and _alive(d):
                 d.close()
 

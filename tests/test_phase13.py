@@ -215,6 +215,8 @@ class WindowCase(unittest.TestCase):
         self.a, self.b, self.q = fill_store(s)
         self.w.commit()
         self.w.refresh_all()
+        # v0.23.5: the report has the Share... chapters (all but the Inbox here)
+        self.w.settings.set("team_share", [c["id"] for c in s.chapters if c["id"] != "inbox"])
 
     def tearDown(self):
         for d in (self.w.export_dlg, self.w.end_dlg):
@@ -236,11 +238,13 @@ class TestExportWindow(WindowCase):
 
     @unittest.skipUnless(HAVE, "openpyxl not installed")
     def test_save_remembers_folder_name_chapters(self):
+        self.w.settings.set("team_share", [c for c in self.w.settings.get("team_share")
+                                           if c != self.b])
         dlg = self.w.open_export()
         dlg.pick_folder_fn = lambda start: self.out
         dlg.change_folder()
         dlg.name.setText("  Test   Name ")
-        dlg.set_ticked(self.b, False)
+        self.assertIn(self.b, dlg.skipped())
         self.assertTrue(dlg.btn_save.isEnabled())
         QTest.mouseClick(dlg.btn_save, LEFT)
         pump()
@@ -248,10 +252,10 @@ class TestExportWindow(WindowCase):
         self.assertTrue(os.path.exists(path))
         self.assertTrue(dlg.btn_open_file.isVisible())
         st = self.w.settings
-        self.assertEqual((st.get("report_folder"), st.get("report_name"), st.get("report_skip")),
-                         (self.out, "Test Name", [self.b]))
+        self.assertEqual((st.get("report_folder"), st.get("report_name")),
+                         (self.out, "Test Name"))
         again = Settings(st.path)                                     # saved in settings.json
-        self.assertEqual(again.get("report_skip"), [self.b])
+        self.assertEqual(again.get("report_folder"), self.out)
         asked = []
         dlg.confirm_fn = lambda p: asked.append(p) or False          # file exists: asks
         self.assertIsNone(dlg.save())
@@ -265,8 +269,10 @@ class TestExportWindow(WindowCase):
         dlg.pick_folder_fn = lambda start: self.out
         dlg.change_folder()
         self.assertEqual(dlg.btn_save.isEnabled(), HAVE)
-        dlg.tick_all(False)
+        self.w.settings.set("team_share", [])                       # nothing shared (v0.23.5)
+        dlg.show_chapters()
         self.assertFalse(dlg.btn_save.isEnabled())
+        self.assertIn("Share...", dlg.info.text())
 
 
 class TestWithoutOpenpyxl(WindowCase):
@@ -305,7 +311,8 @@ class TestEndOfDayTick(WindowCase):
     @unittest.skipUnless(HAVE, "openpyxl not installed")
     def test_tick_saves_the_report_and_is_remembered(self):
         self.w.settings.set("report_folder", self.out)
-        self.w.settings.set("report_skip", [self.a])
+        self.w.settings.set("team_share", [c for c in self.w.settings.get("team_share")
+                                           if c != self.a])
         self.finish()
         path = os.path.join(self.out, "Open quests 2026-12-02.xlsx")
         self.assertTrue(os.path.exists(path))

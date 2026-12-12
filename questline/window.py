@@ -31,10 +31,11 @@ from .window_calendar import CalendarMixin
 from .window_eggs import EggsMixin
 from .window_team import TeamMixin
 from .window_team_mail import TeamMailMixin
+from .window_admin import AdminMixin
 
 
 class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, MapMixin, CalendarMixin,
-                 EggsMixin, TeamMixin, TeamMailMixin, QMainWindow):
+                 EggsMixin, TeamMixin, TeamMailMixin, AdminMixin, QMainWindow):
     def __init__(self, data_file):
         super().__init__()
         self.setWindowTitle("Questline %s" % VERSION)

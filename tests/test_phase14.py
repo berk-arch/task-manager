@@ -126,7 +126,9 @@ class TestParts(EndDayCase):
         from questline.team_ui import NoAnswerWindow                # v0.23.2
         found.update(self.widgets(NoAnswerWindow([("q", "T", "Ahmet", "yesterday 10:00")])))
         from questline.overview_ui import OverviewWindow, ShareWindow   # v0.23.4
-        self.keep = [ShareWindow([("c", "Chapter")], []), OverviewWindow()]
+        from questline.admin_ui import AdminWindow                   # v0.23.5
+        self.keep = [ShareWindow([("c", "Chapter")], []), OverviewWindow(), AdminWindow("check"),
+                     self.w.open_export()]
         for d in self.keep:
             found.update(self.widgets(d))
         painted = {k for k, _n, _w in P.in_group("map")}

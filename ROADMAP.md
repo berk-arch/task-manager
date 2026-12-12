@@ -187,10 +187,11 @@ brackets only, so older notes still make sense.
 | **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Done, pushed 2026-12-12 |
 | **v0.23.3** | Team: your quest waits for the one you sent | High | Done, pushed 2026-12-12 |
 | **v0.23.4** | Team: team overview | High | Done, pushed 2026-12-12 |
-| v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
-| v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
-| v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
-| v0.23.8 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
+| **v0.23.5** | Team: admin password, encrypted shared files, Ctrl+E uses the Share... chapters | High | Built 2026-12-12, not pushed |
+| v0.23.6 | Team: one combined team Excel report (admin password) | High | Planned 2026-12-12 |
+| v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
+| v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
+| v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -1488,9 +1489,10 @@ PC-name check catches it).
 3. Your quest waits for the one you sent; it unlocks when they finish. **Chosen** (v0.23.3).
 4. Team overview: each person publishes a small read-only summary (chapters they choose).
    **Chosen** (v0.23.4).
-5. One combined team Excel report for the supervisor. **Chosen** (v0.23.5).
-6. Send back / ask for help, with a note. **Chosen** (v0.23.6).
-7. One-line team message to everyone. **Chosen** (v0.23.7).
+5. One combined team Excel report for the supervisor. **Chosen** (v0.23.6; the admin password
+   and encrypted shared files it needs come first, in v0.23.5).
+6. Send back / ask for help, with a note. **Chosen** (v0.23.7).
+7. One-line team message to everyone. **Chosen** (v0.23.8).
 8. Shared quest templates in the team folder. Left out (2026-12-11).
 Notes from the brainstorm: anyone with access to the folder can read the files (work quests
 only); everyone should update together (messages carry a version number).
@@ -1638,15 +1640,124 @@ quests (then "... and N more"). Measured: building the summary for 2,000 quests 
 `overview_ui.py`. Before this version, a test fix: `tests/no_block.py` makes a test that opens a
 blocking dialog fail at once instead of freezing the run.
 
-## v0.23.5: One combined team Excel report (idea 5)
+## v0.23.5: Admin password and encrypted shared files (planned with the owner 2026-12-12)
 
-## v0.23.6: Send back / ask for help (idea 6)
+**Why:** only the owner (the admin) makes the team report, and what people share for it should
+not be readable by others who open the team folder. Quests sent between colleagues stay open, so
+everyone can follow a handed-over quest. (This replaces the first idea for v0.23.5, a team report
+built from the plain v0.23.4 files: not built.)
 
-## v0.23.7: Team message (idea 7)
+**1. Share... decides what is shared, for everything**
+- Each person ticks chapters in **Share...** (as since v0.23.4; nothing is shared until they tick
+  some; the Inbox is never offered).
+- **Ctrl+E (your own Excel report) uses the Share... chapters**: its own chapter ticks go away.
+  No password needed. The end-of-day "Also save the Excel report" uses them too.
+  - The Inbox is no longer in the Ctrl+E report (it holds quests not yet sorted).
+  - The Ctrl+E window gets a **Share...** button too, so it also works for someone who hasn't
+    joined a team.
 
-## v0.23.8: Broad check and test of the whole program (requested 2026-12-12)
+**2. The shared files are encrypted**
+- The quests of the shared chapters go into an **encrypted file** in the team folder (instead of
+  today's plain overview.json). Only the admin's password opens it; the other juniors can't, and
+  the person who wrote it can't read it back from the folder either.
+- **Quests sent between colleagues are not encrypted**: quests sent to you and quests you sent
+  (that stay on your map). They stay readable in **Their quests** for the whole team.
+  **Their quests** shows only these from now on.
+- What is in the encrypted part is the same as in v0.23.4: title, locked / waiting, deadline,
+  importance, who sent it or who has it. Notes and tasks stay on the PC.
+- Each file starts with the line "Private team data. Do not try to decrypt." It only asks;
+  the encryption is what protects the data.
+- **Basic encryption, standard library only** (no new library): it keeps out anyone opening the
+  files by hand. It is not bank-grade. The way it works is in the public code, so the key is
+  never in the code: it comes from the admin's password.
+- Before an admin exists, nothing personal is written at all (never plain while waiting).
 
-Once the team steps (v0.23 - v0.23.7) are done, and before the progress page, go through
+**3. The admin password (the owner only)**
+- Team window (Ctrl+T) > **Team report...**: the first time, it asks the owner to choose a
+  password (typed twice). The team folder then records who the admin is (name and PC) and a
+  "padlock" that everyone's Questline uses to lock their file. The password itself is never
+  saved; only a scrambled check of it, and the admin's key locked with it. So the admin can
+  open the files from any PC, but only with the password.
+- On everyone else's PC the button is greyed out: "Only Berk makes team reports".
+- **Change password...** (admin only) asks for the old one first.
+- If someone else set it up first, the owner's Team window shows "Team report: set up by
+  Ahmet".
+- **Forgot the password** (written here only, not in the app): delete `report_lock.txt` in the
+  team folder and set a new one. Files locked with the old one can't be opened; each Questline
+  writes a new one within 10 minutes while it is running. A file that can't be opened yet shows
+  as "can't be read yet, last updated 3 Dec".
+- A new PC for the admin: the "is this you on a new PC?" question from joining carries it over.
+
+**4. Updating**
+- The new version removes the plain personal part from its own overview file at its first
+  start.
+- Everyone must update together: anyone still on v0.23.4 keeps writing plain files. The admin's
+  Team window shows "old version" next to them.
+
+**5. Quests on their way** sit unencrypted in the receiver's inbox until their Questline picks
+them up (30 s, or longer when they're away). They are sent quests, so this fits the rule.
+
+**Speed:** the encrypted file is written every 10 minutes (only when something changed), not on
+clicks. Making the padlock takes about a second, once. Nothing changes in what a click does.
+
+**What was built (2026-12-12):** all of the above, as planned. Details:
+- **Team window:** a new row under Share...: **Team report...**, a note ("Team report: not set
+  up yet" / "You are the admin" / "Only Berk makes team reports") and **Change password...**
+  (admin only). In this version Team report... (admin, password) **checks** that everyone's
+  file can be opened: "Password OK. Ready for the team report: Ahmet (1 chapter). Ayse: older
+  Questline (0.23.4): update it. Berk: shares nothing." The Excel file comes in v0.23.6.
+- **Setting the password:** at least 6 characters, typed twice. Changing it keeps the same
+  padlock, so the shared files stay readable (only a forgotten password needs the reset).
+- **Their quests** shows the open quests sent to or from that person ("Write report (with
+  Ahmet)"); the Open / Overdue columns count those. Someone on v0.23.4 shows "uses an older
+  Questline"; their old plain file is not shown any more.
+- **Old version** is marked in red after the name, in the admin's Team window only.
+- **Ctrl+E:** the chapter ticks are replaced by the list of shared chapters and a **Share...**
+  button (works without joining a team). With nothing shared, Save is off and says "Press
+  Share... and tick the chapters for the report"; the end-of-day report says "no chapters
+  shared yet". **After the update, tick your chapters once in Share...**: the old Ctrl+E
+  choice is not carried over, because ticking in Share... also shares them (locked) with the
+  admin, and that is each person's own choice.
+- **Encryption:** RSA 2048-bit padlock + a SHA-256 key stream with an HMAC check, password
+  check with PBKDF2 (200,000 rounds); all from Python's own `hashlib`, `hmac`, `secrets`.
+  Measured: making the padlock 0.3-0.7 s; checking the password 0.04 s; locking and writing
+  the shared file for 2,000 quests 45 ms in the background (file 186 KB). Size check unchanged
+  (one change 277 ms, OK; nothing new runs on clicks).
+- New files: `teamlock.py` (no Qt), `admin_ui.py`, `window_admin.py`; 18 new tests in
+  `tests/test_v0_23_5.py` (471 in total). The v0.23.4 tests now open the locked part.
+- **To check on the work PC:** set the admin password on your PC; a junior's Team window
+  shows "Only Berk makes team reports"; after a junior ticks Share... and waits up to
+  10 minutes, Team report... says they are ready; Ctrl+E after ticking Share....
+
+## v0.23.6: One combined team Excel report (idea 5; planned with the owner 2026-12-12)
+
+**No Excel files are merged.** Each person's Questline keeps its encrypted file in the team
+folder (v0.23.5). When the admin presses **Team report...** and types the password, Questline
+reads those files and writes **one new Excel file**. The juniors export or send nothing.
+
+1. **Team window (Ctrl+T) > Team report...** (admin only, password every time). Saved in the
+   same folder as the Ctrl+E report, as `Team report YYYY-MM-DD.xlsx`; then "Open the file" /
+   "Open the folder". Same name the same day: asks before replacing.
+2. **Summary sheet:** one row per person: open, overdue, waiting, locked, when their file was
+   last updated. People who share nothing: "shares nothing"; a file that can't be opened yet:
+   "can't be read yet"; on v0.23.4 still: "old version".
+3. **Open quests sheet:** Person · Chapter · Quest · Importance · Deadline · Days left ·
+   Status · From / With; grouped by person, most urgent first. All shared quests plus the
+   sent ones, **each listed once**, under the person who has it ("From Berk"). The supervisor's
+   yellow priority and comment columns, the locked look and the printing as in Ctrl+E.
+4. The admin's own quests are read fresh when the button is pressed; the others' can be up to
+   10 minutes old.
+5. **Speed:** the team folder is read and the file written by the background helper (10 s
+   limit), so a slow network never freezes the window. A chapter with over 100 open quests shows
+   the first 100 and "... and N more".
+
+## v0.23.7: Send back / ask for help (idea 6)
+
+## v0.23.8: Team message (idea 7)
+
+## v0.23.9: Broad check and test of the whole program (requested 2026-12-12)
+
+Once the team steps (v0.23 - v0.23.8) are done, and before the progress page, go through
 **all of Questline**, not only the newest parts. No new features in this version: only checking
 and fixing what the check finds.
 
@@ -1672,7 +1783,7 @@ and fixing what the check finds.
 
 **What you get**
 - A short report in plain words: what was checked, what was found, what was fixed.
-- Small fixes are done in this version (and pushed as v0.23.8). Anything bigger goes into the
+- Small fixes are done in this version (and pushed as v0.23.9). Anything bigger goes into the
   roadmap first and is shown to you, as usual.
 - **One combined list for the work PC:** every "to check on the work PC" item from earlier
   versions that is still open, in one place, so you can tick them off in one go.

@@ -19,19 +19,21 @@ class ShareWindow(QDialog):
         """chapters: (id, name); ticked: the ids shared now."""
         super().__init__(parent)
         self.setObjectName("teamShare")
-        self.setWindowTitle("Share with the team")
+        self.setWindowTitle("Share")
         self.setModal(False)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(420, 420)
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 14)
         v.setSpacing(8)
-        hello = QLabel("What your team can see")
+        hello = QLabel("What you share")
         hello.setObjectName("focusHello")
         v.addWidget(hello)
-        why = QLabel("Your team sees the open quests of the ticked chapters: title, locked or "
-                     "waiting, deadline, importance, and who sent it or has it. Notes, tasks "
-                     "and other chapters stay on this PC.")
+        why = QLabel("The ticked chapters go into your Excel report (Ctrl+E) and, locked so "
+                     "that only the admin's password opens them, into the team report: their "
+                     "open quests' title, locked or waiting, deadline, importance, and who sent "
+                     "it or has it. Notes, tasks and other chapters stay on this PC. Quests "
+                     "sent to or from colleagues are always visible to the team.")
         why.setObjectName("muted")
         why.setWordWrap(True)
         v.addWidget(why)
@@ -112,21 +114,30 @@ class OverviewWindow(QDialog):
         b.addWidget(self.btn_close)
         v.addLayout(b)
 
-    def show_person(self, name, data, seen, now):
-        """data: their overview.json (or None); seen: "updated ..." words."""
+    def show_person(self, name, data, seen, now, old=False):
+        """data: what everyone may see of their file (overview.public: the quests sent to or
+        from them, v0.23.5), or None; seen: "updated ..." words; old: their Questline is
+        older than v0.23.5."""
         self.setWindowTitle("%s's quests" % name)
-        self.hello.setText("%s's quests" % name)
+        self.hello.setText("%s's sent quests" % name)
         self.tree.clear()
-        if not overview.valid(data) or not data["chapters"]:
-            self.when.setText("%s doesn't share any chapters yet (Team > Share... on their PC)."
-                              % name)
+        if old:
+            self.when.setText("%s uses an older Questline. Their quests show here once they "
+                              "update." % name)
             return
-        self.when.setText("Updated %s  ·  read-only" % seen)
+        if not overview.valid(data) or not data["chapters"]:
+            self.when.setText("%s has no open quests sent to or from colleagues." % name)
+            return
+        self.when.setText("Quests sent to or from %s  ·  updated %s  ·  read-only"
+                          % (name, seen))
         bold = QFont(self.tree.font())
         bold.setBold(True)
         for c in data["chapters"]:
-            done, total = c.get("done", 0), c.get("total", 0)
-            top = QTreeWidgetItem(["%s   ·   %s of %s done" % (c["name"], done, total), "", ""])
+            if "total" in c:
+                top = QTreeWidgetItem(["%s   ·   %s of %s done" % (c["name"], c.get("done", 0),
+                                                                  c["total"]), "", ""])
+            else:                           # sent quests (v0.23.5): no chapter progress
+                top = QTreeWidgetItem([c["name"], "", ""])
             top.setFont(0, bold)
             self.tree.addTopLevelItem(top)
             for q in c["quests"]:

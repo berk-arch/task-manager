@@ -1,5 +1,8 @@
-"""The export window (Phase 13): pick chapters, your name and the folder, then save the Excel
-report. Not modal, so it can also open by itself from the end-of-day window."""
+"""The export window (Phase 13): your name and the folder, then save the Excel report. Not
+modal, so it can also open by itself from the end-of-day window.
+
+From v0.23.5 the report has the chapters ticked in Share... (the same ones that are shared,
+locked, for the team report); the window has a Share... button to change them."""
 import os
 import datetime
 
@@ -8,7 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QListWidget, QListWidgetItem, QFileDialog, QMessageBox)
 
-from . import report
+from . import parts, report
 
 CID = Qt.ItemDataRole.UserRole
 NEEDS_OPENPYXL = ("Saving the Excel report needs the openpyxl library, which isn't installed "
@@ -17,6 +20,17 @@ NEEDS_OPENPYXL = ("Saving the Excel report needs the openpyxl library, which isn
 
 def remembered_folder(settings):
     return settings.get("report_folder") or ""
+
+
+def share_skip(store, settings):
+    """The chapters left out of the report: all but the ones ticked in Share... (v0.23.5)."""
+    shared = set(settings.get("team_share"))
+    return [cid for cid, _ in report.chapter_choices(store) if cid not in shared]
+
+
+def shared_chapters(store, settings):
+    shared = set(settings.get("team_share"))
+    return [(cid, name) for cid, name in report.chapter_choices(store) if cid in shared]
 
 
 def save_report(store, settings, now=None):
@@ -29,9 +43,11 @@ def save_report(store, settings, now=None):
         return None, "Excel report not saved: no folder chosen yet."
     if not os.path.isdir(folder):
         return None, "Excel report not saved: the folder isn't available (%s)." % folder
+    if not shared_chapters(store, settings):
+        return None, "Excel report not saved: no chapters shared yet (Ctrl+E > Share...)."
     try:
         path = report.export(store, folder, settings.get("report_name"),
-                             settings.get("report_skip"), now)
+                             share_skip(store, settings), now)
     except OSError as e:
         return None, "Excel report not saved (%s). Is the file open in Excel?" % e.strerror
     return path, "Excel report saved: %s" % os.path.basename(path)
@@ -39,6 +55,7 @@ def save_report(store, settings, now=None):
 
 class ExportDialog(QDialog):
     exported = Signal(str)
+    share_requested = Signal()              # v0.23.5: the window opens Share...
 
     def __init__(self, store, settings, now=None, parent=None, note=""):
         super().__init__(parent, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
@@ -80,25 +97,16 @@ class ExportDialog(QDialog):
         v.addWidget(self.name)
 
         row = QHBoxLayout()
-        row.addWidget(self.heading("Chapters"), 1)
-        b_all, b_none = QPushButton("All"), QPushButton("None")
-        b_all.clicked.connect(lambda: self.tick_all(True))
-        b_none.clicked.connect(lambda: self.tick_all(False))
-        row.addWidget(b_all)
-        row.addWidget(b_none)
+        row.addWidget(self.heading("Chapters: the ones you share"), 1)
+        self.btn_share = QPushButton("Share...")
+        self.btn_share.setToolTip("Choose the chapters for this report and the team report")
+        parts.label(self.btn_share, "report_share_btn")
+        self.btn_share.clicked.connect(self.share_requested.emit)
+        row.addWidget(self.btn_share)
         v.addLayout(row)
         self.chapters = QListWidget()
-        skip = set(settings.get("report_skip"))
-        for cid, name in report.chapter_choices(store):
-            done, total = store.progress(cid)
-            it = QListWidgetItem("%s   (%d open)" % (name, total - done))
-            it.setData(CID, cid)
-            it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Unchecked if cid in skip else Qt.CheckState.Checked)
-            self.chapters.addItem(it)
-        self.chapters.itemClicked.connect(self.on_clicked)
-        self.chapters.itemChanged.connect(lambda *_: self.update_state())
-        self._toggled = None
+        self.chapters.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+        self.chapters.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         v.addWidget(self.chapters, 1)
 
         v.addWidget(self.heading("Save in this folder"))
@@ -139,7 +147,7 @@ class ExportDialog(QDialog):
         foot.addWidget(self.btn_save)
         v.addLayout(foot)
         self.show_done(False)
-        self.update_state()
+        self.show_chapters()
 
     @staticmethod
     def heading(text):
@@ -147,31 +155,22 @@ class ExportDialog(QDialog):
         lab.setStyleSheet("font-weight:700; margin-top:4px;")
         return lab
 
-    # ---- chapters
-    def items(self):
-        return [self.chapters.item(i) for i in range(self.chapters.count())]
-
-    def tick_all(self, on):
-        for it in self.items():
-            it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
-
-    def on_clicked(self, it):
-        """A click anywhere on the row ticks it, not only on the small box."""
-        cid, toggled, self._toggled = it.data(CID), self._toggled, None
-        if toggled == cid:
-            return
-        it.setCheckState(Qt.CheckState.Unchecked if it.checkState() == Qt.CheckState.Checked
-                         else Qt.CheckState.Checked)
-        self._toggled = None
+    # ---- chapters (v0.23.5: the Share... chapters, shown, not ticked here)
+    def show_chapters(self):
+        self.chapters.clear()
+        for cid, name in shared_chapters(self.store, self.settings):
+            done, total = self.store.progress(cid)
+            it = QListWidgetItem("%s   (%d open)" % (name, total - done))
+            it.setData(CID, cid)
+            self.chapters.addItem(it)
+        if not self.chapters.count():
+            it = QListWidgetItem("Nothing shared yet: press Share... and tick chapters.")
+            it.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.chapters.addItem(it)
+        self.update_state()
 
     def skipped(self):
-        return [it.data(CID) for it in self.items() if it.checkState() != Qt.CheckState.Checked]
-
-    def set_ticked(self, cid, on):
-        for it in self.items():
-            if it.data(CID) == cid:
-                it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
-        self._toggled = None
+        return share_skip(self.store, self.settings)
 
     # ---- folder
     def change_folder(self):
@@ -182,17 +181,16 @@ class ExportDialog(QDialog):
             self.update_state()
 
     def update_state(self):
-        self._toggled = None
         self.folder_label.setText(self.folder)
         ok_folder = os.path.isdir(self.folder)
-        any_chapter = len(self.skipped()) < len(self.items())
+        any_chapter = bool(shared_chapters(self.store, self.settings))
         if not report.have_openpyxl():
             msg, ok = NEEDS_OPENPYXL, False
         elif not ok_folder:
             msg, ok = ("This folder isn't available right now (a USB stick or network drive "
                        "that isn't plugged in?). Choose another one."), False
         elif not any_chapter:
-            msg, ok = "Tick at least one chapter.", False
+            msg, ok = "Press Share... and tick the chapters for the report.", False
         else:
             msg, ok = "The file will be called “%s”." % report.file_name(self.now.date()), True
         self.info.setText(msg)
@@ -214,7 +212,6 @@ class ExportDialog(QDialog):
             return None
         self.settings.set("report_name", name)
         self.settings.set("report_folder", self.folder)
-        self.settings.set("report_skip", self.skipped())
         self.settings.save()
         self.path = path
         self.info.setText("Saved: %s" % path)

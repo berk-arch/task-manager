@@ -1,4 +1,7 @@
-"""v0.23.4: the team overview (each person shares a read-only summary of chosen chapters)."""
+"""v0.23.4: the team overview (each person shares a read-only summary of chosen chapters).
+
+Since v0.23.5 the shared chapters are locked for the admin and Their quests shows only the
+quests sent between colleagues; these tests open the locked part with the admin's key."""
 import datetime
 import json
 import os
@@ -21,16 +24,26 @@ no_block.install()                      # tests never wait for a dialog nobody a
 
 from questline import overview as O                               # noqa: E402
 from questline import team as T                                   # noqa: E402
+from questline import teamlock as L                               # noqa: E402
 from questline.config import INBOX                                # noqa: E402
-from questline.theme import RED                                   # noqa: E402
 
 from test_phase12 import pump, TODAY                              # noqa: E402
 from test_v0_23_1 import TwoCase                                  # noqa: E402
 
 YESTERDAY = TODAY - datetime.timedelta(days=1)
+KEYS = L.new_keys(1024)                 # small and made once: the tests stay quick
 
 
 class ShareCase(TwoCase):
+    def setUp(self):
+        super().setUp()
+        L.set_up(self.root, "Berk", "PC-B", "secret1", self.clock, KEYS)   # Berk is the admin
+
+    def inner(self, name="Berk"):
+        """The locked shared chapters, opened with the admin's key."""
+        lock = L.read_lock(self.root)
+        return L.open_data(lock, L.open_key(lock, "secret1"), self.file(name)["private"])
+
     def share(self, ids=None):
         self.w.settings.set("team_share", ids if ids is not None else [self.ch])
         self.w.team_publish()
@@ -48,8 +61,9 @@ class TestSummary(ShareCase):
     def test_nothing_shared_by_default(self):
         self.assertEqual(self.w.settings.get("team_share"), [])
         self.w.team_publish()
-        self.assertEqual(self.file()["chapters"], [])
-        self.assertEqual(O.counts(self.file(), self.clock), (None, None))
+        self.assertFalse(self.file()["shares"])
+        self.assertIsNone(self.file()["private"])
+        self.assertEqual(O.counts(O.public(self.file()), self.clock), (None, None))
 
     def test_open_quests_of_the_ticked_chapters_only(self):
         s = self.s
@@ -59,7 +73,8 @@ class TestSummary(ShareCase):
         s.set_done(self.c, True)
         other = s.add_to_loose("Loose one")
         self.share()
-        d = self.file()
+        self.assertNotIn("Bracket drawing", json.dumps(self.file()))     # locked (v0.23.5)
+        d = self.inner()
         self.assertEqual(d["name"], "Berk")
         (c,) = d["chapters"]
         self.assertEqual((c["name"], c["done"], c["total"]), (self.chapter_name(), 1, 3))
@@ -68,14 +83,15 @@ class TestSummary(ShareCase):
         self.assertEqual(by["Order bolts"]["state"], "locked")
         self.assertNotIn("secret", json.dumps(d))
         self.assertNotIn(s.quests[other]["title"], json.dumps(d))
-        self.assertEqual(d["updated"], "%s 09:00" % TODAY.isoformat())
-        self.assertEqual(O.updated_text(d, self.clock + datetime.timedelta(days=1)),
+        f = self.file()
+        self.assertEqual(f["updated"], "%s 09:00" % TODAY.isoformat())
+        self.assertEqual(O.updated_text(f, self.clock + datetime.timedelta(days=1)),
                          "yesterday 09:00")
 
     def test_inbox_cannot_be_shared(self):
         self.assertNotIn(INBOX, [cid for cid, _ in O.shareable(self.s)])
         self.share([INBOX])
-        self.assertEqual(self.file()["chapters"], [])
+        self.assertFalse(self.file()["shares"])
 
     def test_rewritten_only_when_changed(self):
         calls = []
@@ -96,13 +112,13 @@ class TestSummary(ShareCase):
             self.assertEqual(len(calls), 2)
         finally:
             T.write_overview = real
-        self.assertIn("Bracket drawing rev B", json.dumps(self.file()))
+        self.assertIn("Bracket drawing rev B", json.dumps(self.inner()))
 
     def test_published_with_last_seen(self):
         self.w.settings.set("team_share", [self.ch])
         self.w.team_seen()
         pump()
-        self.assertEqual(len(self.file()["chapters"]), 1)
+        self.assertEqual(len(self.inner()["chapters"]), 1)
 
     def test_offline_tries_again_later(self):
         self.w.settings.set("team_folder", os.path.join(self.root, "gone"))
@@ -114,7 +130,7 @@ class TestSummary(ShareCase):
         self.s.quests[self.a]["due"] = TODAY.isoformat()
         self.s.quests[self.b]["due"] = YESTERDAY.isoformat()
         self.share()
-        d = self.file()
+        d = self.inner()
         self.assertEqual(O.counts(d, self.clock), (3, 1))
         tomorrow = self.clock + datetime.timedelta(days=1)
         self.assertEqual(O.counts(d, tomorrow), (3, 2))
@@ -141,7 +157,7 @@ class TestTeamWindow(ShareCase):
         rows = {tw.list.topLevelItem(i).text(0): [tw.list.topLevelItem(i).text(c)
                                                   for c in range(4)]
                 for i in range(tw.list.topLevelItemCount())}
-        self.assertEqual(rows["Berk"][1:3], ["3", "1"])
+        self.assertEqual(rows["Berk"][1:3], ["1", "0"])     # v0.23.5: only the sent quest
         self.assertEqual(rows["Ahmet  (you)"][1:3], ["", ""])          # shares nothing
         self.assertIn("You share nothing yet", tw.shared.text())
         self.assertFalse(tw.btn_look.isEnabled())
@@ -151,20 +167,18 @@ class TestTeamWindow(ShareCase):
         self.assertFalse(dlg.isModal())
         self.assertEqual(dlg.windowTitle(), "Berk's quests")
         top = dlg.tree.topLevelItem(0)
-        self.assertEqual(top.text(0), "%s   ·   0 of 3 done" % self.chapter_name())
+        self.assertEqual(top.text(0), self.chapter_name())           # no progress (v0.23.5)
         kids = {top.child(i).text(0): top.child(i) for i in range(top.childCount())}
-        self.assertIn("Write report   (with Ahmet)", kids)
-        late = kids["Order bolts"]
-        self.assertEqual(late.text(1), "1 day late")
-        self.assertEqual(late.foreground(1).color().name(), RED)
-        self.assertEqual(dlg.when.text(), "Updated today 09:00  ·  read-only")
+        self.assertEqual(list(kids), ["Write report   (with Ahmet)"])  # personal ones locked
+        self.assertEqual(dlg.when.text(),
+                         "Quests sent to or from Berk  ·  updated today 09:00  ·  read-only")
 
     def test_someone_who_shares_nothing(self):
         self.a2.open_team()
         pump()
         dlg = self.a2.team_open_overview("Berk")
         self.assertEqual(dlg.tree.topLevelItemCount(), 0)
-        self.assertIn("doesn't share any chapters yet", dlg.when.text())
+        self.assertIn("no open quests sent to or from colleagues", dlg.when.text())
 
     def test_share_window(self):
         tw = self.w.open_team()
@@ -182,7 +196,7 @@ class TestTeamWindow(ShareCase):
         dlg.btn_save.click()
         pump()
         self.assertEqual(self.w.settings.get("team_share"), [self.ch])
-        self.assertEqual(len(self.file()["chapters"]), 1)
+        self.assertEqual(len(self.inner()["chapters"]), 1)
         self.assertEqual(tw.shared.text(), "You share 1 chapter")
 
     def test_share_needs_joining(self):
