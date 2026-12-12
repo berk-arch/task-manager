@@ -189,7 +189,7 @@ brackets only, so older notes still make sense.
 | **v0.23.4** | Team: team overview | High | Done, pushed 2026-12-12 |
 | **v0.23.5** | Team: admin password, encrypted shared files, Ctrl+E uses the Share... chapters | High | Done, pushed 2026-12-12 |
 | **v0.23.5.1** | Fix: the admin password windows cut off their explanation | High | Done, pushed 2026-12-12 |
-| **v0.23.6** | Team: one combined team Excel report (admin password) | High | Built 2026-12-12, not pushed |
+| **v0.23.6** | Team: one combined team Excel report (admin password) | High | Done, pushed 2026-12-12 |
 | v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
