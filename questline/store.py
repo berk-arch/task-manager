@@ -108,10 +108,11 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "from_name": "",            # received: who sent it
     "incoming": False,          # received and not answered yet (waits in the Inbox)
     "sent_to": "",              # sent: who it went to
-    "sent_state": "",           # sent: "waiting", "accepted", "declined", "done", "cancelled"
+    "sent_state": "",           # sent: "waiting", "accepted", "declined", "done", "cancelled",
+                                # "returned" (sent back to me, v0.23.7)
     "sent_at": "",              # sent: when
 }
-SENT_STATES = ("waiting", "accepted", "declined", "done", "cancelled")
+SENT_STATES = ("waiting", "accepted", "declined", "done", "cancelled", "returned")
 TASK_DEFAULTS = {"text": "", "done": False,
                  "added": "",               # when the task was added   (format v8; "" = before)
                  "done_at": ""}             # when it was ticked, "" = not ticked
@@ -712,12 +713,19 @@ class Store:
         if qid is None or self.quests[qid]["sent_to"] != msg["from"]:
             return None
         q = self.quests[qid]
-        if msg["state"] == "accepted" and q["sent_state"] in ("done", "cancelled", "declined"):
+        if msg["state"] == "accepted" and q["sent_state"] in ("done", "cancelled", "declined",
+                                                          "returned"):
             return None                     # a late "accepted" never undoes a final answer
         q["sent_state"] = msg["state"]
         if msg["state"] == "done" and not closed(q):
             self.set_done(qid, True)
         return qid
+
+    def add_note_line(self, qid, line):
+        """v0.23.7: a team note goes at the bottom of the quest's own notes."""
+        q = self.quests[qid]
+        desc = q["desc"].rstrip()
+        q["desc"] = desc + ("\n" if desc else "") + line
 
     def add_next(self, src, title):
         s = self.quests[src]

@@ -17,8 +17,10 @@ The shared folder looks like this:
 Messages (v0.23.1) are written as "<name>.tmp" and then renamed, so a half-written file is never
 read. The receiver deletes them once they are safely in its own quests.json.
     quest:  a quest sent to someone (title, notes, tasks, deadline, importance, category)
-    answer: what became of it - "accepted", "declined" (with a note), "done", "cancelled"
+    answer: what became of it - "accepted", "declined" (with a note), "done", "cancelled",
+            "returned" ("Send back...", with a note, v0.23.7)
     withdraw: the sender took it back ("Cancel sending", v0.23.2)
+    note:   a note about a quest both have ("Ask for help...", "Reply...", v0.23.7)
 """
 import datetime
 import getpass
@@ -249,7 +251,7 @@ def joined_text(joined):
 
 # ---- messages (v0.23.1)
 MSG_VERSION = 1             # newer Questlines can tell what an older one wrote
-ANSWERS = ("accepted", "declined", "done", "cancelled")
+ANSWERS = ("accepted", "declined", "done", "cancelled", "returned")   # returned: v0.23.7
 
 
 def new_team_id():
@@ -278,7 +280,13 @@ def withdraw_message(team_id, sender, to, title, now):
             "at": stamp(now), "title": title}
 
 
-KINDS = ("quest", "answer", "withdraw")
+def note_message(team_id, sender, to, title, text, now):
+    """v0.23.7: a note about a quest both of us have ("which revision?"); the quest stays."""
+    return {"kind": "note", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
+            "at": stamp(now), "title": title, "text": " ".join((text or "").split())}
+
+
+KINDS = ("quest", "answer", "withdraw", "note")
 
 
 def valid_message(m):
@@ -293,6 +301,8 @@ def valid_message(m):
                         for t in q.get("tasks", [])))
     if m["kind"] == "answer":
         return m.get("state") in ANSWERS
+    if m["kind"] == "note":
+        return isinstance(m.get("text"), str) and bool(m["text"].strip())
     return m["kind"] == "withdraw"
 
 

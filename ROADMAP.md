@@ -190,7 +190,7 @@ brackets only, so older notes still make sense.
 | **v0.23.5** | Team: admin password, encrypted shared files, Ctrl+E uses the Share... chapters | High | Done, pushed 2026-12-12 |
 | **v0.23.5.1** | Fix: the admin password windows cut off their explanation | High | Done, pushed 2026-12-12 |
 | **v0.23.6** | Team: one combined team Excel report (admin password) | High | Done, pushed 2026-12-12 |
-| v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
+| **v0.23.7** | Team: send back / ask for help, with a note | High | Built 2026-12-12 |
 | v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
@@ -1789,7 +1789,49 @@ reads those files and writes **one new Excel file**. The juniors export or send 
 - **To check on the work PC:** with a junior sharing a chapter, Team report... makes the file;
   open it in Excel: both sheets, the yellow columns work, the rest is locked.
 
-## v0.23.7: Send back / ask for help (idea 6)
+## v0.23.7: Send back / ask for help (idea 6; agreed with the owner 2026-12-12)
+
+Notes go only between the two people on a quest: the one who sent it and the one who has it.
+(Asking anyone else in the team, or passing a quest on to a third person, was left out: bigger.)
+
+1. **Send back...** (a quest you received and accepted; right-click and the quest panel): type
+   a note; the quest leaves your map. The sender's copy becomes theirs again, marked
+   "↩ sent back by Ahmet" on the card and in the quest panel, and they are told: "Ahmet sent
+   back: Check weld drawing - supplier hasn't replied". A quest of theirs that waits for it
+   stays locked, and the message says so. They can send it again (to anyone).
+2. **Ask Berk for help...** (a quest you received, accepted or not): the quest stays with you,
+   only the note goes. Berk is told: "Ahmet asks: Check weld drawing - which revision?".
+3. **Reply to Ahmet...** (Berk, on a quest Ahmet has): a note back; Ahmet is told "Berk
+   replied: ...".
+4. **The conversation stays with the quest:** every note is added at the bottom of the quest's
+   own notes, on both copies ("12 Dec 10:20, Ahmet: which revision?"). Nothing new in
+   quests.json (no format change).
+5. Like sending, none of this can be taken back with Ctrl+Z.
+
+**Speed:** notes travel on the 30-second mailbox check; nothing is added to a click.
+Everyone updates together: an older Questline leaves the new notes in its mailbox until it is
+updated.
+
+**What was built (2026-12-12):** all five, as agreed. Details:
+- Quest panel: under "From Berk" two buttons, **Ask for help...** and **Send back...**; on the
+  sender's copy **Reply...** (the names are in the tooltips; "Ask Berk for help..." did not fit
+  the panel). Right-click shows "Ask Berk for help...", "Send back to Berk...", "Reply to
+  Ahmet...".
+- Ask for help also works on a quest not accepted yet ("What's this for?"); Send back only after
+  accepting (before that, Decline does it).
+- The sender's card shows "↩ sent back by Ahmet" (still with the sent outline); the panel says
+  "↩ Sent back by Ahmet (see the notes)". It is an ordinary quest of theirs again: it shows in
+  the mini window and the Morning window, and can be sent again.
+- When a note arrives, the notes box scrolls to it.
+- Ctrl+Z keeps the team notes in the notes (unless you deleted the line yourself before) and
+  never brings a sent-back quest back.
+- An older Questline (0.23.6) can't read "sent back" and sets that one message aside as `.bad`:
+  everyone should update together.
+- 15 new tests in `tests/test_v0_23_7.py` (502 in total). Size check: the same as v0.23.6
+  measured the same day (one change 298-304 ms at 2,000 quests, right at the 300 ms line on
+  this PC today; nothing new runs on clicks).
+- **To check on the work PC:** a junior accepts a quest from you, presses Ask for help...; you
+  get the notification and Reply...; they Send back... and it is yours again.
 
 ## v0.23.8: Team message (idea 7)
 

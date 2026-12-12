@@ -53,7 +53,8 @@ prefers plain language: explain what changed and why, without jargon.
     `window_calendar.py` (switching map / calendar, what the chips do, v0.21),
     `window_eggs.py` (easter eggs, v0.22),
     `window_team.py` (the team: joining, Team window Ctrl+T, regular checks, v0.23),
-    `window_team_mail.py` (sending quests, answers, the outbox, what undo keeps, v0.23.1),
+    `window_team_mail.py` (sending quests, answers, the outbox, what undo keeps, v0.23.1;
+    send back / ask for help notes, v0.23.7),
     `window_admin.py` (the admin password windows, v0.23.5).
   - `mini.py`: the always-on-top mini window.
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.

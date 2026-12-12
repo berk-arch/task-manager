@@ -103,6 +103,11 @@ SHORTCUTS = [
                                     "Decline... removes it, with an optional note"),
         ("Answers", "Accepted, declined, finished and cancelled go back to the sender by "
                     "themselves. When they finish it, your copy is ticked too"),
+        ("Send back / ask for help", "On a quest from a teammate: right-click (or the quest "
+                                     "panel) > Ask Berk for help... sends a note, the quest "
+                                     "stays yours; Send back to Berk... returns it with a note. "
+                                     "The sender can Reply... Every note is added to the "
+                                     "quest's notes on both sides"),
         ("Sent quests on the map", "A thin violet-blue edge and “→ Ahmet · waiting” (accepted, "
                                    "declined...) on the card's bottom line"),
         ("Ask a teammate first", "Right-click a quest > Ask a teammate first > a name: type what "

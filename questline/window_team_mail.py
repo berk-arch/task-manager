@@ -8,8 +8,11 @@
 - My answers (accepted, declined, and later done or cancelled) go into the outbox at once and
   are sent right away when the folder is free. The outbox is kept in settings.json, so
   nothing is lost if Questline closes while the folder is offline.
+- **Send back / ask for help (v0.23.7):** the one who has a quest can send it back with a note,
+  or ask the sender something; the sender can reply. Each note is added at the bottom of the
+  quest's notes on both copies ("12 Dec 10:20, Ahmet: which revision?").
 - **Ctrl+Z never takes back what the team already knows:** a quest that arrived stays, and
-  sent / answered marks stay (team_carry, called after every undo / redo)."""
+  sent / answered marks and team notes stay (team_carry, called after every undo / redo)."""
 import datetime
 import json
 
@@ -24,7 +27,7 @@ from .team_ui import NoAnswerWindow
 
 TEAM_FIELDS = ("team_id", "from_name", "sent_to", "sent_state", "sent_at")
 STATE_WORDS = {"accepted": "accepted", "declined": "declined", "done": "finished",
-               "cancelled": "cancelled"}
+               "cancelled": "cancelled", "returned": "sent back"}
 
 
 class TeamMailMixin:
@@ -110,13 +113,101 @@ class TeamMailMixin:
                 return "%s took back: %s" % (msg["from"], title), None
             return "%s took back: %s (you had accepted it: it stays yours)" % (
                 msg["from"], title), qid
+        if msg["kind"] == "note":               # v0.23.7: a question or a reply
+            return self.team_got_note(msg)
         qid = st.apply_answer(msg)
         if qid is None:
             return None, None
+        if msg["state"] == "returned":
+            self.team_keep_note(qid, msg["from"], "sent it back" + (
+                ": " + msg["note"] if msg.get("note") else ""), msg.get("at"))
         line = "%s %s: %s" % (msg["from"], STATE_WORDS[msg["state"]], st.quests[qid]["title"])
         if msg.get("note"):
             line += " - " + msg["note"]
         return line + self.team_what_it_means(qid, msg["state"]), qid
+
+    # ---- v0.23.7: notes between the sender and the one who has the quest
+    def team_partner(self, qid):
+        """Who I can write to about this quest (the sender, or the one who has it), or ""."""
+        q = self.store.quests.get(qid)
+        if q is None or not self.team_joined() or closed(q) or not q["team_id"]:
+            return ""
+        if q["from_name"]:
+            return q["from_name"]
+        return q["sent_to"] if sent_away(q) else ""
+
+    def team_note_stamp(self, at=None):
+        when = (team.parse_stamp(at) if at else None) or self.now_fn()
+        return "%d %s %s" % (when.day, when.strftime("%b"), when.strftime("%H:%M"))
+
+    def team_keep_note(self, qid, who, text, at=None):
+        """Add "12 Dec 10:20, Ahmet: text" to the quest's notes; undo never removes it."""
+        line = "%s, %s: %s" % (self.team_note_stamp(at), who, text)
+        self.store.add_note_line(qid, line)
+        self.team_note_lines.append((qid, line))
+        return line
+
+    def team_got_note(self, msg):
+        st = self.store
+        qid = st.by_team_id(msg["team_id"], sent=True)
+        if qid is not None and st.quests[qid]["sent_to"] == msg["from"]:
+            word = "asks"                       # the one who has my quest asks me
+        else:
+            qid = st.by_team_id(msg["team_id"], sent=False)
+            if qid is None or st.quests[qid]["from_name"] != msg["from"]:
+                return None, None               # not a quest between us (any more)
+            word = "replied"
+        self.team_keep_note(qid, msg["from"], msg["text"], msg.get("at"))
+        return "%s %s: %s - %s" % (msg["from"], word, st.quests[qid]["title"], msg["text"]), qid
+
+    def team_write(self, qid, text=None):
+        """Ask for help (I have the quest) or Reply (I sent it): a note, the quest stays.
+        text=None asks for it."""
+        self.flush_panel_edits()
+        to = self.team_partner(qid)
+        if not to:
+            return False
+        q = self.store.quests[qid]
+        if text is None:
+            label = ("Ask %s for help with “%s”:" if q["from_name"] else
+                     "Reply to %s about “%s”:") % (to, q["title"])
+            text = self.ask("Ask for help" if q["from_name"] else "Reply", label)
+        text = " ".join((text or "").split())
+        if not text:
+            return False
+        self.team_queue(to, team.note_message(q["team_id"], self.team_name(), to, q["title"],
+                                              text, self.now_fn()))
+        self.team_keep_note(qid, self.team_name(), text)
+        self.schedule_refresh()
+        self.statusBar().showMessage("Sent to %s: “%s”" % (to, text), 6000)
+        return True
+
+    def team_can_send_back(self, qid):
+        q = self.store.quests.get(qid)
+        return (q is not None and self.team_joined() and bool(q["from_name"] and q["team_id"])
+                and not q["incoming"] and not closed(q))
+
+    def team_send_back(self, qid, note=None):
+        """Give an accepted quest back to its sender, with a note; it leaves my map.
+        note=None asks for it."""
+        if not self.team_can_send_back(qid):
+            return False
+        self.flush_panel_edits()
+        q = self.store.quests[qid]
+        if note is None:
+            note, ok = QInputDialog.getText(
+                self, "Send back", "Send “%s” back to %s?\nA short note for %s (why):"
+                % (q["title"], q["from_name"], q["from_name"]))
+            if not ok:
+                return False
+        self.team_answer(qid, "returned", note)
+        self.team_declined.add(q["team_id"])    # undo never brings it back
+        self.store.delete_quest(qid, quiet=True)
+        if self.selected == qid:
+            self.selected = None
+        self.schedule_refresh()
+        self.statusBar().showMessage("Sent back to %s: %s." % (q["from_name"], q["title"]), 6000)
+        return True
 
     def team_what_it_means(self, qid, state):
         """v0.23.3: " -> unlocked: Update BOM", or " (Update BOM waits for it)"."""
@@ -129,7 +220,7 @@ class TeamMailMixin:
         if state == "done":
             free = [b for b in after if st.status(b) == "available"]
             return " → unlocked: " + names(free) if free else ""
-        if state in ("declined", "cancelled"):
+        if state in ("declined", "cancelled", "returned"):
             return " (%s %s for it)" % (names(after), "waits" if len(after) == 1 else "wait")
         return ""
 
@@ -233,7 +324,8 @@ class TeamMailMixin:
     # ---- undo / redo keep what the team already knows
     def team_carry(self, before):
         """After undo / redo: quests that arrived stay, send / answer marks stay, declined
-        quests stay gone. `before` = the quests just before. Returns True if it changed."""
+        quests stay gone, team notes stay. `before` = the quests just before. Returns True
+        if it changed."""
         st, changed = self.store, False
         for qid in [i for i, q in st.quests.items()
                     if q["from_name"] and q["team_id"] in self.team_declined]:
@@ -266,6 +358,12 @@ class TeamMailMixin:
                     changed = True
             if old["from_name"] and not old["incoming"] and q["incoming"]:
                 q["incoming"] = False           # accepted can't be taken back
+                changed = True
+        for qid, line in self.team_note_lines:  # v0.23.7: team notes stay in the notes
+            q, old = st.quests.get(qid), before.get(qid)
+            if q is not None and old is not None and line in old["desc"] \
+                    and line not in q["desc"]:
+                st.add_note_line(qid, line)
                 changed = True
         return changed
 

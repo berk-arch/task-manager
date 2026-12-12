@@ -111,8 +111,9 @@ class QuestNode(QGraphicsItem):
         self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
         self.from_name = q["from_name"] if q.get("incoming") else ""    # from a teammate (v0.23.1)
-        self.sent = ("→ %s · %s" % (q["sent_to"], q["sent_state"])
-                     if q.get("sent_to") and self.status not in ("done", "cancelled") else "")
+        self.sent = ("" if not q.get("sent_to") or self.status in ("done", "cancelled") else
+                     "↩ sent back by %s" % q["sent_to"] if q["sent_state"] == "returned" else
+                     "→ %s · %s" % (q["sent_to"], q["sent_state"]))
         held = store.held_by(qid) if self.status == "locked" else []     # v0.23.3
         self.held = "Waits for " + ", ".join(held) if held else ""
         subs = q["subtasks"]

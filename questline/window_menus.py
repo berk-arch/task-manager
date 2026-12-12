@@ -160,6 +160,14 @@ class MenuMixin:
             sub = menu.addMenu("Ask a teammate first")      # v0.23.3
             for n in names:
                 add(n, lambda n=n: self.team_ask_first(ids[0], n), sub)
+        to = self.team_partner(ids[0]) if len(ids) == 1 else ""
+        if to:                                              # v0.23.7
+            if q["from_name"]:
+                add("Ask %s for help..." % to, lambda: self.team_write(ids[0]))
+                if self.team_can_send_back(ids[0]):
+                    add("Send back to %s..." % to, lambda: self.team_send_back(ids[0]))
+            else:
+                add("Reply to %s..." % to, lambda: self.team_write(ids[0]))
 
     def bulk_menu(self, menu, add):
         """Right-click on one of several selected quests: every choice applies to all of them."""

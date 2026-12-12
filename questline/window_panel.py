@@ -3,7 +3,7 @@
 Part of MainWindow (see window.py); split out of window.py in Phase 15."""
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QPlainTextEdit, QComboBox, QMenu, QInputDialog, QMessageBox,
                                QCheckBox, QBoxLayout, QFrame)
@@ -149,6 +149,18 @@ class PanelMixin:
         tr.addWidget(self.btn_accept, 1)
         tr.addWidget(self.btn_decline, 1)
         tb.addWidget(self.team_btns)
+        self.team_talk = QWidget()          # Ask for help / Send back / Reply (v0.23.7)
+        tt = QHBoxLayout(self.team_talk)
+        tt.setContentsMargins(0, 0, 0, 0)
+        tt.setSpacing(8)
+        self.btn_team_write = QPushButton("Ask for help...")
+        self.btn_team_write.clicked.connect(lambda: self.selected and self.team_write(self.selected))
+        self.btn_send_back = QPushButton("Send back...")
+        self.btn_send_back.clicked.connect(
+            lambda: self.selected and self.team_send_back(self.selected))
+        tt.addWidget(self.btn_team_write, 1)
+        tt.addWidget(self.btn_send_back, 1)
+        tb.addWidget(self.team_talk)
         parts.label(self.team_box, "team_box")
         self.team_box.hide()
         for wdg in (self.tag, self.team_box, self.title_edit):
@@ -283,6 +295,9 @@ class PanelMixin:
         self.title_edit.setText(q["title"])
         if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
             self.desc_edit.setPlainText(q["desc"])
+            if any(i == q["id"] and q["desc"].endswith(line)
+                   for i, line in self.team_note_lines[-20:]):
+                self.desc_edit.moveCursor(QTextCursor.MoveOperation.End)   # newest note (v0.23.7)
         self.refresh_due_button(q)
         self.refresh_remind_button(q)
         self.imp_combo.setCurrentIndex(q["importance"])
@@ -330,9 +345,18 @@ class PanelMixin:
                                    "with a short note." % q["from_name"])
         elif q["from_name"]:
             self.team_line.setText("From %s" % q["from_name"])
+        elif q["sent_state"] == "returned":
+            self.team_line.setText("↩ Sent back by %s (see the notes)" % q["sent_to"])
         elif q["sent_to"]:
             self.team_line.setText("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
         self.team_btns.setVisible(q["incoming"])
+        to = self.team_partner(q["id"])
+        self.btn_team_write.setText("Ask for help..." if q["from_name"] else "Reply...")
+        self.btn_team_write.setToolTip(("A note to %s; the quest stays yours" if q["from_name"]
+                                        else "A note to %s about this quest") % to)
+        self.btn_send_back.setToolTip("Give it back to %s, with a note" % to)
+        self.btn_send_back.setVisible(self.team_can_send_back(q["id"]))
+        self.team_talk.setVisible(bool(to))
         self.team_box.setVisible(bool(q["incoming"] or q["from_name"] or q["sent_to"]))
 
     def refresh_remind_button(self, q):
