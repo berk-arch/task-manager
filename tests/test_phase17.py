@@ -15,6 +15,8 @@ from PySide6.QtCore import Qt, QPoint                             # noqa: E402
 from PySide6.QtWidgets import QApplication, QBoxLayout, QMenu      # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline.settings import Settings                          # noqa: E402
 from questline.window_layout import PANEL_W                       # noqa: E402

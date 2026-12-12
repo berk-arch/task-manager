@@ -13,6 +13,8 @@ sys.path.insert(0, HERE)
 from PySide6.QtWidgets import QApplication, QMenu                 # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from test_phase12 import pump                                     # noqa: E402
 from test_v0_23_1 import TwoCase                                  # noqa: E402

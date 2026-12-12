@@ -18,6 +18,8 @@ from PySide6.QtTest import QTest                                 # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel, QWidget      # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import app as A                                   # noqa: E402
 from questline import endday as E                                # noqa: E402

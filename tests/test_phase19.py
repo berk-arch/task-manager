@@ -17,6 +17,8 @@ sys.path.insert(0, HERE)
 from PySide6.QtWidgets import QApplication, QLabel                 # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import calview as C                                # noqa: E402
 from questline.store import Store                                 # noqa: E402

@@ -17,6 +17,8 @@ sys.path.insert(0, HERE)
 from PySide6.QtWidgets import QApplication                        # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import team as T                                   # noqa: E402
 from questline import window as W                                 # noqa: E402

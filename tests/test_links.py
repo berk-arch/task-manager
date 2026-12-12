@@ -18,6 +18,9 @@ from PySide6.QtTest import QTest                                 # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox, QMenu, QPushButton   # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline import links_ui                                   # noqa: E402

@@ -16,6 +16,9 @@ from questline.theme import QSS                            # noqa: E402
 from questline.dialogs import DeadlineDialog               # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 app.setStyleSheet(QSS)
 
 

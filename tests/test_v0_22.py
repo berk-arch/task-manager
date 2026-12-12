@@ -17,6 +17,8 @@ from PySide6.QtCore import Qt                                     # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel                # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import eggs as E                                   # noqa: E402
 from questline import map_items as MI                             # noqa: E402

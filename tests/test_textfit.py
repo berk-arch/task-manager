@@ -16,6 +16,9 @@ from PySide6.QtGui import QFont, QFontInfo, QFontMetricsF    # noqa: E402
 from PySide6.QtWidgets import QApplication                    # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import no_block                                                   # noqa: E402
+no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline.textfit import wrap, fit, ELLIPSIS             # noqa: E402
 from questline.map_items import fit_card_title, TITLE_BOX, TITLE_SIZES   # noqa: E402

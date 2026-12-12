@@ -136,3 +136,6 @@ Use `D:\Anaconda\python.exe` (it has PySide6). Run with `QT_QPA_PLATFORM=offscre
   them to the owner.
 - **Time-based features:** pass a fake `now` and keep them testable.
 - **Dialogs:** a dialog that opens by itself must not be modal (`exec()` blocks the tests).
+  Every test file calls `no_block.install()` (`tests/no_block.py`): a blocking dialog in a test
+  answers "cancel" at once and the test fails with its title, instead of hanging the run. A test
+  that needs an answer replaces the function (e.g. `w.ask = lambda *a, **k: "Title"`).
