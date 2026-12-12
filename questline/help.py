@@ -78,8 +78,14 @@ SHORTCUTS = [
         ("Joining", "On the first start Questline asks for your name and the shared team folder "
                     "(your team lead sends it, e.g. \\\\server\\team\\Questline). "
                     "“Not now” is fine: join later with Ctrl+T > Join..."),
-        ("Team window", "Everyone who joined, when they joined, and when they were last seen "
-                        "(“active now” = Questline is running on their PC)"),
+        ("Team window", "Everyone who joined: how many open and overdue quests they share, and "
+                        "when they were last seen (“active now” = Questline is running on their "
+                        "PC). Point at a name to see when they joined"),
+        ("Share...", "Team window > Share...: tick the chapters your team may see. Nothing is "
+                     "shared until you do. They see the open quests (title, locked / waiting, "
+                     "deadline, importance), never notes or tasks"),
+        ("Their quests", "Double-click a person in the Team window: their shared chapters and "
+                         "open quests, read-only. Updated about every 10 minutes"),
         ("Team: offline", "Shown at the bottom right when the folder can't be reached. "
                           "Questline keeps working as before and tries again by itself"),
         ("Send to...", "Right-click a quest (or several) > Send to > a name. A copy goes to "

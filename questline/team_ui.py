@@ -146,16 +146,34 @@ class TeamWindow(QDialog):
         v.addWidget(self.where)
 
         self.list = QTreeWidget()
-        self.list.setHeaderLabels(["Name", "Joined", "Last seen"])
+        self.list.setHeaderLabels(["Name", "Open", "Overdue", "Last seen"])
         self.list.setRootIsDecorated(False)
         self.list.setUniformRowHeights(True)
-        self.list.setSelectionMode(QTreeWidget.SelectionMode.NoSelection)
+        self.list.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
+        self.list.setToolTip("Double-click a person to see the quests they share")
         h = self.list.header()
         h.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        h.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        h.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        for col in (1, 2, 3):
+            h.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         parts.label(self.list, "friends_list")
         v.addWidget(self.list, 1)
+
+        s = QHBoxLayout()                   # v0.23.4: the team overview
+        self.btn_share = QPushButton("Share...")
+        self.btn_share.setToolTip("Choose the chapters your team can see")
+        parts.label(self.btn_share, "share_btn")
+        self.btn_look = QPushButton("Their quests")
+        self.btn_look.setToolTip("The quests the selected person shares (read-only)")
+        self.btn_look.setEnabled(False)
+        parts.label(self.btn_look, "their_quests_btn")
+        self.shared = QLabel("")
+        self.shared.setObjectName("muted")
+        s.addWidget(self.btn_share)
+        s.addWidget(self.shared, 1)
+        s.addWidget(self.btn_look)
+        v.addLayout(s)
+        self.list.itemSelectionChanged.connect(
+            lambda: self.btn_look.setEnabled(bool(self.list.selectedItems())))
 
         b = QHBoxLayout()
         self.status = QLabel("")
@@ -179,13 +197,31 @@ class TeamWindow(QDialog):
             self.btn_change.setText("Join...")
 
     def show_people(self, rows):
-        """rows: (name, joined, last seen, is it me, active now)."""
+        """rows: (name, joined, last seen, is it me, active now, open, overdue);
+        open / overdue are None for someone who shares nothing."""
         self.list.clear()
-        for name, joined, seen, me, active in rows:
-            it = QTreeWidgetItem([name + ("  (you)" if me else ""), joined, seen])
+        for name, joined, seen, me, active, n_open, late in rows:
+            it = QTreeWidgetItem([name + ("  (you)" if me else ""),
+                                  "" if n_open is None else str(n_open),
+                                  "" if late is None else str(late), seen])
+            it.setData(0, Qt.ItemDataRole.UserRole, name)
+            it.setToolTip(0, "Joined %s" % joined)
+            for col in (1, 2):
+                it.setTextAlignment(col, Qt.AlignmentFlag.AlignCenter)
+            if late:
+                it.setForeground(2, QBrush(QColor(RED)))
             if active:
-                it.setForeground(2, QBrush(QColor(TEAL)))
+                it.setForeground(3, QBrush(QColor(TEAL)))
             self.list.addTopLevelItem(it)
+        self.btn_look.setEnabled(False)
+
+    def picked(self):
+        items = self.list.selectedItems()
+        return items[0].data(0, Qt.ItemDataRole.UserRole) if items else None
+
+    def show_shared(self, n):
+        self.shared.setText("You share nothing yet" if not n else
+                            "You share %d chapter%s" % (n, "" if n == 1 else "s"))
 
     def say(self, text, colour=MUTED):
         self.status.setText(text)

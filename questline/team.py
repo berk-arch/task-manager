@@ -12,6 +12,7 @@ The shared folder looks like this:
         Berk\\
           profile.txt       name, joined, PC name, version, last seen
           inbox\\            this person's mailbox: one small .json file per message
+          overview.json     what they share with the team (v0.23.4, see overview.py)
 
 Messages (v0.23.1) are written as "<name>.tmp" and then renamed, so a half-written file is never
 read. The receiver deletes them once they are safely in its own quests.json.
@@ -31,6 +32,7 @@ LOG_FILE = "team_log.txt"
 PEOPLE = "people"
 PROFILE = "profile.txt"
 INBOX = "inbox"
+OVERVIEW = "overview.json"
 STAMP = "%Y-%m-%d %H:%M"
 NAME_MAX = 40
 ACTIVE_MIN = 15             # "active now": seen in the last 15 minutes (it writes every 10)
@@ -184,6 +186,32 @@ def people(root):
         prof["name"] = prof.get("name") or entry
         out.append(prof)
     out.sort(key=lambda p: p["name"].lower())
+    return out
+
+
+def write_overview(root, name, data):
+    """Publish my summary (v0.23.4): written as .tmp, then renamed (never read half-written)."""
+    d = person_dir(root, name)
+    if not os.path.isdir(d):
+        raise OSError("The team folder can't be reached.")
+    path = os.path.join(d, OVERVIEW)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
+    return "ok"
+
+
+def people_overviews(root):
+    """people(), each with "overview": their summary, or None (nothing shared, or a bad file)."""
+    out = people(root)
+    for p in out:
+        p["overview"] = None
+        path = os.path.join(person_dir(root, p["name"]), OVERVIEW)
+        try:
+            with open(path, encoding="utf-8") as f:
+                p["overview"] = json.load(f)
+        except (OSError, ValueError):
+            pass
     return out
 
 

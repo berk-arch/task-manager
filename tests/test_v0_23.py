@@ -277,11 +277,11 @@ class TestWindow(TeamCase):
         self.join()
         tw = w.open_team()
         self.assertFalse(tw.isModal())
-        rows = [[tw.list.topLevelItem(i).text(c) for c in range(3)]
+        rows = [[tw.list.topLevelItem(i).text(c) for c in range(4)]
                 for i in range(tw.list.topLevelItemCount())]
         self.assertEqual([r[0] for r in rows], ["Ahmet", "Berk  (you)", "Zeynep"])
-        self.assertEqual(rows[0][2], "active now")
-        self.assertEqual(rows[2][2], "3 days ago")
+        self.assertEqual(rows[0][3], "active now")          # v0.23.4: Open, Overdue come first
+        self.assertEqual(rows[2][3], "3 days ago")
         self.assertIn("3 people", tw.status.text())
         self.assertIn("You: Berk", tw.me.text())
         self.assertEqual(tw.btn_change.text(), "Change...")

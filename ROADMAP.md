@@ -186,7 +186,7 @@ brackets only, so older notes still make sense.
 | **v0.23.1** | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Done, pushed 2026-12-12 |
 | **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Done, pushed 2026-12-12 |
 | **v0.23.3** | Team: your quest waits for the one you sent | High | Done, pushed 2026-12-12 |
-| v0.23.4 | Team: team overview | High | Chosen 2026-12-11 |
+| **v0.23.4** | Team: team overview | High | Built 2026-12-12 (not pushed yet) |
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
@@ -1612,7 +1612,31 @@ quest says "Locked: waits for Ahmet"; when several answers arrive together, the 
 shows the newest one. Speed: the "who holds it" check only looks at a locked quest's own links;
 size check unchanged (one change 257 ms).
 
-## v0.23.4: Team overview (idea 4)
+## v0.23.4: Team overview (idea 4; planned and built 2026-12-12)
+
+1. **You choose what to share:** Team window (Ctrl+T) > **Share...**: tick chapters. Nothing is
+   shared until you tick some (the Inbox is never offered). For each open quest in a shared
+   chapter: title, locked / waiting, deadline, importance, and who sent it or who has it.
+   Notes, tasks, closed quests and other chapters stay on your PC.
+2. **Published in the background:** a small `people/<name>/overview.json` in the team folder,
+   rewritten with the 10-minute "last seen" only when something changed, and at once after
+   Share... is changed. Untick everything and it is emptied.
+3. **Team window:** the people list gets **Open** and **Overdue** columns (blank for someone
+   who shares nothing). "Joined" moves to the name's tooltip.
+4. **Their quests** (double-click a person, or select and press the button): a read-only window
+   with their shared chapters ("3 of 8 done"), the open quests under each (overdue in red), and
+   "updated 10:20". Nothing in it can be changed.
+
+**Speed:** building the summary looks at the shared chapters once every 10 minutes, not on
+each click; the Team window reads the small files only when it opens or on Refresh.
+
+**What was built (2026-12-12):** all four, as planned. Their quests shows "Updated today 11:00";
+overdue deadlines are worked out with the reader's clock, so a quest that became late overnight
+shows as late even before its owner's Questline writes again. A chapter lists at most 100 open
+quests (then "... and N more"). Measured: building the summary for 2,000 quests takes 7 ms
+(file 111 KB); the size check is unchanged (one change 260 ms). New files: `overview.py` (no Qt),
+`overview_ui.py`. Before this version, a test fix: `tests/no_block.py` makes a test that opens a
+blocking dialog fail at once instead of freezing the run.
 
 ## v0.23.5: One combined team Excel report (idea 5)
 

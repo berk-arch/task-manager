@@ -114,6 +114,14 @@ PARTS = [
      "Morning: quests you sent that nobody answered by midnight (v0.23.2)."),
     ("team", "send_again_btn", "Send again button",
      "Sends the ticked quests again; the old copy in their Inbox is replaced."),
+    ("team", "share_btn", "Share... button",
+     "Team window: choose the chapters your team can see (v0.23.4)."),
+    ("team", "their_quests_btn", "Their quests button",
+     "Team window: the quests the selected person shares, read-only."),
+    ("team", "share_list", "Share list", "Share window: tick the chapters your team can see."),
+    ("team", "share_save_btn", "Save button (Share)", "Publishes your summary at once."),
+    ("team", "overview_tree", "Their quests list",
+     "Someone's shared chapters and open quests; overdue deadlines in red."),
 ]
 
 GROUPS = [("main", "Main window"), ("map", "Quest map and cards"), ("panel", "Quest panel"),
@@ -141,7 +149,11 @@ WINDOWS = [
     ("Join window", "by itself on the first start, or Change... / Join... in the Team window",
      "Your name box, Team folder box, Browse..., Not now / Join buttons"),
     ("Team window", "Ctrl+T, or right-click the empty map > Team...",
-     "You and the folder, Change... button, Friends list, Refresh / Close"),
+     "You and the folder, Change... button, Friends list (Open, Overdue, Last seen), "
+     "Share... button, Their quests button, Refresh / Close"),
+    ("Share window", "Team window > Share...", "Share list, Cancel, Save button (Share)"),
+    ("Their quests", "Team window: double-click a person, or Their quests",
+     "Their quests list (read-only), Close"),
     ("No answer yet", "by itself in the morning, after the Morning window",
      "No-answer list, Cancel sending, Close, Send again button"),
     ("Settings windows", "Right-click \U0001F3AF / \U0001F319, or Settings... in the Reminders window",

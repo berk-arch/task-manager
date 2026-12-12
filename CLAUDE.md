@@ -57,6 +57,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `mini.py`: the always-on-top mini window.
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `eggs.py` + `eggs_ui.py`: easter eggs. Hidden on purpose: keep them out of F1 help.
+  - `overview.py` + `overview_ui.py`: the team overview (v0.23.4): Share... and Their quests.
   - `team.py` + `team_ui.py` + `team_link.py`: the shared team folder (v0.23). **Every access to
     the team folder goes through `TeamLink.run` (background thread, 10 s time limit)**, never
     directly from the window: a slow network folder must never make a click wait.
