@@ -186,7 +186,7 @@ brackets only, so older notes still make sense.
 | **v0.23.1** | Team: send a quest, accept / decline, answers back; Ctrl+N goes to Loose quests | High | Done, pushed 2026-12-12 |
 | **v0.23.2** | Team: sent quests look, "Hide sent", morning "No answer yet" list with Send again | High | Done, pushed 2026-12-12 |
 | **v0.23.3** | Team: your quest waits for the one you sent | High | Done, pushed 2026-12-12 |
-| **v0.23.4** | Team: team overview | High | Built 2026-12-12 (not pushed yet) |
+| **v0.23.4** | Team: team overview | High | Done, pushed 2026-12-12 |
 | v0.23.5 | Team: one combined team Excel report | High | Chosen 2026-12-11 |
 | v0.23.6 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.7 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
