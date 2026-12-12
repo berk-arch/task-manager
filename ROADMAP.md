@@ -193,6 +193,7 @@ brackets only, so older notes still make sense.
 | v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
+| v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -1794,6 +1795,29 @@ and fixing what the check finds.
   roadmap first and is shown to you, as usual.
 - **One combined list for the work PC:** every "to check on the work PC" item from earlier
   versions that is still open, in one place, so you can tick them off in one go.
+
+## v0.23.10: Demo team to try everything out (requested 2026-12-12)
+
+**When:** after the whole team feature is built (v0.23 - v0.23.9), so the demo shows all of it.
+**Why:** so you can try the team on one PC (sending, answering, Share..., the admin password,
+the team report) without real colleagues and without touching your own quests.
+
+**Proposal (to confirm with you before building):**
+- **A separate demo folder** (`demo_team\`, never committed, like `demo\`). Your own
+  quests.json, settings.json and day log are never read or changed.
+- **Fake people**, each with their own Questline data in their own folder: you plus 3-4
+  made-up juniors with ordinary made-up names. Each one has a few chapters of believable
+  made-up engineering quests: deadlines (some overdue, some soon), importance, locked
+  quests, tasks, waiting ones, some done and cancelled.
+- **A fake team folder** in the demo: everyone joined, some quests already sent between
+  people (waiting, accepted, declined, done), some chapters shared, one person on "an older
+  Questline", one who shares nothing, and the admin password set to a demo password that is
+  written in the demo's read-me (only for the demo).
+- **How to open it:** one start file per person (e.g. `Start Ahmet.bat`), so you can open two
+  or three Questline windows at once and play each person. A small `tools` script makes the
+  demo, and makes it again from scratch whenever you want a fresh start.
+- **A short read-me** in the demo folder: who is who, the demo password, and things to try.
+- Nothing in the program changes for it; it is made only from the outside.
 
 ## v0.24: Progress page - requested 2026-12-12
 
