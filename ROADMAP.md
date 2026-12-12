@@ -188,6 +188,7 @@ brackets only, so older notes still make sense.
 | **v0.23.3** | Team: your quest waits for the one you sent | High | Done, pushed 2026-12-12 |
 | **v0.23.4** | Team: team overview | High | Done, pushed 2026-12-12 |
 | **v0.23.5** | Team: admin password, encrypted shared files, Ctrl+E uses the Share... chapters | High | Done, pushed 2026-12-12 |
+| **v0.23.5.1** | Fix: the admin password windows cut off their explanation | High | Done, pushed 2026-12-12 |
 | v0.23.6 | Team: one combined team Excel report (admin password) | High | Planned 2026-12-12 |
 | v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
@@ -1728,6 +1729,12 @@ clicks. Making the padlock takes about a second, once. Nothing changes in what a
 - **To check on the work PC:** set the admin password on your PC; a junior's Team window
   shows "Only Berk makes team reports"; after a junior ticks Share... and waits up to
   10 minutes, Team report... says they are ready; Ctrl+E after ticking Share....
+
+**v0.23.5.1 (fix, 2026-12-12):** at their normal size the admin password windows cut off most
+of their explanation (Qt guessed the height of wrapped text too small). They now size
+themselves to their text, also after the longer answer of Check; a test checks it. Found
+because the first v0.23.5 screenshots were taken without the app's dark style and at a
+larger size, which hid it.
 
 ## v0.23.6: One combined team Excel report (idea 5; planned with the owner 2026-12-12)
 
