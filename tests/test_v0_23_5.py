@@ -283,6 +283,25 @@ class TestAdminWindows(AdminCase):
                          [tw2.list.topLevelItem(i).text(0)
                           for i in range(tw2.list.topLevelItemCount())])
 
+    def test_password_windows_fit_their_text(self):
+        from questline.admin_ui import AdminWindow
+        from questline.theme import QSS
+        old = app.styleSheet()
+        app.setStyleSheet(QSS)                      # the real look: its fonts set the height
+        try:
+            for mode in ("setup", "check", "change"):
+                dlg = AdminWindow(mode)
+                dlg.show()
+                pump()
+                need = dlg.layout().heightForWidth(dlg.width())
+                self.assertGreaterEqual(dlg.height(), need, mode)
+                dlg.finished_ok(check_text([("A%d" % i, "not yet", "") for i in range(6)]))
+                pump()
+                self.assertGreaterEqual(dlg.height(), dlg.layout().heightForWidth(dlg.width()))
+                dlg.close()
+        finally:
+            app.setStyleSheet(old)
+
     def test_check_text_words(self):
         rows = [("Ahmet", "ready", 2), ("Ayse", "not yet", ""), ("Can", "damaged", "")]
         text = check_text(rows)

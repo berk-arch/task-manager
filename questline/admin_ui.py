@@ -26,6 +26,9 @@ TEXT = {
 }
 
 
+WIDTH = 460
+
+
 class AdminWindow(QDialog):
     def __init__(self, mode, parent=None):
         super().__init__(parent)
@@ -35,7 +38,6 @@ class AdminWindow(QDialog):
         self.setWindowTitle(title)
         self.setModal(False)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.resize(440, 200)
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 14)
         v.setSpacing(8)
@@ -71,6 +73,13 @@ class AdminWindow(QDialog):
         b.addWidget(self.btn_close)
         b.addWidget(self.btn_ok)
         v.addLayout(b)
+        self.fit()
+
+    def fit(self):
+        """Tall enough for every wrapped line (Qt guesses wrapped text too short)."""
+        h = self.layout().heightForWidth(WIDTH)
+        self.setMinimumHeight(h)
+        self.resize(WIDTH, h)
 
     def values(self):
         return [f.text() for f in self.fields]
@@ -91,6 +100,7 @@ class AdminWindow(QDialog):
     def say(self, text, colour=MUTED):
         self.info.setText(text)
         self.info.setStyleSheet("color:%s;" % colour)
+        self.fit()                          # the answer can take several lines
 
     def busy(self, text):
         self.say(text)
