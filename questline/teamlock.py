@@ -249,40 +249,60 @@ def version_tuple(text):
         return ()
 
 
-def check(root, name, password):
-    """The admin's check (Team report... in v0.23.5): ("wrong" | "not admin", None), or
-    ("ok", rows) with one (person, state, detail) per person. state: "ready" (detail = the
-    number of chapters), "nothing", "old version", "not yet" (locked with another padlock, or
-    not written since the admin password was set), "damaged"."""
+def open_all(root, name, password):
+    """Open everyone's shared file with the admin password. ("wrong" | "not admin", None), or
+    ("ok", people): each person {"name", "version", "state", "detail", "updated", "private"
+    (the opened shared chapters, or None), "sent" (their open sent quests, or None)}.
+    state: "ready" (detail = the number of chapters), "nothing", "old version" (detail = their
+    version), "not yet" (locked with another padlock, or not written since the admin password
+    was set), "damaged"."""
     lock = read_lock(root)
     if lock is None or lock["admin"] != name:
         return "not admin", None
     d = open_key(lock, password)
     if d is None:
         return "wrong", None
-    rows = []
+    out = []
     for p in team.people_overviews(root):
-        rows.append((p["name"],) + _state(lock, d, p))
-    return "ok", rows
+        data = p.get("overview")
+        state, detail, inner = _open_one(lock, d, p)
+        sent = data.get("sent") if (isinstance(data, dict)
+                                    and data.get("format") == SHARED_FORMAT) else None
+        out.append({"name": p["name"], "version": p.get("version", ""), "state": state,
+                    "detail": detail, "private": inner,
+                    "sent": sent if isinstance(sent, list) else None,
+                    "updated": data.get("updated", "") if isinstance(data, dict) else ""})
+    return "ok", out
 
 
-def _state(lock, d, p):
+def check(root, name, password):
+    """open_all() as (person, state, detail) rows (v0.23.5's check)."""
+    state, people = open_all(root, name, password)
+    if state != "ok":
+        return state, None
+    return "ok", [(p["name"], p["state"], p["detail"]) for p in people]
+
+
+def _open_one(lock, d, p):
+    """(state, detail, opened shared chapters or None) for one person."""
     data = p.get("overview")
     if not isinstance(data, dict) or data.get("format") != SHARED_FORMAT:
         if version_tuple(p.get("version")) < FIRST_VERSION:
-            return "old version", p.get("version") or "?"
-        return "not yet", ""
+            return "old version", p.get("version") or "?", None
+        return "not yet", "", None
     if not data.get("shares"):
-        return "nothing", ""
+        return "nothing", "", None
     box = data.get("private")
     if not isinstance(box, dict):
-        return "not yet", data.get("updated", "")
+        return "not yet", "", None
     try:
         inner = open_data(lock, d, box)
     except ValueError as e:
-        return ("not yet" if str(e) == "another padlock" else "damaged"), data.get("updated", "")
+        return ("not yet" if str(e) == "another padlock" else "damaged"), "", None
     chapters = inner.get("chapters") if isinstance(inner, dict) else None
-    return "ready", len(chapters) if isinstance(chapters, list) else 0
+    if not isinstance(chapters, list):
+        return "damaged", "", None
+    return "ready", len(chapters), inner
 
 
 def team_view(root):

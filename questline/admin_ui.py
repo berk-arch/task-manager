@@ -1,9 +1,14 @@
-"""The admin password windows (v0.23.5): set it up, check it (Team report...), change it.
+"""The admin password windows (v0.23.5): set it up, change it, and Team report... (v0.23.6:
+the password, then one Excel file for the whole team).
 
 Not modal. The password is only held while the background helper uses it; it is never saved
 (see teamlock.py). The wiring is in window_admin.py."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton
+import os
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QFileDialog, QMessageBox)
 
 from . import parts
 from .teamlock import MIN_PASSWORD
@@ -16,10 +21,11 @@ TEXT = {
               "characters). It is never saved, and it can't be shown again if you forget it."
               % MIN_PASSWORD,
               ["Password", "Password again"], "Set password"),
-    "check": ("Team report",
-              "Type the admin password. This version checks that everyone's shared file can "
-              "be opened; the Excel team report itself comes in the next version (v0.23.6).",
-              ["Password"], "Check"),
+    "report": ("Team report",
+               "Type the admin password. Questline opens everyone's shared file and saves one "
+               "Excel file for your supervisor: the open quests each person shares and the "
+               "quests sent between colleagues.",
+               ["Password"], "Make report"),
     "change": ("Change the admin password",
                "The shared files stay readable: only the password that opens them changes.",
                ["Old password", "New password", "New password again"], "Change"),
@@ -58,11 +64,39 @@ class AdminWindow(QDialog):
             box.returnPressed.connect(lambda: self.btn_ok.click())
             v.addWidget(box)
             self.fields.append(box)
+        self.path = None
+        if mode == "report":                # v0.23.6: where the file goes, and opening it
+            # hooks the tests replace (the real ones open modal Windows dialogs)
+            self.pick_folder_fn = lambda start: QFileDialog.getExistingDirectory(
+                self, "Folder for the team report", start)
+            self.confirm_fn = lambda path: QMessageBox.question(
+                self, "Replace the file?",
+                "“%s” is already in this folder.\n\nReplace it with the new team report?"
+                % os.path.basename(path)) == QMessageBox.StandardButton.Yes
+            f = QHBoxLayout()
+            self.folder_label = QLabel("")
+            self.folder_label.setObjectName("muted")
+            self.folder_label.setWordWrap(True)
+            self.folder_label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+            f.addWidget(self.folder_label, 1)
+            self.btn_folder = QPushButton("Change folder…")
+            f.addWidget(self.btn_folder)
+            v.addLayout(f)
         self.info = QLabel("")
         self.info.setWordWrap(True)
         self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.info)
         b = QHBoxLayout()
+        if mode == "report":
+            self.btn_open_file = QPushButton("Open the file")
+            self.btn_open_file.clicked.connect(lambda: self.open_url(self.path))
+            self.btn_open_folder = QPushButton("Open the folder")
+            self.btn_open_folder.clicked.connect(
+                lambda: self.open_url(os.path.dirname(self.path or "")))
+            b.addWidget(self.btn_open_file)
+            b.addWidget(self.btn_open_folder)
+            self.show_done(False)
         b.addStretch(1)
         self.btn_close = QPushButton("Close")
         self.btn_close.clicked.connect(self.close)
@@ -80,6 +114,25 @@ class AdminWindow(QDialog):
         h = self.layout().heightForWidth(WIDTH)
         self.setMinimumHeight(h)
         self.resize(WIDTH, h)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fit()                  # again once shown: the style has set the real font sizes
+
+    def set_folder(self, folder, name):
+        """Report mode: the folder (shared with Ctrl+E) and the file name."""
+        self.folder = folder
+        self.folder_label.setText("Saved in %s as “%s”" % (folder, name))
+        self.fit()
+
+    def show_done(self, on):
+        self.btn_open_file.setVisible(on)
+        self.btn_open_folder.setVisible(on)
+
+    @staticmethod
+    def open_url(path):
+        if path:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     def values(self):
         return [f.text() for f in self.fields]
@@ -129,12 +182,18 @@ WORDS = {"nothing": "shares nothing", "old version": "older Questline (%s): upda
          "damaged": "file damaged; it is written again within 10 minutes"}
 
 
-def check_text(rows):
-    """The admin check's answer in plain words."""
+def check_text(rows, saved=""):
+    """The answer in plain words. rows: (person, state, detail); saved: the file's name."""
     ready = ["%s (%d chapter%s)" % (n, d, "" if d == 1 else "s")
              for n, st, d in rows if st == "ready"]
-    lines = ["Password OK."]
-    lines.append("Ready for the team report: " + (", ".join(ready) if ready else "nobody yet") + ".")
+    if saved:
+        lines = ["Saved: %s" % saved,
+                 "Shared chapters in it: " + (", ".join(ready) if ready else "nobody's yet")
+                 + "."]
+    else:
+        lines = ["Password OK.",
+                 "Ready for the team report: " + (", ".join(ready) if ready else "nobody yet")
+                 + "."]
     for name, st, detail in rows:
         if st != "ready":
             w = WORDS.get(st, st)

@@ -7,6 +7,7 @@ later: clicks never wait for the network.
 - One job at a time. While a job is still running, the regular checks (mailbox, last seen) are
   simply skipped, so a dead folder never piles up work.
 - A job that takes longer than TIMEOUT_S counts as "offline"; its late answer is thrown away.
+  (The team report, v0.23.6, gets longer: writing a big Excel file takes time, not the network.)
 - The answer comes back on a short timer that only runs while a job is out.
 Tests set `inline = True` to run jobs at once, without the thread."""
 import queue
@@ -37,8 +38,9 @@ class TeamLink(QObject):
     def busy(self):
         return self._out is not None or self._late is not None
 
-    def run(self, fn, args, done):
+    def run(self, fn, args, done, timeout=TIMEOUT_S):
         """Run fn(*args) in the background; later done(ok, value) runs in the window.
+        timeout: seconds before it counts as "not answering" (TIMEOUT_S unless said).
         ok False: value is the reason (the folder could not be reached, or it timed out).
         Returns False (and runs nothing) while another job is still out."""
         if self.busy():
@@ -48,7 +50,7 @@ class TeamLink(QObject):
             done(ok, value)
             return True
         self._n += 1
-        self._out = (self._n, self.clock(), done)
+        self._out = (self._n, self.clock(), done, timeout)
         self._jobs.put((self._n, fn, args))
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._work, name="questline-team", daemon=True)
@@ -77,8 +79,8 @@ class TeamLink(QObject):
                 done = self._out[2]
                 self._out = None
                 done(ok, value)
-        if self._out is not None and self.clock() - self._out[1] > TIMEOUT_S:
-            n, _t, done = self._out
+        if self._out is not None and self.clock() - self._out[1] > self._out[3]:
+            n, _t, done, _limit = self._out
             self._out, self._late = None, n     # still running: no new job until it ends
             done(False, "The team folder is not answering.")
         if not self.busy():

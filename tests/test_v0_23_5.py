@@ -99,8 +99,12 @@ class AdminCase(TwoCase):
         return dlg
 
     def admin_check(self, pw="secret1"):
+        """Team report... with the password (v0.23.6: it saves the Excel file)."""
         dlg = self.w.admin_open()
-        self.assertEqual(dlg.mode, "check")
+        self.assertEqual(dlg.mode, "report")
+        out = os.path.join(self.dir2, "reports")
+        os.makedirs(out, exist_ok=True)
+        dlg.folder = out
         dlg.fields[0].setText(pw)
         dlg.btn_ok.click()
         pump()
@@ -238,8 +242,8 @@ class TestAdminWindows(AdminCase):
         dlg.btn_ok.click()
         pump()
         text = dlg.info.text()
-        self.assertIn("Password OK.", text)
-        self.assertIn("Ready for the team report: Ahmet (1 chapter).", text)
+        self.assertIn("Saved: Team report", text)                     # v0.23.6
+        self.assertIn("Shared chapters in it: Ahmet (1 chapter).", text)
         self.assertIn("Berk: shares nothing.", text)
 
     def test_change_password(self):
@@ -256,7 +260,7 @@ class TestAdminWindows(AdminCase):
         pump()
         self.assertIn("Password changed", dlg.info.text())
         self.assertEqual(self.admin_check("secret1").info.text(), "Wrong password.")
-        self.assertIn("Password OK.", self.admin_check("better-one").info.text())
+        self.assertIn("Saved:", self.admin_check("better-one").info.text())
 
     def test_old_versions_are_marked_for_the_admin(self):
         self.become_admin()
@@ -289,8 +293,11 @@ class TestAdminWindows(AdminCase):
         old = app.styleSheet()
         app.setStyleSheet(QSS)                      # the real look: its fonts set the height
         try:
-            for mode in ("setup", "check", "change"):
+            for mode in ("setup", "report", "change"):
                 dlg = AdminWindow(mode)
+                if mode == "report":                # a long folder path wraps (v0.23.6)
+                    dlg.set_folder("C:\\Users\\someone\\AppData\\Local\\Temp\\a long "
+                                   "folder name\\reports", "Team report 2026-12-12.xlsx")
                 dlg.show()
                 pump()
                 need = dlg.layout().heightForWidth(dlg.width())

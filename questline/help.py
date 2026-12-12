@@ -89,8 +89,11 @@ SHORTCUTS = [
                          "from them, read-only (sent quests are never locked). Updated about "
                          "every 10 minutes"),
         ("Team report...", "Only the admin: the first one to press it sets the admin password; "
-                           "on everyone else's PC it is greyed out. It asks for the password "
-                           "every time.  Change password... (admin only) needs the old one"),
+                           "on everyone else's PC it is greyed out. Then, with the password "
+                           "every time, it saves one Excel file for the supervisor: "
+                           "“Team report YYYY-MM-DD.xlsx” in the Ctrl+E folder, with everyone's "
+                           "shared open quests and the quests sent between colleagues (each "
+                           "once).  Change password... (admin only) needs the old one"),
         ("Team: offline", "Shown at the bottom right when the folder can't be reached. "
                           "Questline keeps working as before and tries again by itself"),
         ("Send to...", "Right-click a quest (or several) > Send to > a name. A copy goes to "

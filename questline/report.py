@@ -263,45 +263,46 @@ def day_numbers(ws, r, days, today, F, fill, bottom):
     return r
 
 
-def write_xlsx(path, data, name=""):
-    """Write the report to `path` (replacing it). Raises ImportError without openpyxl and
-    OSError if it can't be written (folder missing, file open in Excel, ...)."""
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, Protection
-    from openpyxl.formatting.rule import DataBarRule
-    from openpyxl.worksheet.datavalidation import DataValidation
-    from openpyxl.worksheet.page import PageMargins
-    from openpyxl.utils import get_column_letter
+class Kit:
+    """The look shared by the Excel reports (v0.23.5: also the team report): fonts, fills,
+    the header row, page set-up, the title row and the sheet lock. Needs openpyxl."""
 
-    today = data["today"]
-    stamp = "%s  ·  %s" % (name, long_date(today)) if name else long_date(today)
-    thin = Side(style="thin", color=LINE)
-    bottom = Border(bottom=thin)
-    unlocked = Protection(locked=False)
+    def __init__(self, name, today):
+        from openpyxl.styles import Border, Side, Protection
+        self.stamp = "%s  ·  %s" % (name, long_date(today)) if name else long_date(today)
+        self.bottom = Border(bottom=Side(style="thin", color=LINE))
+        self.unlocked = Protection(locked=False)
 
+    @staticmethod
     def F(**kw):
+        from openpyxl.styles import Font
         kw.setdefault("name", "Calibri")
         kw.setdefault("size", 11)
         return Font(**kw)
 
+    @staticmethod
     def fill(c):
+        from openpyxl.styles import PatternFill
         return PatternFill("solid", fgColor=c)
 
-    def head(ws, row, titles, bg=HEAD_BG, centre=(), mine=()):
+    def head(self, ws, row, titles, bg=HEAD_BG, centre=(), mine=()):
+        from openpyxl.styles import Alignment
+        from openpyxl.utils import get_column_letter
         for i, (text, width) in enumerate(titles):
             c = ws.cell(row=row, column=i + 1, value=text)
-            c.font = F(bold=True, color=HEAD_FG)
-            c.fill = fill(YOU_HEAD if i in mine else bg)
+            c.font = self.F(bold=True, color=HEAD_FG)
+            c.fill = self.fill(YOU_HEAD if i in mine else bg)
             c.alignment = Alignment(vertical="center", wrap_text=True,
                                     horizontal="center" if i in centre else "left")
             ws.column_dimensions[get_column_letter(i + 1)].width = width
         ws.row_dimensions[row].height = 30
 
-    def page(ws, title, landscape=True, title_rows=None):
+    def page(self, ws, title, landscape=True, title_rows=None):
+        from openpyxl.worksheet.page import PageMargins
         ws.sheet_view.showGridLines = False
         ws.oddHeader.left.text = title.replace("&", "&&")
         ws.oddHeader.left.size = 9
-        ws.oddHeader.right.text = stamp.replace("&", "&&")
+        ws.oddHeader.right.text = self.stamp.replace("&", "&&")
         ws.oddHeader.right.size = 9
         ws.oddFooter.center.text = "Page &P of &N"
         ws.oddFooter.center.size = 9
@@ -315,19 +316,88 @@ def write_xlsx(path, data, name=""):
         if title_rows:
             ws.print_title_rows = title_rows
 
-    def title_row(ws, title, last_col):
-        ws.cell(row=1, column=1, value=title).font = F(size=16, bold=True, color=INK)
-        c = ws.cell(row=1, column=last_col, value=stamp)
-        c.font = F(size=10, color=MUTED)
+    def title_row(self, ws, title, last_col):
+        from openpyxl.styles import Alignment
+        ws.cell(row=1, column=1, value=title).font = self.F(size=16, bold=True, color=INK)
+        c = ws.cell(row=1, column=last_col, value=self.stamp)
+        c.font = self.F(size=10, color=MUTED)
         c.alignment = Alignment(horizontal="right", vertical="center")
         ws.row_dimensions[1].height = 28
 
+    @staticmethod
     def lock(ws, filters=True):
         ws.protection.sheet = True          # no password: only stops accidental changes
         ws.protection.autoFilter = not filters      # False = filtering allowed
         ws.protection.formatColumns = False         # columns can still be widened
         ws.protection.formatRows = False
         ws.protection.sort = True
+
+
+def supervisor_cells(k, ws, H, last, ncols, P, C, centre, wrap, date_col, imp_col, name):
+    """The supervisor's part of an "Open quests" sheet: the yellow priority (column P) and
+    comment (column C) cells on rows H+1..last, then NEW_ROWS empty yellow rows for new
+    quests, with their lists and tips. Returns the last new row."""
+    from openpyxl.styles import Alignment
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.utils import get_column_letter
+    F, fill = k.F, k.fill
+    for r in range(H + 1, last + 1):
+        for col in (P, C):
+            c = ws.cell(row=r, column=col)
+            c.fill = fill(YOU_BG)
+            c.protection = k.unlocked
+            c.alignment = Alignment(vertical="center", wrap_text=col == C,
+                                    horizontal="center" if col == P else "left")
+    sep = last + 1
+    c = ws.cell(row=sep, column=1, value="New quests: type them in the yellow rows below")
+    c.font = F(bold=True, color=YOU_HEAD)
+    ws.row_dimensions[sep].height = 26
+    new_first, new_last = sep + 1, sep + NEW_ROWS
+    for r in range(new_first, new_last + 1):
+        for col in range(1, ncols + 1):
+            c = ws.cell(row=r, column=col)
+            c.fill = fill(YOU_BG)
+            c.protection = k.unlocked
+            c.border = k.bottom
+            c.alignment = Alignment(vertical="center", wrap_text=col in wrap,
+                                    horizontal="center" if col - 1 in centre else "left")
+        ws.cell(row=r, column=date_col).number_format = "ddd dd mmm"
+        ws.row_dimensions[r].height = 24
+    levels = '"%s"' % ",".join(IMPORTANCE)
+    dv = DataValidation(type="list", formula1=levels, allow_blank=True)
+    dv.promptTitle = "Supervisor's priority"
+    who = name or "the sender"
+    dv.prompt = ("Pick Low, Normal, High or Critical from the list (or leave it empty). "
+                 "Please tell %s when you change something." % who)
+    dv.errorTitle = "Priority"
+    dv.error = "Please pick Low, Normal, High or Critical from the list."
+    dv.showInputMessage = dv.showErrorMessage = True
+    ws.add_data_validation(dv)
+    dv.add("%s%d:%s%d" % (get_column_letter(P), H + 1, get_column_letter(P), new_last))
+    imp = get_column_letter(imp_col)
+    dv.add("%s%d:%s%d" % (imp, new_first, imp, new_last))      # Importance of a new quest
+    note = DataValidation(allow_blank=True)
+    note.promptTitle = "Supervisor's comments"
+    note.prompt = ("Type a comment for this quest. It is only in this file, so please "
+                   "tell %s when you add one." % who)
+    note.showInputMessage = True
+    ws.add_data_validation(note)
+    note.add("%s%d:%s%d" % (get_column_letter(C), H + 1, get_column_letter(C), new_last))
+    return new_last
+
+
+def write_xlsx(path, data, name=""):
+    """Write the report to `path` (replacing it). Raises ImportError without openpyxl and
+    OSError if it can't be written (folder missing, file open in Excel, ...)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment
+    from openpyxl.formatting.rule import DataBarRule
+    from openpyxl.utils import get_column_letter
+
+    today = data["today"]
+    k = Kit(name, today)
+    F, fill, head, page, title_row, lock = k.F, k.fill, k.head, k.page, k.title_row, k.lock
+    bottom = k.bottom
 
     wb = Workbook()
 
@@ -472,49 +542,9 @@ def write_xlsx(path, data, name=""):
             c.hyperlink = q["jira_url"]
             c.font = F(color=BLUE_FG, underline="single", bold=True)
         ws.row_dimensions[r].height = 30
-    # the supervisor's cells, and empty rows for new quests
     last = H + len(rows)
-    for r in range(H + 1, last + 1):
-        for col in (P, C):
-            c = ws.cell(row=r, column=col)
-            c.fill = fill(YOU_BG)
-            c.protection = unlocked
-            c.alignment = Alignment(vertical="center", wrap_text=col == C,
-                                    horizontal="center" if col == P else "left")
-    sep = last + 1
-    c = ws.cell(row=sep, column=1, value="New quests: type them in the yellow rows below")
-    c.font = F(bold=True, color=YOU_HEAD)
-    ws.row_dimensions[sep].height = 26
-    new_first, new_last = sep + 1, sep + NEW_ROWS
-    for r in range(new_first, new_last + 1):
-        for col in range(1, len(cols) + 1):
-            c = ws.cell(row=r, column=col)
-            c.fill = fill(YOU_BG)
-            c.protection = unlocked
-            c.border = bottom
-            c.alignment = Alignment(vertical="center", wrap_text=col in (2, 8, C),
-                                    horizontal="center" if col - 1 in centre else "left")
-        ws.cell(row=r, column=6).number_format = "ddd dd mmm"
-        ws.row_dimensions[r].height = 24
-    levels = '"%s"' % ",".join(IMPORTANCE)
-    dv = DataValidation(type="list", formula1=levels, allow_blank=True)
-    dv.promptTitle = "Supervisor's priority"
-    who = name or "the sender"
-    dv.prompt = ("Pick Low, Normal, High or Critical from the list (or leave it empty). "
-                 "Please tell %s when you change something." % who)
-    dv.errorTitle = "Priority"
-    dv.error = "Please pick Low, Normal, High or Critical from the list."
-    dv.showInputMessage = dv.showErrorMessage = True
-    ws.add_data_validation(dv)
-    dv.add("%s%d:%s%d" % (get_column_letter(P), H + 1, get_column_letter(P), new_last))
-    dv.add("D%d:D%d" % (new_first, new_last))          # Importance of a new quest
-    note = DataValidation(allow_blank=True)
-    note.promptTitle = "Supervisor's comments"
-    note.prompt = ("Type a comment for this quest. It is only in this file, so please "
-                   "tell %s when you add one." % who)
-    note.showInputMessage = True
-    ws.add_data_validation(note)
-    note.add("%s%d:%s%d" % (get_column_letter(C), H + 1, get_column_letter(C), new_last))
+    supervisor_cells(k, ws, H, last, len(cols), P, C, centre, wrap=(2, 8, C), date_col=6,
+                     imp_col=4, name=name)
     ws.freeze_panes = "C%d" % (H + 1)
     ws.auto_filter.ref = "A%d:%s%d" % (H, get_column_letter(len(cols)), max(last, H + 1))
     lock(ws)

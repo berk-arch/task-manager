@@ -61,6 +61,8 @@ prefers plain language: explain what changed and why, without jargon.
   - `overview.py` + `overview_ui.py`: the team overview (v0.23.4): Share... and Their quests.
   - `teamlock.py` + `admin_ui.py`: the admin password and the locked shared files (v0.23.5),
     standard library only. The password is never saved; sent quests stay unlocked.
+  - `teamreport.py`: the admin's team Excel report (v0.23.6); the Excel look shared with the
+    Ctrl+E report is `report.Kit` and `report.supervisor_cells`.
   - `team.py` + `team_ui.py` + `team_link.py`: the shared team folder (v0.23). **Every access to
     the team folder goes through `TeamLink.run` (background thread, 10 s time limit)**, never
     directly from the window: a slow network folder must never make a click wait.

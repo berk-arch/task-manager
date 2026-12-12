@@ -189,7 +189,7 @@ brackets only, so older notes still make sense.
 | **v0.23.4** | Team: team overview | High | Done, pushed 2026-12-12 |
 | **v0.23.5** | Team: admin password, encrypted shared files, Ctrl+E uses the Share... chapters | High | Done, pushed 2026-12-12 |
 | **v0.23.5.1** | Fix: the admin password windows cut off their explanation | High | Done, pushed 2026-12-12 |
-| v0.23.6 | Team: one combined team Excel report (admin password) | High | Planned 2026-12-12 |
+| **v0.23.6** | Team: one combined team Excel report (admin password) | High | Built 2026-12-12, not pushed |
 | v0.23.7 | Team: send back / ask for help, with a note | High | Chosen 2026-12-11 |
 | v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
 | v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
@@ -1758,6 +1758,36 @@ reads those files and writes **one new Excel file**. The juniors export or send 
 5. **Speed:** the team folder is read and the file written by the background helper (10 s
    limit), so a slow network never freezes the window. A chapter with over 100 open quests shows
    the first 100 and "... and N more".
+
+**What was built (2026-12-12):** all five, as planned. Details:
+- **Team report...** (admin): the password, then **Make report**. The window shows where the
+  file goes ("Saved in ... as Team report 2026-12-12.xlsx") with **Change folder…** (that is also
+  the Ctrl+E folder). Afterwards: "Saved: ..., Shared chapters in it: Berk (1 chapter), Ahmet
+  (2 chapters)", anyone who couldn't be read with the reason, and **Open the file** / **Open the
+  folder**. Wrong password, a missing folder, the file open in Excel, and openpyxl missing each
+  get a plain message; the same day's file asks before it is replaced.
+- **Summary sheet:** four boxes (people sharing "2 of 4", open, overdue, waiting) and "By
+  person": Shared ("2 chapters", "Shares nothing", "Can't be read yet", "Old version (0.23.4)"),
+  Open, Overdue, Waiting, Locked, Updated. The "How to use" box and "Please tell Berk" as in
+  Ctrl+E.
+- **Open quests sheet:** the admin first, then the others by name; most urgent first; "... and
+  N more" rows last for that person (not for her to fill in). Each sent quest once, under the
+  one who has it ("From Berk"); under the sender ("With Ayşe") only when the receiver's file
+  doesn't show it (an older Questline). Checked in LibreOffice here; **to confirm in real
+  Excel at work.**
+- **Speed:** opening everyone's file is fast (0.3 s for 6 people); writing the Excel file takes
+  about 1 ms per quest row (a normal team: well under a second; 4,000 rows: 4 s on this PC). So
+  the team report job alone gets a **60 s** limit instead of 10 s, so a big team on a slow PC
+  isn't mistaken for "offline". Nothing runs on clicks; size check unchanged (one change
+  274 ms, OK).
+- **Also fixed:** the report window cut off its text before the dark style set the final font
+  sizes; all admin windows now re-measure themselves when they appear (a test checks it with
+  a long folder path).
+- The Excel look is now shared by both reports (`report.Kit`, `report.supervisor_cells`); the
+  Ctrl+E file was compared before and after and is identical.
+- New: `teamreport.py`; 15 new tests in `tests/test_v0_23_6.py` (487 in total).
+- **To check on the work PC:** with a junior sharing a chapter, Team report... makes the file;
+  open it in Excel: both sheets, the yellow columns work, the rest is locked.
 
 ## v0.23.7: Send back / ask for help (idea 6)
 
