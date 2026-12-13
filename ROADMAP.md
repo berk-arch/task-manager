@@ -193,6 +193,7 @@ brackets only, so older notes still make sense.
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
+| **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Built 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
@@ -2025,6 +2026,21 @@ the team report) without real colleagues and without touching your own quests.
 branch `demo-team` (tools/make_demo_team.py, tools/demo_team_open.py, tests/test_v0_23_10.py),
 which is never pushed. `main` goes on from v0.23.9, so the next version is v0.24. To use the
 demo: `git switch demo-team`, then `python tools\make_demo_team.py`; back with `git switch main`.
+
+## v0.23.9.1: Fix - the Team report... button did nothing (found 2026-12-14)
+
+Found while trying the demo team. Clicking **Team report...** in the Team window (Ctrl+T) did
+nothing: no window, no message. Qt passes the button's on/off state (False) to the function
+it calls, and the function took that False as the kind of window to open, then stopped with
+an error that nobody saw. So the admin password could not be set up from the button either,
+and no team report could be made (since v0.23.5). The tests had called the function directly,
+never clicked the button.
+
+- The fix: the button calls the function without passing anything along (one line in
+  `window_team.py`). No other button in the program had the same problem (all checked).
+- 2 new tests in `tests/test_v0_23_9_1.py` click the real buttons: Team report... before an
+  admin exists (password setup), and as the admin (the report, and Change password...).
+  They fail without the fix. 537 tests in total.
 
 ## v0.24: Progress page - requested 2026-12-12
 

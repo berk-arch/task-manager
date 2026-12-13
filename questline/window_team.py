@@ -295,7 +295,8 @@ class TeamMixin:
             w.btn_refresh.clicked.connect(self.team_refresh_people)
             w.btn_share.clicked.connect(self.team_open_share)
             w.btn_look.clicked.connect(lambda: self.team_open_overview())
-            w.btn_report.clicked.connect(self.admin_open)          # v0.23.5
+            w.btn_report.clicked.connect(lambda: self.admin_open())    # v0.23.5 (v0.23.9.1: no
+                                                        # "checked" passed in as the mode)
             w.btn_password.clicked.connect(lambda: self.admin_open("change"))
             w.list.itemDoubleClicked.connect(lambda *_: self.team_open_overview())
             w.btn_message.clicked.connect(lambda: self.team_broadcast())  # v0.23.8
