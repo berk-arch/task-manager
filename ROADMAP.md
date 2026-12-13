@@ -193,7 +193,7 @@ brackets only, so older notes still make sense.
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
-| v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
+| v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Plan confirmed 2026-12-13 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2004,7 +2004,7 @@ you to decide".
 **Why:** so you can try the team on one PC (sending, answering, Share..., the admin password,
 the team report) without real colleagues and without touching your own quests.
 
-**Proposal (to confirm with you before building):**
+**Plan (confirmed by the owner 2026-12-13):**
 - **A separate demo folder** (`demo_team\`, never committed, like `demo\`). Your own
   quests.json, settings.json and day log are never read or changed.
 - **Fake people**, each with their own Questline data in their own folder: you plus 3-4
