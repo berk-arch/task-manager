@@ -195,11 +195,13 @@ brackets only, so older notes still make sense.
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Built 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
-| v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
-| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
-| v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
-| v0.26 | Milestones and a milestone timeline (format v10) | Medium | Planned |
-| v0.27 | Notes area linked to quests and tasks | High | Design talk first |
+| v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Requested 2026-12-14, plan below |
+| v0.24 | Select several quests by holding the right mouse button and moving over them | High | Requested 2026-12-14, plan below (next update) |
+| v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
+| v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
+| v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
+| v0.27 | Milestones and a milestone timeline (format v10) | Medium | Planned |
+| v0.28 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
@@ -2024,7 +2026,7 @@ the team report) without real colleagues and without touching your own quests.
 
 **Built 2026-12-13 and kept on this PC only (the owner's choice):** it lives on the local git
 branch `demo-team` (tools/make_demo_team.py, tools/demo_team_open.py, tests/test_v0_23_10.py),
-which is never pushed. `main` goes on from v0.23.9, so the next version is v0.24. To use the
+which is never pushed. `main` goes on from v0.23.9. To use the
 demo: `git switch demo-team`, then `python tools\make_demo_team.py`; back with `git switch main`.
 
 ## v0.23.9.1: Fix - the Team report... button did nothing (found 2026-12-14)
@@ -2042,7 +2044,63 @@ never clicked the button.
   admin exists (password setup), and as the admin (the report, and Change password...).
   They fail without the fix. 537 tests in total.
 
-## v0.24: Progress page - requested 2026-12-12
+## v0.23.11: Smaller, quicker tests - requested 2026-12-14 (small update)
+
+The owner: "lets make our tests more compact. They became really much." The tests have grown
+to 34 files, about 8,950 lines and about 537 tests, and a full run takes about 3 minutes.
+Every time Claude reads or runs them it costs tokens. The program itself doesn't change.
+
+**Proposal (to confirm before building):**
+1. **One shared start for every test file.** Each file repeats about 20 lines (Qt offscreen,
+   fonts, paths, the QApplication, no_block). Move them into one `tests/base.py`; each file
+   then starts with one import line. About 600-700 lines less, nothing lost.
+2. **Drop repeats.** Many early phase tests check the same thing as later, fuller tests, or
+   only check the exact wording of a label. Remove those; merge small tests that build the
+   same window to check one thing each. **Never dropped:** a test that guards a bug that was
+   fixed (v0.23.9, v0.23.9.1 and every "Fix:" version), and the data / migration tests.
+3. **Quicker.** Tests that only read a window share one window per file instead of building a
+   new one for each test, where that is safe. Stray print-outs in the test output go.
+4. **A quiet runner**, `python tests/run.py`: prints only failures and one summary line
+   (less to read after each run). `--only v0_24` runs just one version's tests while building;
+   the full run stays before every commit.
+5. **A rule for the future** in CLAUDE.md: one test per behaviour, no tests of label wording,
+   new tests reuse `tests/base.py`.
+
+**Aim:** about a third fewer lines (to about 6,000) and the full run under 2 minutes, with
+every behaviour still checked. Measured before and after, and reported.
+
+## v0.24: Select several quests by holding the right mouse button - requested 2026-12-14 (next update)
+
+The owner: "I want to be able to select multiple quests by simply holding the right click and
+hovering around."
+
+**Today:** Ctrl+click adds one quest, Ctrl+drag on empty map draws a box, Ctrl+A selects the
+whole chapter. A right-click opens the menu; a plain left drag moves the map.
+
+**Proposal (to confirm before building):**
+- **Hold the right mouse button and move:** every quest card the pointer passes over is
+  selected, and lights up at once, so you can see what you have. A thin line follows the
+  pointer while you hold, so it is clear you are selecting, not opening a menu.
+- **A short right-click still opens the menu**, as now. Only a hold that moves more than a few
+  pixels selects instead, so the menu never opens by itself after a sweep.
+- **Starting a sweep replaces the old selection**; with **Ctrl** held it adds to it.
+  Passing over a card again doesn't unselect it.
+- **When you let go:** the quests stay selected and the panel shows the "several quests"
+  tools (Deadline..., Complete all, Delete these quests). A right-click on any of them opens the menu
+  for all of them, as now.
+  - **To decide with the owner:** should letting go open that menu right away
+    (sweep, then pick an action in one move)? Proposed: no, it only selects.
+- **Esc** while holding cancels the sweep (the old selection comes back).
+- Works on the map in any chapter; side quests and locked quests too. Not in the calendar
+  view, the mini window or the Inbox list.
+- **F1 help** gets a line; the trail line gets a name on the F1 "Parts" page.
+- **Cost:** nothing is saved and no data changes, so saving, undo and the size limits are not
+  touched. Each mouse move checks only the card under the pointer: no slower with 2,000
+  quests.
+- Tests in `tests/test_v0_24.py` (they send fake mouse events: press, move over cards,
+  release, a short click still opening the menu, Ctrl adding, Esc).
+
+## v0.25: Progress page - requested 2026-12-12
 
 A page to keep an eye on your own progress over time, with charts. The owner's example: a dark
 card "Task Chart" with **Daily / Weekly / Monthly / Yearly** tabs, **‹ ›** arrows to go back and
@@ -2051,7 +2109,7 @@ forth, a line "Top: 0 Tasks  Average: 0 Tasks", and bars over the days (28 Nov .
 **Opening it:** **Ctrl+P** (P for Progress; free), right-click empty map > **Progress...**,
 and the tray menu. Its own window, not modal, so the top bar gets no new button.
 
-**What it shows in v0.24**
+**What it shows in v0.25**
 1. **Quests closed** (the example): bars per day / week / month / year. Top and Average on top;
    today's bar in amber. Hover a bar: the date and the number.
 2. **Productivity** per day: the end-of-day answer (Very slow ... Very productive) as a line
@@ -2074,7 +2132,7 @@ pass over the quests and one read of the day log. A year of logs is a few hundre
 Nothing is added to saving, undo or the map. Drawn by hand like the calendar (no new library;
 PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look and stays light).
 
-## v0.24.1: Progress page - more tracks (owner: "add other useful track options too")
+## v0.25.1: Progress page - more tracks (owner: "add other useful track options too")
 
 Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
 4. **Focus hits:** how much of the morning focus list got done each day (e.g. "3 of 4", as %).
@@ -2093,7 +2151,7 @@ Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
   extra line written every day; not wanted.
 - **Later idea:** put these numbers in the Excel report (Ctrl+E) as one more sheet.
 
-## v0.25: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
+## v0.26: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
 
 A light version of the whole program (map, cards, panels, mini window,
 pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
@@ -2101,7 +2159,7 @@ Windows"). Today's colours live mostly in `theme.py`, but some are written strai
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
 
-## v0.26: Milestones and a milestone timeline
+## v0.27: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
@@ -2120,7 +2178,7 @@ come from one place. The Excel report keeps its own (light) look.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## v0.27: Notes area - requested 2026-12-06, design talk first
+## v0.28: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
