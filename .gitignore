@@ -21,3 +21,6 @@ desktop.ini
 
 # Day log (Phase 12) - personal
 questline_log.txt
+
+# Demo team (v0.23.10, kept on the local branch demo-team) - never committed
+demo_team/

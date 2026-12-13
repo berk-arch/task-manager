@@ -193,7 +193,7 @@ brackets only, so older notes still make sense.
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
-| v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Plan confirmed 2026-12-13 |
+| v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2020,6 +2020,11 @@ the team report) without real colleagues and without touching your own quests.
   demo, and makes it again from scratch whenever you want a fresh start.
 - **A short read-me** in the demo folder: who is who, the demo password, and things to try.
 - Nothing in the program changes for it; it is made only from the outside.
+
+**Built 2026-12-13 and kept on this PC only (the owner's choice):** it lives on the local git
+branch `demo-team` (tools/make_demo_team.py, tools/demo_team_open.py, tests/test_v0_23_10.py),
+which is never pushed. `main` goes on from v0.23.9, so the next version is v0.24. To use the
+demo: `git switch demo-team`, then `python tools\make_demo_team.py`; back with `git switch main`.
 
 ## v0.24: Progress page - requested 2026-12-12
 

@@ -22,6 +22,8 @@ prefers plain language: explain what changed and why, without jargon.
   - **Never commit personal data:** `quests.json*`, `settings.json`, `questline_log.txt`,
     `archive/*.json`. They are git-ignored; keep it that way.
   - `demo/` stays uncommitted.
+  - The local branch `demo-team` (v0.23.10, the demo team) is **never pushed**; `demo_team/` is
+    git-ignored. Push only `main` and the version tag.
   - Commit messages end with the Co-Authored-By line from the session's attribution note.
   - **Push only when the owner says so**, with a version tag (`git tag -a vX.Y`). Push in a
     visible terminal tab, because Git Credential Manager may need a browser sign-in. Then
