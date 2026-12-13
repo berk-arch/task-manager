@@ -10,7 +10,7 @@ TaskList   - the quest's tasks, each painted as its own rounded box. Open tasks 
              and the window updates the quest (one undo step each) and refills the list.
 """
 import datetime
-from PySide6.QtCore import Qt, Signal, QRectF, QSize
+from PySide6.QtCore import Qt, Signal, QRectF, QSize, QPointF
 from PySide6.QtGui import QColor, QPen, QPainter, QFontMetrics, QTextOption
 from PySide6.QtWidgets import (QPlainTextEdit, QListWidget, QListWidgetItem, QStyledItemDelegate,
                                QListView,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QPlainTextEdit, QListWidget, QListWidgetItem, QSt
 
 from .store import DAY_ABBR, MONTH_ABBR
 from .theme import TEXT, MUTED, BLUE
+from . import motion
 
 TITLE_MAX_LINES = 3
 
@@ -27,6 +28,7 @@ TASK_HOVER_BORDER = "#5a76a6"
 CHECK_SIZE = 14
 PAD_X, PAD_Y, GAP = 10, 7, 4                    # inside a box / between boxes
 DONE_ROLE = Qt.ItemDataRole.UserRole + 1
+TICK_MS = 450           # v0.24: a new tick pops in and a line draws across the text
 
 
 class TitleEdit(QPlainTextEdit):
@@ -105,6 +107,12 @@ class TitleEdit(QPlainTextEdit):
             self.editingFinished.emit()
 
 
+def _overshoot(t):
+    """0 -> 1 with a small bounce past 1 near the end (the tick's pop)."""
+    c = 1.70158
+    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+
+
 def _when(stamp):
     try:
         t = datetime.datetime.fromisoformat(stamp)
@@ -157,6 +165,11 @@ class TaskDelegate(QStyledItemDelegate):
         p.setBrush(QColor(fill))
         p.drawRoundedRect(box, 7, 7)
         cb = self.view.check_rect(option.rect)
+        pop = self.view.pops.get(index.row()) if done else None
+        if pop is not None:                     # v0.24: the box pops in, slightly too big first
+            k = 0.55 + 0.45 * _overshoot(pop)
+            c = cb.center()
+            cb = QRectF(c.x() - cb.width() * k / 2, c.y() - cb.height() * k / 2, cb.width() * k, cb.height() * k)
         p.setPen(QPen(QColor(fg if done else MUTED), 1.4))
         p.setBrush(QColor("#2f8a5c") if done else QColor("#141a24"))
         p.drawRoundedRect(cb, 3, 3)
@@ -170,7 +183,22 @@ class TaskDelegate(QStyledItemDelegate):
         p.drawText(self.text_rect(option.rect),
                    int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap),
                    index.data() or "")
+        if pop is not None:
+            self.paint_strike(p, option, index, pop)
         p.restore()
+
+    def paint_strike(self, p, option, index, t):
+        """A line drawn across the text of a task just ticked; it fades away again, so a done
+        task at rest looks as before."""
+        tr = self.text_rect(option.rect)
+        width = min(tr.width(), QFontMetrics(option.font).horizontalAdvance(index.data() or ""))
+        grow = min(1.0, t / 0.6)
+        fade = 1.0 if t < 0.6 else max(0.0, 1.0 - (t - 0.6) / 0.4)
+        c = QColor("#9fe0bd")
+        c.setAlphaF(fade)
+        p.setPen(QPen(c, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        y = tr.center().y() + 0.5
+        p.drawLine(QPointF(tr.left(), y), QPointF(tr.left() + width * grow, y))
 
     # renaming: a plain line editor over the text; the list emits `renamed`
     def createEditor(self, parent, option, index):
@@ -329,6 +357,18 @@ class TaskList(ReorderList):
         self.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setItemDelegate(TaskDelegate(self))
+        self.pops = {}                  # row: 0..1 while its tick pops in (v0.24)
+
+    def pop_tick(self, row):
+        """A task was just ticked: its box pops in and a line draws across (v0.24)."""
+        def step(t):
+            self.pops[row] = t
+            self.viewport().update()
+
+        def done():
+            self.pops.pop(row, None)
+            self.viewport().update()
+        motion.run(TICK_MS, step, done=done, key=("tick", id(self), row), owner=self, ease=motion.linear)
 
     # ---- filling
     def set_tasks(self, tasks, keep_row=None):

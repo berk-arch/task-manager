@@ -16,6 +16,7 @@ from .icons import TrashButton, bell_icon, link_icon
 from .editors import TitleEdit, TaskList
 from .dialogs import ask_deadline
 from . import parts
+from . import motion
 
 
 class PanelMixin:
@@ -271,6 +272,9 @@ class PanelMixin:
         same_quest = self.panel_qid == q["id"]
         self.panel_qid = q["id"]
         self.stack.setCurrentIndex(1)
+        if not same_quest:                  # v0.24: the panel fades in for another quest
+            self.sub_list.pops.clear()
+            motion.fade_widget(self.stack.currentWidget())
         st = self.store.status(q["id"])
         col = STATUS_STYLE[st][1]
         label = STATUS_STYLE[st][2].upper() + ("  ·  SIDE QUEST" if q["kind"] == "side" else "")
@@ -697,6 +701,8 @@ class PanelMixin:
         if q and 0 <= row < len(q["subtasks"]):
             set_task_done(q["subtasks"][row], done)
             self.task_changed(row)
+            if done:
+                self.sub_list.pop_tick(row)     # v0.24: the tick pops in
 
     def on_task_renamed(self, row, text):
         q = self.current_quest()

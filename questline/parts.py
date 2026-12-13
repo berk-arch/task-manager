@@ -18,7 +18,7 @@ PARTS = [
     ("main", "focus_btn", "Focus button", "\U0001F3AF Opens the Morning window."),
     ("main", "end_day_btn", "End day button", "\U0001F319 Opens the End-of-day window."),
     ("main", "mini_btn", "Mini button", "Ctrl+M: shows / hides the Mini window."),
-    ("main", "calm_btn", "Calm button", "Turns the card animations off."),
+    ("main", "calm_btn", "Calm button", "Turns every animation off."),
     ("main", "bell_btn", "Bell button", "Opens the Reminders window; shows how many wait."),
     ("main", "help_btn", "Help button", "F1: this Help window."),
     ("main", "chapter_list", "Chapter list", "Left side. Ctrl+B folds it away."),

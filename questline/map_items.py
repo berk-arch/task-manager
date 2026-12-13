@@ -12,6 +12,7 @@ from .config import NODE_W, NODE_H, HOVER_GROW, PORT_HIT, IMPORTANCE, JIRA_SUFFI
 from .textfit import fit, suffix_x
 from .icons import draw_bell, draw_link
 from .eggs_ui import shine_band
+from . import motion
 from .theme import (SENT, CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
                     DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
 
@@ -22,6 +23,7 @@ PORT_DIR = {"left": QPointF(-1, 0), "right": QPointF(1, 0),       # outward dire
 
 
 # Card layout (card units). Title: up to 3 lines; bottom row: status / category / task count.
+FLASH_S = 0.6           # v0.24: a card just done flashes, one just unlocked pulses once
 SHINE_S = 1.0           # the shimmer lasts 1 second by the clock (fewer frames on a slow PC)
 clock = time.monotonic  # tests replace it
 TITLE_BOX = QRectF(14, 6, NODE_W - 22, 41)      # left of 14 leaves room for the category stripe
@@ -97,6 +99,9 @@ class QuestNode(QGraphicsItem):
         self.hover_port = None      # dot currently under the cursor
         self.shine = 0.0            # easter egg (v0.22): golden shimmer, 1 -> 0 over SHINE_S
         self.shine_from = 0.0       # when it started (clock())
+        self.flash = 0.0            # v0.24: 1 -> 0 over FLASH_S after done / unlocked
+        self.flash_kind = None      # "done" or "open"
+        self.flash_from = 0.0
         self.setAcceptHoverEvents(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable
@@ -305,6 +310,10 @@ class QuestNode(QGraphicsItem):
         if shining:                     # the secret code's shimmer (one second)
             self.shine = max(0.0, 1.0 - (clock() - self.shine_from) / SHINE_S)
             self.update()
+        if self.flash > 0:              # v0.24: just done / just unlocked
+            self.flash = max(0.0, 1.0 - (clock() - self.flash_from) / FLASH_S)
+            self.update()
+            shining = True
         target = 1.0 if self.hover_on else 0.0
         if self.hover_t == target:
             return shining
@@ -455,9 +464,45 @@ class QuestNode(QGraphicsItem):
         self.paint_ports(p, border)
         if self.shine > 0:
             shine_band(p, r, self.shine)
+        if self.flash > 0:
+            self.paint_flash(p, r)
 
     def start_shine(self):
         self.shine, self.shine_from = 1.0, clock()
+
+    def react(self, was):
+        """A redrawn card whose status just changed (v0.24): done flashes, newly available
+        pulses once. Nothing in Calm mode, and nothing for a card that is new on the map."""
+        if was is None or was == self.status or not motion.on() or self.ctl.calm:
+            return
+        if self.status == "done":
+            self.flash_kind = "done"
+        elif was == "locked" and self.status == "available":
+            self.flash_kind = "open"
+        else:
+            return
+        self.flash, self.flash_from = 1.0, clock()
+        self.ctl.wake_anim()
+
+    def paint_flash(self, p, r):
+        """Done: a teal light over the card that fades. Unlocked: an amber ring that grows
+        out from the card and fades."""
+        f = self.flash
+        p.save()
+        if self.flash_kind == "done":
+            c = QColor(TEAL)
+            c.setAlpha(int(110 * f))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(c)
+            p.drawRoundedRect(r, 10, 10)
+        else:
+            g = 14 * (1 - f)
+            c = QColor(AMBER)
+            c.setAlpha(int(220 * f))
+            p.setPen(QPen(c, 3))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r.adjusted(-g, -g, g, g), 10 + g, 10 + g)
+        p.restore()
 
     def paint_cancel_badge(self, p, r):
         """"Cancelled" pill on the top edge, right side (where the deadline badge would be)."""

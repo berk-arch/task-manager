@@ -20,6 +20,7 @@ from .editors import ChapterList
 from .reminders_ui import ReminderWindow
 from .help import show_help
 from . import endday
+from . import motion
 from .parts_ui import name_main_window
 from .window_day import DayMixin
 from .window_layout import LayoutMixin, PANEL_W
@@ -45,7 +46,11 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.resize(1280, 780)
         self.store = Store(data_file)
         self.settings = Settings(os.path.join(os.path.dirname(os.path.abspath(data_file)), SETTINGS_FILE))
-        self.calm = self.settings.get("calm_mode")     # card animations off
+        self.calm = self.settings.get("calm_mode")     # every animation off (v0.24: not just cards)
+        motion.set_calm(self.calm)
+        motion.install()                # buttons and pop-up windows animate (v0.24)
+        self.setStatusBar(motion.SlideBar())    # new messages slide in
+        self._bar_vals = {}             # progress bar values last shown: they glide from there
         self.mini = None
         self.cur = next((c["id"] for c in self.store.user_chapters_in_order() if not c.get("special")), INBOX)
         self.selected = None            # the one selected quest (None when 0 or several)
@@ -309,7 +314,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.btn_calm = QPushButton("Calm")
         self.btn_calm.setCheckable(True)
         self.btn_calm.setChecked(self.calm)
-        self.btn_calm.setToolTip("Calm mode: turn off card animations (smoother on slow PCs)")
+        self.btn_calm.setToolTip("Calm mode: turn off all animations (smoother on slow PCs)")
         self.btn_calm.toggled.connect(self.set_calm)
         self.btn_bell = QPushButton("")
         self.btn_bell.setObjectName("bell")
@@ -455,7 +460,9 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.refresh_scene()
         self.refresh_panel()
         done, total = self.store.overall_progress()
-        self.overall_bar.setValue(int(100 * done / total) if total else 0)
+        val = int(100 * done / total) if total else 0
+        motion.glide_bar(self.overall_bar, self._bar_vals.get("overall"), val)
+        self._bar_vals["overall"] = val
         self.overall_label.setText("Overall %d%%" % (100 * done / total if total else 0))
         ch = self.store.chapter(self.cur)
         self.chapter_label.setText("Chapter: " + (ch["name"] if ch else ""))
@@ -532,8 +539,9 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
             t.start(16)
 
     def set_calm(self, on):
-        """Calm mode: no breathing outlines, hover switches at once. For slow PCs."""
+        """Calm mode: no animations at all (cards, buttons, windows, bars, zoom). For slow PCs."""
         self.calm = bool(on)
+        motion.set_calm(self.calm)
         self.settings.set("calm_mode", self.calm)
         self.settings.save()
         if self.btn_calm.isChecked() != self.calm:
@@ -541,5 +549,5 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         for n in self.nodes.values():
             n.update()
         self.wake_anim()
-        self.statusBar().showMessage("Calm mode on: card animations are off." if self.calm
+        self.statusBar().showMessage("Calm mode on: animations are off." if self.calm
                                      else "Calm mode off.", 3000)

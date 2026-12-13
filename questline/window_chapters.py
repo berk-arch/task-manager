@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QListWidgetItem, QP
 from .config import INBOX
 from .theme import RED
 from .templates import TEMPLATES
+from . import motion
 
 
 class ChapterMixin:
@@ -32,7 +33,9 @@ class ChapterMixin:
             name.setStyleSheet("font-weight:600;background:transparent;")
             bar = QProgressBar()
             bar.setTextVisible(False)
-            bar.setValue(int(100 * done / total) if total else 0)
+            val = int(100 * done / total) if total else 0
+            motion.glide_bar(bar, self._bar_vals.get(c["id"]), val)     # fills smoothly (v0.24)
+            self._bar_vals[c["id"]] = val
             if c["id"] == INBOX:
                 text = "%d waiting" % (total - done)
             else:

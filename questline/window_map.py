@@ -5,7 +5,7 @@ Part of MainWindow (see window.py); split out of window.py in Phase 15."""
 import math
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QPen, QCursor, QGuiApplication
+from PySide6.QtGui import QColor, QPen, QCursor, QGuiApplication, QTransform
 from PySide6.QtWidgets import (QMessageBox, QGraphicsSimpleTextItem, QGraphicsPathItem,
                                QGraphicsLineItem, QInputDialog)
 
@@ -16,6 +16,9 @@ from .map_items import card_key, QuestNode, Edge, PORT_DIR, port_curve
 from .store import closed
 from .layout import snap_to_neighbours, align_row, align_column, space_evenly, text_to_titles
 from .dialogs import ask_deadline
+from . import motion
+
+ZOOM_MS = 280          # Zoom to fit glides this long (v0.24)
 
 
 class MapMixin:
@@ -90,10 +93,12 @@ class MapMixin:
             key = card_key(st, q, links)
             n = old.pop(qid, None)
             if n is None or n.key != key:
+                was = n.status if n is not None else None
                 if n is not None:
                     self.scene.removeItem(n)
                 n = QuestNode(qid, st, self, links, key)
                 self.scene.addItem(n)
+                n.react(was)                    # just done: flash; just unlocked: pulse (v0.24)
             else:
                 n.edges = []
             self.nodes[qid] = n
@@ -160,9 +165,15 @@ class MapMixin:
         vp = self.view.viewport().rect()
         s = min(vp.width() / rect.width(), vp.height() / rect.height())
         s = max(min_scale, min(max_scale, s))
-        self.view.resetTransform()
-        self.view.scale(s, s)
-        self.view.centerOn(rect.center())
+        view = self.view
+        s0 = view.transform().m11()
+        c0, c1 = view.mapToScene(view.viewport().rect().center()), rect.center()
+
+        def step(t):                        # glides there (v0.24); Calm jumps at once
+            k = s0 * (s / s0) ** t if s0 > 0 else s
+            view.setTransform(QTransform.fromScale(k, k))
+            view.centerOn(c0 + (c1 - c0) * t)
+        motion.run(ZOOM_MS, step, key=("zoom", id(view)), owner=view)
 
     # ---- events from the map and sidebar
     def on_selection(self):

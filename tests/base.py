@@ -32,6 +32,9 @@ no_block.install()
 from questline.theme import QSS                 # noqa: E402
 app.setStyleSheet(QSS)
 
+from questline import motion                    # noqa: E402
+motion.ENABLED = False      # v0.24: tests see end states at once (test_v0_24 turns it on)
+
 
 def pump(n=4):
     """Let Qt handle what is waiting (timers at 0, repaints, queued signals)."""

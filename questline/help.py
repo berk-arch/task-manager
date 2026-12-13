@@ -49,8 +49,10 @@ SHORTCUTS = [
     ("Map", [
         ("Drag empty space", "Pan the map"),
         ("Mouse wheel", "Zoom in / out"),
-        ("“Calm” button (top bar)", "Turns off the card animations (breathing outline, hover "
-                                    "easing). Use it if the map feels slow on this PC"),
+        ("“Calm” button (top bar)", "Turns off every animation: the cards (breathing outline, "
+                                    "hover, flash when done), buttons, ticks, windows fading in, "
+                                    "bars filling and the Zoom to fit glide. Use it if Questline "
+                                    "feels slow on this PC"),
         ("Drag a quest", "Move it (snaps to the grid). Several selected: they all move together"),
         ("Alt + drag", "Line the quest up with the nearest card's column or row (guide lines show "
                        "which card)"),
