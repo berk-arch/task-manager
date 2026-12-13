@@ -192,7 +192,7 @@ brackets only, so older notes still make sense.
 | **v0.23.6** | Team: one combined team Excel report (admin password) | High | Done, pushed 2026-12-12 |
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
-| **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Built 2026-12-13 |
+| **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
