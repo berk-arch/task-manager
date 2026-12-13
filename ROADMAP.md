@@ -196,7 +196,7 @@ brackets only, so older notes still make sense.
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Done, pushed 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Done, pushed 2026-12-14 |
-| **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Built 2026-12-14, not pushed yet |
+| **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Done, pushed 2026-12-14 |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
