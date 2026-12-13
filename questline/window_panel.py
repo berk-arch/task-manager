@@ -292,7 +292,9 @@ class PanelMixin:
         self.tag.setToolTip(tip)
         self.tag.setStyleSheet("color:%s;font-weight:700;font-size:11px;" % col)
         self.refresh_team_box(q)
-        self.title_edit.setText(q["title"])
+        typing = lambda box: same_quest and box.hasFocus()  # v0.23.9: a refresh from the team
+        if not typing(self.title_edit):                     # check never wipes what you type
+            self.title_edit.setText(q["title"])
         if self.desc_edit.toPlainText() != q["desc"]:   # keeps the cursor while typing
             self.desc_edit.setPlainText(q["desc"])
             if any(i == q["id"] and q["desc"].endswith(line)
@@ -312,11 +314,13 @@ class PanelMixin:
         idx = self.cat_combo.findData(q["category"])
         self.cat_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.wait_check.setChecked(q["waiting"])
-        self.wait_edit.setText(q["waiting_on"])
+        if not typing(self.wait_edit):
+            self.wait_edit.setText(q["waiting_on"])
         self.wait_edit.setVisible(q["waiting"])        # only while ticked
         self.jira_check.setChecked(q["jira"])
-        self.jira_edit.setText(q["jira_url"])
-        self._jira_typed = False
+        if not typing(self.jira_edit):
+            self.jira_edit.setText(q["jira_url"])
+            self._jira_typed = False
         self.jira_box.setVisible(q["jira"])
         self.jira_open.setEnabled(bool(q["jira_url"]))
         self.check_jira_text(q["jira_url"])
@@ -332,7 +336,8 @@ class PanelMixin:
         keep = self._task_row if self._task_row is not None else (
             self.sub_list.currentRow() if same_quest else -1)
         self._task_row = None
-        self.sub_list.set_tasks(q["subtasks"], keep)
+        if not (same_quest and self.sub_list.state() == self.sub_list.State.EditingState):
+            self.sub_list.set_tasks(q["subtasks"], keep)    # (not while renaming a task)
         self.btn_complete.setText("Restore quest" if st == "cancelled" else
                                   "Reopen quest" if q["done"] else "Complete quest")
         self.btn_complete.setEnabled(st in ("done", "cancelled") or st != "locked")

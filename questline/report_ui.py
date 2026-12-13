@@ -50,6 +50,8 @@ def save_report(store, settings, now=None):
                              share_skip(store, settings), now)
     except OSError as e:
         return None, "Excel report not saved (%s). Is the file open in Excel?" % e.strerror
+    except Exception as e:                  # v0.23.9: never stop the end of day over it
+        return None, "Excel report not saved (%s)." % e
     return path, "Excel report saved: %s" % os.path.basename(path)
 
 
@@ -57,10 +59,11 @@ class ExportDialog(QDialog):
     exported = Signal(str)
     share_requested = Signal()              # v0.23.5: the window opens Share...
 
-    def __init__(self, store, settings, now=None, parent=None, note=""):
+    def __init__(self, store, settings, now=None, parent=None, note="", now_fn=None):
         super().__init__(parent, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.store, self.settings = store, settings
         self.now = now or datetime.datetime.now()
+        self.now_fn = now_fn                # v0.23.9: the clock at Save (left open overnight)
         self.path = None
         # hooks the tests replace (the real ones open modal Windows dialogs)
         self.pick_folder_fn = lambda start: QFileDialog.getExistingDirectory(
@@ -199,6 +202,8 @@ class ExportDialog(QDialog):
 
     # ---- saving
     def save(self):
+        if self.now_fn is not None:
+            self.now = self.now_fn()
         path = os.path.join(self.folder, report.file_name(self.now.date()))
         if os.path.exists(path) and not self.confirm_fn(path):
             return None
@@ -208,6 +213,10 @@ class ExportDialog(QDialog):
         except OSError as e:
             self.info.setText("Couldn't save the report (%s). If the file is open in Excel, "
                               "close it and try again." % (e.strerror or e))
+            self.info.setStyleSheet("color:#ff8a80;")
+            return None
+        except Exception as e:              # v0.23.9: said plainly, never silently
+            self.info.setText("Couldn't save the report (%s)." % e)
             self.info.setStyleSheet("color:#ff8a80;")
             return None
         self.settings.set("report_name", name)

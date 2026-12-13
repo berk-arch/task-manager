@@ -303,23 +303,21 @@ class MapMixin:
             x = n.x() if sx else round(n.x() / GRID) * GRID
             y = n.y() if sy else round(n.y() / GRID) * GRID
             x, y = int(round(x)), int(round(y))
-            n.setPos(x, y)
             q = self.store.quests.get(n.qid)
+            if q and abs(n.x() - q["x"]) < 0.5 and abs(n.y() - q["y"]) < 0.5:
+                continue                # only clicked, not moved (v0.23.9): don't snap it
+            n.setPos(x, y)
             if q and (q["x"], q["y"]) != (x, y):
                 q["x"], q["y"] = x, y
                 changed = True
         if changed:
             self.commit()
 
-    def link(self, qid, dep):
-        if self.store.link(qid, dep):
-            self.schedule_refresh()
-
     def unlink(self, dep, qid):
         self.store.unlink(dep, qid)
         self.schedule_refresh()
 
-    def move(self, qid, cid):
+    def move_to_chapter(self, qid, cid):     # not "move": that is Qt's own window move
         self.store.move_to_chapter(qid, cid)
         self.selected = None
         self.schedule_refresh()
@@ -409,7 +407,10 @@ class MapMixin:
         if not q["done"] and self.store.status(q["id"]) == "locked":
             self.statusBar().showMessage("Locked - finish the quests it requires first.", 3000)
             return
+        was = q["done"]
         self.set_done(q["id"], not q["done"])
+        if q["done"] == was:            # e.g. "a teammate still has it" answered No (v0.23.9)
+            return
         self.statusBar().showMessage(('Completed "%s".' if q["done"] else 'Reopened "%s".') % q["title"], 3000)
 
     def delete_quest(self, qid):
@@ -580,7 +581,7 @@ class MapMixin:
         if not self.copy_selected(ids):
             return
         for qid in ids:
-            self.store.delete_quest(qid)
+            self.store.delete_quest(qid, quiet=True)   # a move, not a deletion (v0.23.9)
         self.selected, self.sel_set = None, []
         self.schedule_refresh()
         self.statusBar().showMessage("Cut %d quest%s.  Ctrl+V pastes them, Ctrl+Z undoes."

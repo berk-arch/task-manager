@@ -6,6 +6,7 @@ import copy
 import os
 import json
 import datetime
+import time
 
 from .config import MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
 
@@ -69,7 +70,8 @@ DEFAULTS = {
     "team_asked": False,        # the welcome window was answered ("Not now" doesn't ask again)
     "team_outbox": [],          # messages not sent yet (folder offline): [[to, message], ...]
     "team_noanswer_day": "",
-    "team_messages": [],        # v0.23.8: the last team messages [[at, from, text], ...]
+    "team_messages": [],
+    "team_seen_ids": [],        # v0.23.9: ids of the last messages applied (never twice)        # v0.23.8: the last team messages [[at, from, text], ...]
     "team_share": [],           # chapter ids the team may see (v0.23.4; [] = nothing shared)    # the day the morning "No answer yet" list was last checked
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
@@ -148,6 +150,9 @@ class Settings:
         v["team_asked"] = bool(v["team_asked"])
         v["team_share"] = [x for x in v["team_share"] if isinstance(x, str)] \
             if isinstance(v["team_share"], list) else []
+        ids = v["team_seen_ids"]
+        v["team_seen_ids"] = [x for x in ids if isinstance(x, str)][-300:] \
+            if isinstance(ids, list) else []
         msgs = v["team_messages"]
         v["team_messages"] = [list(x) for x in msgs if isinstance(x, list) and len(x) == 3
                               and all(isinstance(y, str) for y in x)][:10] \
@@ -174,16 +179,28 @@ class Settings:
     def set(self, key, value):
         self.values[key] = value
 
-    def save(self):
-        """Best effort: a failed settings save must never bother the user."""
+    RETRY_DELAYS = (0.05, 0.1, 0.15, 0.2)
+
+    def save(self, _sleep=time.sleep):
+        """Best effort: a failed settings save must never bother the user. A file held open
+        by another program for a moment is waited for briefly (v0.23.9: the team outbox
+        lives here, so giving up at once could lose a message)."""
         tmp = self.path + ".tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.values, f, indent=2)
-            os.replace(tmp, self.path)
-            return True
         except OSError:
             return False
+        for delay in self.RETRY_DELAYS + (None,):
+            try:
+                os.replace(tmp, self.path)
+                return True
+            except PermissionError:
+                if delay is None:
+                    return False
+                _sleep(delay)
+            except OSError:
+                return False
 
 
 def fit_on_screen(rect, screens, min_visible=80):

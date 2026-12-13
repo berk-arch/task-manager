@@ -195,7 +195,7 @@ class ReminderWindow(QWidget):
 
     def snooze_menu(self, item, button):
         m = QMenu(self)
-        now = datetime.datetime.now()
+        now = self.main.now_fn()
         for label, when in snooze_choices(now, self.main.settings.values):
             m.addAction(label, lambda when=when: self.snooze(item, when))
         m.addSeparator()

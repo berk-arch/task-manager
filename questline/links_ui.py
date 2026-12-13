@@ -140,7 +140,8 @@ class QuestPicker(QDialog):
                     head.setHidden(not shown)
                 head, shown = it, False
                 continue
-            hit = not t or t in self.store.quests[qid]["title"].lower()
+            q = self.store.quests.get(qid)  # deleted meanwhile (v0.23.9): hidden
+            hit = q is not None and (not t or t in q["title"].lower())
             it.setHidden(not hit)
             shown = shown or hit
         if head is not None:

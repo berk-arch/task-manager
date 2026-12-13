@@ -157,8 +157,9 @@ def ask_reminder(parent, title, remind_at=""):
     """'YYYY-MM-DDTHH:MM' on OK, '' for 'Remove reminder', None if cancelled."""
     d, t = (remind_at.split("T") + [""])[:2] if remind_at else ("", "")
     if not t:
-        now = datetime.datetime.now() + datetime.timedelta(hours=1)
-        t = now.strftime("%H:00")
+        soon = datetime.datetime.now() + datetime.timedelta(hours=1)
+        t = soon.strftime("%H:00")
+        d = d or soon.date().isoformat()    # 23:xx: tomorrow 00:00, not today (v0.23.9)
     dlg = DeadlineDialog(parent, title, d, t, reminder=True)
     dlg.exec()
     r = dlg.result_value

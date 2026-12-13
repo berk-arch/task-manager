@@ -192,7 +192,7 @@ brackets only, so older notes still make sense.
 | **v0.23.6** | Team: one combined team Excel report (admin password) | High | Done, pushed 2026-12-12 |
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
-| v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
+| **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Built 2026-12-13 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
@@ -1894,6 +1894,109 @@ and fixing what the check finds.
   roadmap first and is shown to you, as usual.
 - **One combined list for the work PC:** every "to check on the work PC" item from earlier
   versions that is still open, in one place, so you can tick them off in one go.
+
+**What was done (2026-12-13):** all seven parts. The read-through was split among five helpers
+(about 3,000 lines each, by area); every finding was checked against the code before fixing.
+
+**1. Automatic checks:** all tests pass (535 now, 25 new in `tests/test_v0_23_9.py`), the code
+check is clean, Python 3.10 is fine. Speed: see 7.
+
+**Fixed: could lose your quests**
+- **quests.json held by another program at start-up** (antivirus, a backup or sync tool):
+  Questline thought the file was damaged, started with the sample quests and, two starts later,
+  had saved them over both quests.json and quests.json.bak. Proven with a test before fixing.
+  Now it waits a moment, and if the file is still held it says so and doesn't start ("close
+  that program and start Questline again"); the file is not touched.
+- **A damaged quests.json:** it was kept aside, but the good quests.json.bak was replaced by the
+  sample at the next start. Now your quests come back from quests.json.bak at once (the message
+  says from when); only if that is damaged too do the sample quests appear, and both bad copies
+  are kept. Two damaged copies in the same second no longer replace each other.
+- A backup copy that can't be written (e.g. a read-only .bak) no longer makes a good file count
+  as damaged.
+
+**Fixed: other bugs**
+- Typing in the quest panel (title, "waiting for", Jira link, renaming a task) was wiped when a
+  team message arrived at that moment.
+- A right-click menu left open while a sender took the quest back could act on the vanished
+  quest (error). Same in the link picker's search.
+- The morning window left open overnight put yesterday's answer into today and opened again.
+- Pressing 🎯 or 🌙 right after midnight (before the 30-second check) let Ctrl+Z bring back
+  yesterday's focus list.
+- A reminder you set on a quest that stayed open came back every 45 days.
+- A plain click on a card could move it slightly (and add an undo step).
+- Space on a quest a teammate still has, answered No: the bar said "Reopened".
+- Switching chapters right after typing a title: the mini window kept the old title.
+- **Excel report:** a title starting with "=" became a broken formula (Excel "repaired" the
+  file); a hidden control character (from pasting) made the report fail silently; a failed save
+  left a ".tmp" file in the folder; the report window left open past midnight used yesterday's
+  file name. Same fixes in the team report.
+- A new reminder picked between 23:00 and 23:59 defaulted to 00:00 *today* (already past).
+- Calendar: Esc, Space, D, PgUp/PgDn... stopped working after clicking the No-deadline list.
+- **Team:** a message could be applied twice (sent again after a time-out, or read again after
+  a quick restart; a declined quest could come back). Every message now has its own number and
+  is applied once. One unreadable file in the inbox stopped all team mail; a damaged message
+  added an empty quest every 30 s; a damaged teammate file broke the Team list and the team
+  report; two PCs setting the admin password at the same moment could both be told "ok"; after
+  your name moved to another PC, the old one kept emptying that inbox.
+- The "Could not save" warning no longer blocks Questline while it waits for an answer.
+- The card animation no longer runs while the window is hidden in the tray, minimised or
+  showing the calendar (it used the processor all day).
+- settings.json held for a moment is waited for (the team outbox lives there).
+- Easter eggs: cutting quests (Ctrl+X to move them) counted as deleting them; pressing Space
+  10 times on one quest counted as 10 quests done.
+- The Team settings window still said sending quests "comes in the next versions".
+- Unused code removed (four small functions).
+
+**4. A whole simulated week** (Monday 06:00 to the next Monday, the clock moving 15 minutes at a
+time, a restart on Wednesday noon): every day one morning window at 08:30 and one finish window
+at 16:00 (weekends too, as planned in v0.17), reminders at their times, the overdue list, a day
+log line for every day, no errors.
+
+**5. The team with the real background helper:** Send click 3 ms; arrives in 0.2 s; both sides
+answering at once all arrive once; folder offline: the message waits (also over a restart) and
+goes out when the folder is back; a folder taking 12 s: clicks still 0.1 ms, "Team: offline"
+after 10 s, back by itself.
+
+**6. Every window:** 27 screenshots (both layouts for the main window, the calendar and the
+mini window) in `demo/shots/v0_23_9/`. All open at their normal size with the dark style;
+nothing cut off.
+
+**7. Speed:** at 2,000 quests one change takes 282-293 ms on this PC (limit 300), the same
+before and after these fixes; saving 149-157 ms (limit 150). At 5,000 quests: one change
+600 ms, save 371 ms, quests.json 5.8 MB (SLOW). On a work PC 2-3x slower, about 1,000 quests is
+where clicks would start to feel slow. You have far fewer, so nothing to do now; see "Left for
+you to decide".
+
+**Left for you to decide** (not fixed: each is a choice or bigger than a small fix)
+1. **Speed for big quest files:** the chapter list counts every chapter's quests on each click.
+   Counting them in one go would make a change at 5,000 quests roughly a third faster. Only
+   worth it if your file grows past about 1,000 quests.
+2. **Deleting or cutting a quest you received** doesn't tell the sender; their copy stays
+   "accepted". Choice: tell them "cancelled", or ask first.
+3. **Changing your team name** leaves the old name in the team folder; teammates' answers to
+   quests sent under the old name go there.
+4. **Whoever deletes report_lock.txt** in the team folder (the "forgot the password" step) can
+   become admin, and nobody is warned. Choice: warn everyone when the admin changes.
+5. **"Before the due time" reminders** that fall outside your working hours (e.g. due 18:30,
+   working hours end 18:00) never come; the overdue list catches the quest the next morning.
+6. Small: while quests.json is held by another program, each click can pause for up to 1 s
+   (saving tries again); Ctrl+N inside the mini window isn't listed in F1.
+
+**One combined list for the work PC** (every check still open from earlier versions)
+- [ ] Start Questline once with your real quests.json: it upgrades by itself (copies like
+      `quests.json.v7.bak` are made first). Everything is there.
+- [ ] Shortcuts: Enter, F2, Ctrl+F, Ctrl+0, Ctrl+Shift+S; the backup folder picker opens.
+- [ ] Turn the vertical monitor, drag the window onto it: it switches to the tall layout by
+      itself.
+- [ ] **In real Excel:** the Ctrl+E report (Summary box, day numbers box, the yellow columns
+      can be typed in, the rest is locked), and the team report (both sheets).
+- [ ] **Team, with a junior:** join the real shared folder from both PCs; the Team window shows
+      both; "Team: offline" when the network cable is out.
+- [ ] Send a quest; they accept; they Ask for help...; you Reply...; they Send back....
+- [ ] Message everyone...: their PC shows it within 30 s and in their Team window.
+- [ ] Set the admin password on your PC; the junior's Team window says "Only Berk makes team
+      reports"; after they tick Share... and wait up to 10 minutes, Team report... makes the
+      file with their chapter in it.
 
 ## v0.23.10: Demo team to try everything out (requested 2026-12-12)
 

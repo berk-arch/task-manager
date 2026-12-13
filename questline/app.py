@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .theme import QSS
 from .icons import app_icon
-from .store import NewerFormatError
+from .store import FileBusyError, NewerFormatError
 from .window import MainWindow
 
 _window = None      # module-level reference so the window is not garbage-collected
@@ -39,6 +39,9 @@ def main(data_file):
     try:
         _window = MainWindow(data_file)
     except NewerFormatError as e:
+        QMessageBox.critical(None, "Questline", "%s\n\nThe file was not changed." % e)
+        return 1
+    except FileBusyError as e:               # v0.23.9: never start with the sample instead
         QMessageBox.critical(None, "Questline", "%s\n\nThe file was not changed." % e)
         return 1
     s = _window.settings

@@ -40,6 +40,7 @@ class TeamMixin:
         self.overview_dlg = None
         self.store.listeners.append(self.team_event)
         self.team_note = ""                 # a problem worth telling (e.g. name moved)
+        self.team_moved = False             # my name is used on another PC now (v0.23.9)
         self.join_dlg = None
         self.team_win = None
         self.team_state = QLabel("Team: offline")
@@ -102,6 +103,7 @@ class TeamMixin:
         if value == "moved":
             self.team_note = ("“%s” is now used on another PC. Team > Change... to fix it."
                               % self.team_name())
+            self.team_moved = True          # never read their inbox or write their file
             self.team_stop()
         elif value == "gone":
             self.team_note = "Your team profile is missing. Team > Change... to join again."
@@ -121,7 +123,7 @@ class TeamMixin:
         """Write my shared file (with "last seen", and after Share...), v0.23.5: the sent
         quests open, the shared chapters locked for the admin (teamlock.publish). The helper
         writes nothing when nothing changed."""
-        if self._closed or not self.team_joined():
+        if self._closed or not self.team_joined() or self.team_moved:
             return
         share = self.settings.get("team_share")
         private = overview.build(self.store, share, self.team_name()) if share else None
@@ -270,6 +272,7 @@ class TeamMixin:
         s.set("team_asked", True)
         s.save()
         self.team_note = ""
+        self.team_moved = False
         self.team_set_offline(False)
         if _alive(dlg):
             dlg.close()

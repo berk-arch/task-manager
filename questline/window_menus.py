@@ -57,8 +57,23 @@ class MenuMixin:
             self.layout_menu(menu, add)
         if acts:
             chosen = menu.exec(gpos)
-            if chosen in acts:
+            if chosen in acts and self.menu_still_valid(item):
                 acts[chosen]()
+
+    def menu_still_valid(self, item):
+        """The menu runs its own loop, so the team check may have removed the quest (a
+        sender took it back) while it was open (v0.23.9): then the choice does nothing."""
+        if isinstance(item, QuestNode):
+            ids = self.sel_ids() if item.isSelected() and self.several() else [item.qid]
+            ok = all(i in self.store.quests for i in ids)
+        elif isinstance(item, Edge):
+            ok = item.src.qid in self.store.quests and item.dst.qid in self.store.quests
+        else:
+            return True
+        if not ok:
+            self.statusBar().showMessage("That quest is gone (a teammate took it back).", 5000)
+            self.schedule_refresh()
+        return ok
 
     # Both quest menus follow the same order, so things are always in the same place:
     #   1. complete / reopen
@@ -248,7 +263,7 @@ class MenuMixin:
             if many:
                 add(c["name"], lambda c=c: self.move_many(ids, c["id"]), sub)
             else:
-                add(c["name"], lambda c=c: self.move(ids[0], c["id"]), sub)
+                add(c["name"], lambda c=c: self.move_to_chapter(ids[0], c["id"]), sub)
 
     def link_line(self, other, here_cid):
         """'○ Title · Chapter' for menus and the panel (the chapter only if it is another one)."""

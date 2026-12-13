@@ -17,7 +17,7 @@ import os
 
 from . import overview, report, teamlock
 from .config import DUE_SOON_DAYS, IMPORTANCE
-from .report import (AMB_BG, AMB_FG, BLUE_BG, BLUE_FG, GREY_BG, HEAD_BG, HEAD_FG, INK, MUTED,
+from .report import (save_book, AMB_BG, AMB_FG, BLUE_BG, BLUE_FG, GREY_BG, HEAD_BG, HEAD_FG, INK, MUTED,
                      RED_BG, RED_FG, YOU_BG, YOU_HEAD, ZEBRA, long_date, tell_line)
 from .store import parse_date
 
@@ -184,6 +184,7 @@ def write_xlsx(path, data, name=""):
     from openpyxl.styles import Alignment, Protection
     from openpyxl.utils import get_column_letter
 
+    data, name = report.clean_text(data), report.clean_text(name)   # v0.23.9
     today = data["today"]
     k = report.Kit(name, today)
     F, fill = k.F, k.fill
@@ -353,10 +354,7 @@ def write_xlsx(path, data, name=""):
         sheet.sheet_view.tabSelected = sheet is wb.worksheets[1]
     wb.properties.creator = "Questline"
     wb.properties.title = TITLE
-    tmp = path + ".tmp"
-    wb.save(tmp)
-    os.replace(tmp, path)            # never a half-written file under the real name
-    return path
+    return save_book(wb, path)
 
 
 def make(root, folder, me, password, mine_private, mine_sent, now, replace=False):

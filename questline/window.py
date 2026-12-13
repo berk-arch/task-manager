@@ -70,7 +70,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.pick_folder_fn = lambda start: QFileDialog.getExistingDirectory(
             self, "Where should backups go?", start)        # tests replace it
         self.log_file = endday.log_path(data_file)
-        self.new_day(datetime.date.today())     # a new day: empty focus list, carry the rest
+        self.new_day(self.now_fn().date(), refresh=False)  # a new day: empty focus list
         self.history = History(self.store.snapshot())
         self.desc_timer = QTimer(self)  # notes are saved after a short pause in typing
         self.desc_timer.setSingleShot(True)
@@ -112,13 +112,16 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
             self._save_failed = True
             self.save_retry.start()     # keep trying in the background
             self.statusBar().showMessage("NOT SAVED - retrying every few seconds...", 0)
-            if first:                   # warn once per failure streak
-                QMessageBox.warning(self, "Could not save",
-                                    "Your changes could not be written to\n%s\n\n%s\n\n"
-                                    "Another program is probably holding the file open. Questline will "
-                                    "keep retrying in the background; your changes are kept in memory. "
-                                    "Do not close Questline until the bottom bar says 'Saved'."
-                                    % (self.store.path, e))
+            if first:                   # warn once per failure streak; not modal (v0.23.9):
+                box = QMessageBox(QMessageBox.Icon.Warning, "Could not save",   # timers save too
+                                  "Your changes could not be written to\n%s\n\n%s\n\n"
+                                  "Another program is probably holding the file open. Questline will "
+                                  "keep retrying in the background; your changes are kept in memory. "
+                                  "Do not close Questline until the bottom bar says 'Saved'."
+                                  % (self.store.path, e), QMessageBox.StandardButton.Ok, self)
+                box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                box.setModal(False)
+                box.show()
             return False
         if self._save_failed:
             self.statusBar().showMessage("Saved.", 4000)
@@ -242,7 +245,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         """Tray > Quit: really close (closing the window only hides it to the tray)."""
         self._quitting = True
         self.close()
-        if self.isVisible():                # cancelled (unsaved changes)
+        if not self._closed:                # cancelled (unsaved changes), also when hidden
             self._quitting = False
 
     # ---- UI construction
@@ -505,6 +508,9 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         cards only needs ~30 frames a second, so it is redrawn every other tick.
         When nothing is moving the timer stops, so an idle map costs no CPU at all;
         hovering a card or rebuilding the map starts it again (wake_anim)."""
+        if not self.isVisible() or self.isMinimized() or self.calendar_shown():
+            self.timer.stop()               # nobody sees the map (v0.23.9): showEvent wakes it
+            return
         self._frame = getattr(self, "_frame", 0) + 1
         slow = self._frame % 2 == 0
         busy = False

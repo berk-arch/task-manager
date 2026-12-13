@@ -226,7 +226,12 @@ def set_up(root, name, pc, password, now, keys=None):
     if old is not None:
         return "taken", old
     lock = make_lock(name, pc, password, now, keys)
-    _write_lock(root, lock)
+    try:                                # v0.23.9: only one of two PCs setting up at the same
+        fd = os.open(_lock_path(root), os.O_CREAT | os.O_EXCL | os.O_WRONLY)   # moment wins
+    except FileExistsError:
+        return "taken", read_lock(root)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(lock, f, ensure_ascii=False, indent=1)
     return "ok", lock
 
 
@@ -273,14 +278,6 @@ def open_all(root, name, password):
                     "sent": sent if isinstance(sent, list) else None,
                     "updated": data.get("updated", "") if isinstance(data, dict) else ""})
     return "ok", out
-
-
-def check(root, name, password):
-    """open_all() as (person, state, detail) rows (v0.23.5's check)."""
-    state, people = open_all(root, name, password)
-    if state != "ok":
-        return state, None
-    return "ok", [(p["name"], p["state"], p["detail"]) for p in people]
 
 
 def _open_one(lock, d, p):

@@ -22,7 +22,6 @@ FILE_PATTERN = "Open quests %s.xlsx"          # % date, YYYY-MM-DD
 DONE_DAYS = 30
 WEEK_DAYS = 7
 NEW_ROWS = 10                                  # empty rows for quests the supervisor adds
-DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
           "September", "October", "November", "December"]
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -394,6 +393,7 @@ def write_xlsx(path, data, name=""):
     from openpyxl.formatting.rule import DataBarRule
     from openpyxl.utils import get_column_letter
 
+    data, name = clean_text(data), clean_text(name)     # v0.23.9: titles Excel accepts
     today = data["today"]
     k = Kit(name, today)
     F, fill, head, page, title_row, lock = k.F, k.fill, k.head, k.page, k.title_row, k.lock
@@ -581,9 +581,49 @@ def write_xlsx(path, data, name=""):
         sheet.sheet_view.tabSelected = sheet is wb.worksheets[1]
     wb.properties.creator = "Questline"
     wb.properties.title = "Open quests report"
+    return save_book(wb, path)
+
+
+CELL_MAX = 32767                    # Excel's limit for one cell
+
+
+def clean_text(value):
+    """v0.23.9: every text in the report's data without the control characters openpyxl
+    refuses (a pasted one made the whole report fail), and no longer than a cell holds."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    if isinstance(value, str):
+        return ILLEGAL_CHARACTERS_RE.sub("", value)[:CELL_MAX]
+    if isinstance(value, dict):
+        return {k: clean_text(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(clean_text(v) for v in value)
+    return value
+
+
+def safe_cells(wb):
+    """v0.23.9: a title like "= check totals" stays text; openpyxl would write it as a broken
+    formula (Excel then "repairs" the file). The reports have no real formulas."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    c.data_type = "s"
+
+
+def save_book(wb, path):
+    """Write the workbook under a temporary name, then put it in place: never a half-written
+    file under the real name, and no .tmp file left behind when it fails (v0.23.9)."""
+    safe_cells(wb)
     tmp = path + ".tmp"
-    wb.save(tmp)
-    os.replace(tmp, path)            # never a half-written file under the real name
+    try:
+        wb.save(tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     return path
 
 

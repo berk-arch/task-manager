@@ -31,9 +31,9 @@ class JoinWindow(QDialog):
         hello = QLabel("Join your team" if first else "Team settings")
         hello.setObjectName("focusHello")
         v.addWidget(hello)
-        intro = QLabel("Your team shares one network folder. Join it to see who uses Questline;\n"
-                       "sending quests to each other comes in the next versions.\n"
-                       "Your quests stay on this PC.")
+        intro = QLabel("Your team shares one network folder. Join it to send quests to each\n"
+                       "other, answer them, and message the whole team.\n"
+                       "Your quests stay on this PC; only what you send or share goes there.")
         intro.setObjectName("muted")
         v.addWidget(intro)
 

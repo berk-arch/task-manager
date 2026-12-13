@@ -69,14 +69,6 @@ def now_iso():
     return datetime.datetime.now().replace(microsecond=0).isoformat()
 
 
-def _stamp(s):
-    """An ISO date-time string (created / done_at / cancelled) -> datetime, or None."""
-    try:
-        return datetime.datetime.fromisoformat(s) if s else None
-    except (TypeError, ValueError):
-        return None
-
-
 def default_categories():
     return [{"name": n, "color": c} for n, c in DEFAULT_CATEGORIES]
 
@@ -150,6 +142,11 @@ def parse_stamp(s):
 
 class NewerFormatError(Exception):
     """The file comes from a newer Questline. We refuse to touch it."""
+
+
+class FileBusyError(Exception):
+    """quests.json exists but another program won't let us read it (v0.23.9). We refuse to
+    start rather than show the sample quests and later save them over the real file."""
 
 
 def detect_version(data):
@@ -327,32 +324,81 @@ class Store:
         self.load()
 
     # ---- file handling
-    def load(self):
+    def read_text(self, path, _sleep=time.sleep):
+        """The file's text. Another program holding it (antivirus, a backup or sync tool) is
+        waited for briefly, like save() does; still held: FileBusyError (v0.23.9)."""
+        for delay in self.SAVE_RETRY_DELAYS + (None,):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    return f.read()
+            except OSError as e:
+                if delay is None:
+                    raise FileBusyError(
+                        "Questline can't open quests.json: another program is using it (%s).\n"
+                        "Close that program (or wait a moment) and start Questline again."
+                        % (e.strerror or e)) from e
+                _sleep(delay)
+
+    def load(self, _sleep=time.sleep):
         data = None
         if os.path.exists(self.path):
             try:
-                with open(self.path, "r", encoding="utf-8") as f:
-                    raw = json.load(f)
+                raw = json.loads(self.read_text(self.path, _sleep))
                 data = migrate(raw)
-                if detect_version(raw) != SCHEMA_VERSION:   # keep the original before upgrading
-                    shutil.copyfile(self.path, self.path + ".v%d.bak" % detect_version(raw))
-                shutil.copyfile(self.path, self.path + ".bak")
-            except NewerFormatError:
+            except (NewerFormatError, FileBusyError):
                 raise                   # leave the file alone; the app refuses to start
-            except Exception as e:      # unreadable: set it aside, never overwrite it
-                broken = self.path + ".broken-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-                try:
-                    os.replace(self.path, broken)
-                    self.load_warning = ("Your quests file could not be read (%s).\n"
-                                         "It was kept as:\n%s\n\nA backup may also be in quests.json.bak."
-                                         % (e, broken))
+            except Exception as e:      # damaged: set it aside, never overwrite it
+                data = self.load_damaged(e)
+            else:                       # read fine: the backup copies (a copy that fails, e.g.
+                try:                    # a read-only .bak, is no reason to doubt the file)
+                    if detect_version(raw) != SCHEMA_VERSION:   # the original, before upgrading
+                        shutil.copyfile(self.path, self.path + ".v%d.bak" % detect_version(raw))
+                    shutil.copyfile(self.path, self.path + ".bak")
                 except OSError:
-                    self.load_warning = "Your quests file could not be read (%s)." % e
-                data = None
+                    pass
         if data is None:
             self.make_sample()
         else:
             self.load_state(data)
+
+    def load_damaged(self, err):
+        """quests.json can't be read as quests: keep it as quests.json.broken-..., then use
+        quests.json.bak (the copy made at the last start) if that one is fine (v0.23.9).
+        Before, the sample quests were shown and the good .bak was replaced at the next start."""
+        broken = self.path + ".broken-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        n = 1
+        while os.path.exists(broken):           # never replace an earlier broken copy
+            n += 1
+            broken = broken.split("~")[0] + "~%d" % n
+        try:
+            os.replace(self.path, broken)
+            kept = "It was kept as:\n%s" % broken
+        except OSError:
+            kept = "It was left where it is."
+        bak = self.path + ".bak"
+        try:
+            data = migrate(json.loads(self.read_text(bak)))
+        except NewerFormatError:
+            raise
+        except Exception:
+            data = None
+        if data is not None:
+            when = datetime.datetime.fromtimestamp(os.path.getmtime(bak))
+            self.load_warning = ("Your quests file could not be read (%s).\n%s\n\n"
+                                 "Your quests were brought back from the backup copy "
+                                 "quests.json.bak, made when Questline started on %s. "
+                                 "Changes after that are missing." % (
+                                     err, kept, when.strftime("%d %b %Y at %H:%M")))
+            return data
+        if os.path.exists(bak):                         # keep the (also bad) backup too
+            try:
+                shutil.copyfile(bak, broken + ".bak")
+            except OSError:
+                pass
+        self.load_warning = ("Your quests file could not be read (%s).\n%s\n\n"
+                             "The backup copy quests.json.bak could not be used either, so "
+                             "Questline starts with the sample quests." % (err, kept))
+        return None
 
     def load_state(self, data):
         has_reminded = "reminded" in data   # undo snapshots leave it out: keep what was shown
@@ -388,7 +434,17 @@ class Store:
         for k in keys:
             self.reminded[k] = stamp
         old = (now - datetime.timedelta(days=REMINDED_KEEP_DAYS)).isoformat()
-        self.reminded = {k: v for k, v in self.reminded.items() if v >= old}
+        self.reminded = {k: v for k, v in self.reminded.items()
+                         if v >= old or self.still_set(k)}
+
+    def still_set(self, key):
+        """An "at:<id>:<time>" key whose quest still has that reminder time: kept however old,
+        or the reminder would come up again every 45 days (v0.23.9)."""
+        if not key.startswith("at:"):
+            return False
+        _, qid, when = key.split(":", 2)
+        q = self.quests.get(qid)
+        return q is not None and q["remind_at"] == when
 
     def reminder_waiting(self, qid):
         """True while the quest has a reminder that has not come up yet."""

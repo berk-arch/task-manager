@@ -259,10 +259,16 @@ def new_team_id():
     return uuid.uuid4().hex
 
 
+def _mid():
+    """v0.23.9: every message gets its own id when it is made, so the receiver can skip one
+    it already applied (sent twice after a time-out, or read again after a quick restart)."""
+    return uuid.uuid4().hex
+
+
 def quest_message(q, team_id, sender, to, now):
     """What goes to the receiver: the quest's own content, nothing about my map or links."""
     return {"kind": "quest", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
-            "at": stamp(now),
+            "at": stamp(now), "mid": _mid(),
             "quest": {"title": q["title"], "desc": q["desc"], "category": q["category"],
                       "due": q["due"], "due_time": q["due_time"],
                       "importance": q["importance"],
@@ -272,19 +278,19 @@ def quest_message(q, team_id, sender, to, now):
 
 def answer_message(team_id, sender, to, state, title, now, note=""):
     return {"kind": "answer", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
-            "at": stamp(now), "state": state, "title": title,
+            "at": stamp(now), "mid": _mid(), "state": state, "title": title,
             "note": " ".join((note or "").split())}
 
 
 def withdraw_message(team_id, sender, to, title, now):
     return {"kind": "withdraw", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
-            "at": stamp(now), "title": title}
+            "at": stamp(now), "mid": _mid(), "title": title}
 
 
 def note_message(team_id, sender, to, title, text, now):
     """v0.23.7: a note about a quest both of us have ("which revision?"); the quest stays."""
     return {"kind": "note", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
-            "at": stamp(now), "title": title, "text": " ".join((text or "").split())}
+            "at": stamp(now), "mid": _mid(), "title": title, "text": " ".join((text or "").split())}
 
 
 TEAM_MSG_MAX = 200         # characters in a team message (v0.23.8)
@@ -296,7 +302,7 @@ def team_message(sender, text, now):
     """v0.23.8: one line for the whole team."""
     text = " ".join((text or "").split())[:TEAM_MSG_MAX]
     return {"kind": "team", "v": MSG_VERSION, "team_id": new_team_id(), "from": sender,
-            "to": EVERYONE, "at": stamp(now), "text": text}
+            "to": EVERYONE, "at": stamp(now), "mid": _mid(), "text": text}
 
 
 KINDS = ("quest", "answer", "withdraw", "note", "team")
@@ -309,6 +315,9 @@ def valid_message(m):
     if m["kind"] == "quest":
         q = m.get("quest")
         return (isinstance(q, dict) and isinstance(q.get("title"), str)
+                and all(isinstance(q.get(k, ""), str)          # v0.23.9: a damaged one never
+                        for k in ("desc", "category", "due", "due_time"))   # half-arrives
+                and isinstance(q.get("importance", 1), int)
                 and isinstance(q.get("tasks", []), list)
                 and all(isinstance(t, dict) and isinstance(t.get("text"), str)
                         for t in q.get("tasks", [])))
@@ -386,6 +395,8 @@ def take_inbox(root, name, handled=()):
                 m = json.load(fh)
         except ValueError:
             m = None
+        except OSError:                 # held by another program: try it at the next check
+            continue                    # (v0.23.9: before, it stopped all team mail)
         if isinstance(m, dict) and m.get("kind") not in KINDS:
             continue                    # a newer kind: leave it for a newer Questline
         if not valid_message(m):

@@ -9,7 +9,7 @@ The same widgets are used in both; only their arrangement changes.
 on its side switches it. Part of MainWindow (see window.py)."""
 
 from PySide6.QtWidgets import QBoxLayout
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 
 PANEL_W = 290           # quest panel width, side by side
 SIDE_W = 230            # chapter list width, side by side
@@ -98,10 +98,16 @@ class LayoutMixin:
 
     def showEvent(self, ev):
         super().showEvent(ev)
+        self.wake_anim()                        # the map's animation stops while hidden
         win = self.windowHandle()
         if win is not None and not getattr(self, "_screen_hooked", False):
             self._screen_hooked = True          # moved to another monitor: check the shape
             win.screenChanged.connect(lambda _s: self.check_layout())
+
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QEvent.Type.WindowStateChange and not self.isMinimized():
+            self.wake_anim()                    # back from the taskbar (v0.23.9)
 
     def check_layout(self):
         want = self.wanted_layout()

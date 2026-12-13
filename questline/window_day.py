@@ -3,7 +3,6 @@
 Part of MainWindow (see window.py); split out of window.py in Phase 15."""
 
 import os
-import datetime
 
 from PySide6.QtCore import QUrl, QTimer
 from PySide6.QtGui import QDesktopServices
@@ -69,7 +68,7 @@ class DayMixin:
         """Every 20 s (and at start-up): show reminders that came due. Each is shown once."""
         if self._closed:                # the start-up check fired after the window was closed
             return []
-        now = now or datetime.datetime.now()
+        now = now or self.now_fn()
         cfg = self.settings.values
         show, quiet = pending(self.store, now, cfg)
         summ = summary(self.store, now, cfg)
@@ -77,10 +76,7 @@ class DayMixin:
         if not keys:
             return []
         self.store.mark_reminded(keys, now)
-        try:
-            self.store.save()           # not an undo step: undo must never bring one back
-        except OSError:
-            pass                        # the normal save retry will write it later
+        self.save()                     # not an undo step; a locked file is retried (v0.23.9)
         late = summ[1] if summ else []
         if not show and not late:
             return []
@@ -123,7 +119,7 @@ class DayMixin:
                 self.statusBar().showMessage("Reminder removed.", 3000)
 
     def fill_remind_menu(self, menu, ids, add):
-        now = datetime.datetime.now()
+        now = self.now_fn()
         for label, when in remind_choices(now, self.settings.values):
             add("%s   (%s)" % (label, when.strftime("%a %H:%M")),
                 lambda when=when: self.set_reminder(ids, when), menu)
@@ -186,17 +182,31 @@ class DayMixin:
         done, total = self.store.focus_progress()
         self.btn_focus.setText("🎯 %d/%d" % (done, total) if total else "🎯")
 
-    def new_day(self, today):
+    def new_day(self, today, refresh=True):
         """Start a new day if the saved one is older: the old day's log entry is written one
-        last time (or as "no answer"), then the focus list starts empty. True if it changed."""
+        last time (or as "no answer"), then the focus list starts empty. True if it changed.
+        Whoever notices the new day first (the 30 s check, 🎯, 🌙) also starts a fresh undo
+        history and redraws (v0.23.9: before, only the 30 s check did, so Ctrl+Z after 🎯
+        could bring yesterday's focus list back)."""
         if self.store.focus["date"] and self.store.focus["date"] < today.isoformat():
             if self.end_dlg is not None:            # still open from yesterday: put it away
                 self.end_dlg.close()
+            old = self.focus_dlg                    # v0.23.9: so is yesterday's morning window,
+            if old is not None:                     # without its answer landing in today
+                self.focus_dlg = None
+                old.close()
+                old.deleteLater()
             try:
                 endday.finish_day(self.store, self.settings.values, self.log_file, today)
             except OSError:
                 pass                                # the log is a nice-to-have: never block the day
-        return self.store.roll_day(today)
+        changed = self.store.roll_day(today)
+        if changed and refresh:
+            self.flush_panel_edits()
+            self.history = History(self.store.snapshot())   # undo never brings back yesterday
+            self.save()
+            self.refresh_all()
+        return changed
 
     def check_day(self, now=None):
         """Every 30 s and at start-up: start a new day after midnight, open the morning
@@ -205,11 +215,7 @@ class DayMixin:
         if self._closed:
             return False
         now = now or self.now_fn()
-        if self.new_day(now.date()):
-            self.flush_panel_edits()
-            self.history = History(self.store.snapshot())   # undo never brings back yesterday
-            self.save()
-            self.refresh_all()
+        self.new_day(now.date())
         if self.focus_dlg is None and morning_due(now, self.settings.values, self.store.daily):
             self.open_focus(now)
             return True
@@ -227,7 +233,7 @@ class DayMixin:
             self.focus_dlg.activateWindow()
             return self.focus_dlg
         self.flush_panel_edits()
-        now = now or datetime.datetime.now()
+        now = now or self.now_fn()
         self.new_day(now.date())
         dlg = FocusDialog(self.store, self.settings, now)
         dlg.finished.connect(lambda result, d=dlg: self.focus_answered(d, bool(result)))
@@ -331,7 +337,8 @@ class DayMixin:
             self.export_dlg.activateWindow()
             return self.export_dlg
         self.flush_panel_edits()
-        dlg = ExportDialog(self.store, self.settings, now or self.now_fn(), note=note)
+        dlg = ExportDialog(self.store, self.settings, now or self.now_fn(), note=note,
+                           now_fn=None if now else self.now_fn)
         dlg.exported.connect(lambda path: self.statusBar().showMessage(
             "Excel report saved: %s" % path, 8000))
         dlg.finished.connect(lambda _r, d=dlg: self.export_closed(d))

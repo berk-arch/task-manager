@@ -77,22 +77,20 @@ def public(d):
     return out if valid(out) else None
 
 
-def stamped(summary, now):
-    d = dict(summary)
-    d["updated"] = now.strftime("%Y-%m-%d %H:%M")
-    return d
-
-
 def valid(d):
     """A summary read from the team folder (someone else's file: check every part)."""
     if not isinstance(d, dict) or not isinstance(d.get("chapters"), list):
         return False
     for c in d["chapters"]:
         if not (isinstance(c, dict) and isinstance(c.get("name"), str)
-                and isinstance(c.get("quests"), list)):
+                and isinstance(c.get("quests"), list)
+                and all(isinstance(c.get(k, 0), int) for k in ("done", "total", "more"))):
             return False
         for q in c["quests"]:
-            if not (isinstance(q, dict) and isinstance(q.get("title"), str)):
+            if not (isinstance(q, dict) and isinstance(q.get("title"), str)
+                    and all(isinstance(q.get(k, ""), str)          # v0.23.9: every part the
+                            for k in ("due", "due_time", "from", "with"))   # windows use
+                    and isinstance(q.get("importance", 1), int)):
                 return False
     return True
 

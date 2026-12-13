@@ -44,7 +44,7 @@ class TeamMailMixin:
 
     # ---- one background job: send the outbox, read the inbox
     def team_sync(self):
-        if self._closed or not self.team_joined():
+        if self._closed or not self.team_joined() or self.team_moved:
             return
         sending = [tuple(x) for x in self.team_outbox()]
         handled = list(self.team_handled)
@@ -70,17 +70,24 @@ class TeamMailMixin:
                 q = self.store.quests[qid]
                 q["team_id"] = q["sent_to"] = q["sent_state"] = q["sent_at"] = ""
                 changed = True
+        seen = list(self.settings.get("team_seen_ids"))
         for fname, msg in messages:
+            mid = msg.get("mid") or fname           # v0.23.9: never applied twice
+            self.team_handled.append(fname)
+            if mid in seen:
+                continue
+            seen.append(mid)
             try:
                 line, qid = self.team_apply(msg)
-            except (KeyError, TypeError, ValueError):   # a damaged message: skip it
+            except Exception:                       # a damaged message: skip it
                 line, qid = None, None
-            self.team_handled.append(fname)
             if line:
                 lines.append(line)
                 changed = True
                 if qid is not None or msg.get("kind") == "team":
                     self.rem_win.add_team(qid, line)
+        self.settings.set("team_seen_ids", seen[-300:])
+        self.settings.save()
         self.team_mail = len(messages)
         if changed:
             self.schedule_refresh()

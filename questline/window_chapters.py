@@ -56,7 +56,8 @@ class ChapterMixin:
     def on_chapter_selected(self, item, _prev=None):
         if item is None:
             return
-        self.flush_panel_edits()
+        if self.flush_panel_edits():            # a typed title: mini window + list too (v0.23.9)
+            self.schedule_refresh()
         self.cur = item.data(Qt.ItemDataRole.UserRole)
         self.selected = None
         self.refresh_scene()

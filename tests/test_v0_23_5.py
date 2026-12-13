@@ -133,7 +133,8 @@ class TestSharedFile(AdminCase):
         lock = L.read_lock(self.root)
         inner = L.open_data(lock, L.open_key(lock, "secret1"), self.file("Ahmet")["private"])
         self.assertIn(title, json.dumps(inner, ensure_ascii=False))
-        state, rows = L.check(self.root, "Berk", "secret1")
+        state, people = L.open_all(self.root, "Berk", "secret1")
+        rows = [(p["name"], p["state"], p["detail"]) for p in people]
         self.assertEqual(state, "ok")
         self.assertIn(("Ahmet", "ready", 1), rows)
         self.assertIn(("Berk", "nothing", ""), rows)

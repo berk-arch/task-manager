@@ -34,8 +34,8 @@ class CalendarMixin:
                         ("PgUp", lambda: self.cal.step(-1)),
                         ("PgDown", lambda: self.cal.step(1)),
                         ("Home", self.cal.go_today)):
-            sc = QShortcut(QKeySequence(seq), self.cal.grid)
-            sc.setContext(Qt.ShortcutContext.WidgetShortcut)
+            sc = QShortcut(QKeySequence(seq), self.cal)     # the whole calendar, also the
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)   # No-deadline list
             sc.activated.connect(fn)
         return self.centre
 
@@ -54,6 +54,7 @@ class CalendarMixin:
         else:
             self.centre.setCurrentWidget(self.view)
             self.view.setFocus()
+            self.wake_anim()                    # the map's animation paused meanwhile
 
     def refresh_calendar(self):
         """Fill the calendar again, but only while it is on screen (otherwise it costs nothing)."""

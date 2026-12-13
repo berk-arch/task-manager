@@ -113,7 +113,6 @@ class EggsMixin:
         chapters, deleted = [], 0
         for kind, value in todo:
             if kind == "done":
-                self.egg_done_n += 1
                 q = st.quests.get(value)
                 if q is not None and q["chapter"] not in chapters:
                     chapters.append(q["chapter"])
@@ -125,6 +124,9 @@ class EggsMixin:
                 ch = st.chapter(cid)
                 self.egg_celebrate(ch["name"] if ch else "")
                 break
+        if any(kind == "done" for kind, _v in todo):    # quests really finished today by me,
+            self.egg_done_n = sum(1 for qid in st.done_today(now)   # not Space x10 on one
+                                  if not st.quests[qid]["sent_to"])  # (v0.23.9)
         if eggs.quest_machine(state, today, self.egg_done_n):
             changed = True
             self.egg_say(eggs.QUEST_MACHINE)
