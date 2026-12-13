@@ -195,7 +195,7 @@ brackets only, so older notes still make sense.
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Done, pushed 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
-| v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Requested 2026-12-14, plan below |
+| v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Plan confirmed 2026-12-14 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2050,7 +2050,7 @@ The owner: "lets make our tests more compact. They became really much." The test
 to 34 files, about 8,950 lines and about 537 tests, and a full run takes about 3 minutes.
 Every time Claude reads or runs them it costs tokens. The program itself doesn't change.
 
-**Proposal (to confirm before building):**
+**Plan (confirmed by the owner 2026-12-14):**
 1. **One shared start for every test file.** Each file repeats about 20 lines (Qt offscreen,
    fonts, paths, the QApplication, no_block). Move them into one `tests/base.py`; each file
    then starts with one import line. About 600-700 lines less, nothing lost.
