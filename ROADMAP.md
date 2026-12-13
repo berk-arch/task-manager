@@ -193,7 +193,7 @@ brackets only, so older notes still make sense.
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
 | **v0.23.8** | Team: one-line team message to everyone | High | Done, pushed 2026-12-13 |
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
-| **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Built 2026-12-14 |
+| **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Done, pushed 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Requested 2026-12-14, plan below |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
