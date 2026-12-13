@@ -3,29 +3,17 @@ import datetime
 import json
 import os
 import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication                        # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import team as T                                   # noqa: E402
 from questline import window as W                                 # noqa: E402
 from questline.config import INBOX, LOOSE, SCHEMA_VERSION         # noqa: E402
 from questline.store import Store, migrate                        # noqa: E402
 
-from test_phase12 import WindowCase, pump, TODAY, at              # noqa: E402
+from test_phase12 import WindowCase, TODAY, at              # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 12, 9, 0)
 
@@ -40,12 +28,9 @@ def quest_msg(title="Check weld drawing", tid="t1", sender="Berk", **extra):
 
 class TestStore(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.s = Store(self.path)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_v8_file_upgrades(self):
         with open(self.path, "w", encoding="utf-8") as f:
@@ -118,11 +103,8 @@ class TestStore(unittest.TestCase):
 
 class TestMessages(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp()
+        self.root = tmp_dir(self)
         T.join(self.root, "Ahmet", "PC-A", "0.23.1", NOW)
-
-    def tearDown(self):
-        shutil.rmtree(self.root, ignore_errors=True)
 
     def inbox(self):
         return os.path.join(T.person_dir(self.root, "Ahmet"), T.INBOX)
@@ -167,8 +149,8 @@ class TwoCase(WindowCase):
 
     def setUp(self):
         super().setUp()
-        self.root = tempfile.mkdtemp()
-        self.dir2 = tempfile.mkdtemp()
+        self.root = tmp_dir(self)
+        self.dir2 = tmp_dir(self)
         self.a2 = W.MainWindow(os.path.join(self.dir2, "quests.json"))
         for w, name, pc in ((self.w, "Berk", "PC-B"), (self.a2, "Ahmet", "PC-A")):
             w.timer.stop()
@@ -189,8 +171,6 @@ class TwoCase(WindowCase):
         self.a2._quitting = True
         self.a2.close()
         super().tearDown()
-        shutil.rmtree(self.root, ignore_errors=True)
-        shutil.rmtree(self.dir2, ignore_errors=True)
 
     def send(self, ids=None):
         sent = self.w.team_send(ids or [self.a], "Ahmet")

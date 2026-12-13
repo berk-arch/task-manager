@@ -4,34 +4,20 @@ import datetime
 import json
 import os
 import random
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QTime                             # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication                       # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline.config import SCHEMA_VERSION                      # noqa: E402
 from questline.store import Store, migrate                       # noqa: E402
 from questline.settings import Settings                          # noqa: E402
 from questline.focus import WELCOME, WEEKEND, morning_due, greeting, round5   # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT = Qt.MouseButton.LeftButton
 TODAY = datetime.date.today()
 DAY = datetime.timedelta(days=1)
@@ -45,11 +31,6 @@ def weekday_on_or_after(d, weekend=False):
     while (d.weekday() >= 5) != weekend:
         d += DAY
     return d
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 CFG = {"focus_on": True, "focus_ask_time": "08:30", "focus_ask_until": "10:00"}
@@ -101,16 +82,13 @@ class TestRules(unittest.TestCase):
 
 class TestStoreFocus(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.s = Store(self.path)
         self.s.quests.clear()
         self.a = self.s.add_quest("start", "A", 0, 0)
         self.b = self.s.add_quest("start", "B", 200, 0)
         self.c = self.s.add_quest("start", "C", 400, 0)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_v6_file_upgrades(self):
         old = {"version": 6, "categories": [], "chapters": [{"id": "c1", "name": "A"}],
@@ -176,7 +154,7 @@ class TestStoreFocus(unittest.TestCase):
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = W.MainWindow(self.path)
         self.w.resize(1400, 900)
@@ -200,7 +178,6 @@ class WindowCase(unittest.TestCase):
             self.w.focus_dlg.reject()
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def morning(self, day=None, hh=8, mm=30):
         day = day or weekday_on_or_after(TODAY)

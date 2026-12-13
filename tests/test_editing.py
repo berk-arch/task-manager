@@ -1,42 +1,24 @@
 """Phase 7: tidier panel, copy/cut/paste/duplicate, multi-select with bulk edits, Alt-snap
 and the align commands. UI parts run offscreen with real mouse and key events."""
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app, pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPoint, QPointF, QEvent           # noqa: E402
 from PySide6.QtGui import QMouseEvent, QGuiApplication           # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox          # noqa: E402
+from PySide6.QtWidgets import QMessageBox          # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline.config import NODE_W, NODE_H                      # noqa: E402
 from questline.store import Store                                # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 from questline.layout import (snap_to_neighbours, align_row, align_column,   # noqa: E402
                               space_evenly, text_to_titles, GAP)
 
-app.setStyleSheet(QSS)
 LEFT, CTRL, ALT, NONE = (Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
                          Qt.KeyboardModifier.AltModifier, Qt.KeyboardModifier.NoModifier)
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 # ------------------------------------------------------------------ pure logic
@@ -88,14 +70,11 @@ class TestLayout(unittest.TestCase):
 
 class TestStoreEditing(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
         self.s.quests.clear()
         self.ch = self.s.add_chapter("A")
         self.ch2 = self.s.add_chapter("B")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_paste_keeps_inner_links_only(self):
         s = self.s
@@ -155,7 +134,7 @@ class TestStoreEditing(unittest.TestCase):
 # ------------------------------------------------------------------ the window
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.w = W.MainWindow(os.path.join(self.dir, "quests.json"))
         self.w.resize(1500, 900)
         self.w.show()
@@ -182,7 +161,6 @@ class WindowCase(unittest.TestCase):
         W.QMessageBox.question = self._question
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def q(self, qid):
         return self.w.store.quests[qid]
@@ -194,7 +172,7 @@ class WindowCase(unittest.TestCase):
     def send(self, typ, pos, button, buttons, mods):
         vp = self.w.view.viewport()
         ev = QMouseEvent(typ, QPointF(pos), QPointF(vp.mapToGlobal(pos)), button, buttons, mods)
-        QApplication.sendEvent(vp, ev)
+        app.sendEvent(vp, ev)
 
     def drag(self, a, b, mods=NONE, steps=6):
         self.send(QEvent.Type.MouseButtonPress, a, LEFT, LEFT, mods)

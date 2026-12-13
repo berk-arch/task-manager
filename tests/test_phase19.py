@@ -3,29 +3,20 @@ import datetime
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication, QLabel                 # noqa: E402
+from PySide6.QtWidgets import QLabel                 # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import calview as C                                # noqa: E402
 from questline.store import Store                                 # noqa: E402
 from questline.settings import Settings                           # noqa: E402
 from questline.help import help_dialog                            # noqa: E402
 
-from test_phase12 import WindowCase, pump, TODAY, DAY             # noqa: E402
+from test_phase12 import WindowCase, TODAY, DAY             # noqa: E402
 
 D = datetime.date
 
@@ -36,14 +27,11 @@ def iso(d):
 
 class StoreCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
         self.s.quests.clear()
         self.ch = next(c["id"] for c in self.s.chapters if not c.get("special"))
         self.now = datetime.datetime(2026, 12, 9, 10, 0)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def add(self, title, due="", time="", cid=None):
         qid = self.s.add_quest(cid or self.ch, title, 0, 0)

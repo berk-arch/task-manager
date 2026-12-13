@@ -3,25 +3,13 @@
 import datetime
 import json
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QTime                          # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
-from PySide6.QtWidgets import QApplication                    # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                             # noqa: E402
 from questline import window_day as WD                        # noqa: E402
@@ -30,9 +18,7 @@ from questline.reminders import (pending, summary, in_work_time, snooze_choices,
                                  remind_choices)
 from questline.settings import Settings, DEFAULTS             # noqa: E402
 from questline.store import Store, migrate                    # noqa: E402
-from questline.theme import QSS                               # noqa: E402
 
-app.setStyleSheet(QSS)
 CFG = dict(DEFAULTS)
 MON = datetime.datetime(2026, 11, 30, 10, 0)        # a Monday, inside working hours
 D = datetime.timedelta
@@ -42,21 +28,13 @@ def at(day_offset=0, hh=10, mm=0):
     return (MON + D(days=day_offset)).replace(hour=hh, minute=mm)
 
 
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
-
-
 class StoreCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.s = Store(self.path)
         self.s.quests.clear()
         self.ch = self.s.add_chapter("A")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def q(self, title="Quest", **kw):
         qid = self.s.add_quest(self.ch, title, len(self.s.quests) * 200, 0)
@@ -203,7 +181,7 @@ class FakeTray:
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.w = W.MainWindow(os.path.join(self.dir, "quests.json"))
         self.w.resize(1400, 850)
         self.w.show()
@@ -224,7 +202,6 @@ class WindowCase(unittest.TestCase):
         self.w.tray = None
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def q(self, qid):
         return self.w.store.quests[qid]

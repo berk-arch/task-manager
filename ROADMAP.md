@@ -195,7 +195,7 @@ brackets only, so older notes still make sense.
 | **v0.23.9** | Broad check and test of the whole program (after the team is done) | High | Done, pushed 2026-12-13 |
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Done, pushed 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
-| v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Plan confirmed 2026-12-14 |
+| **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Built 2026-12-14 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2068,6 +2068,33 @@ Every time Claude reads or runs them it costs tokens. The program itself doesn't
 
 **Aim:** about a third fewer lines (to about 6,000) and the full run under 2 minutes, with
 every behaviour still checked. Measured before and after, and reported.
+
+**Built 2026-12-14. Measured:**
+
+| | Before | After |
+| --- | --- | --- |
+| Full run | 184 s | **69 s** |
+| Tests | 537 | 537 (all pass) |
+| Lines in tests/ | about 9,010 | about 8,560 (with the new base.py and run.py) |
+| One version's tests | (no way to run them alone) | `--only`: a few seconds |
+| Output of a run | a dot per test and long tracebacks | one line (failures only when there are any) |
+
+- **Most of the time went to three tests** (116 of 184 s): they set the app's style again in
+  the middle of the run, which made Qt restyle every window earlier tests had left behind. The
+  style is now set once in `tests/base.py`; those three take under a second each.
+- **`tests/base.py`**: the ~20-line start of every file (Qt offscreen, fonts, paths, the
+  QApplication, the style, no_block) is now one import line. `tmp_dir(self)` replaces the
+  temporary-folder code and about 30 tearDown functions that only deleted a folder.
+- **`tests/run.py`**: the quiet runner (`--only`, `--slow`).
+  `python -m unittest discover -s tests` still works the same.
+- **Fewer lines than hoped, on purpose:** after reading the tests that looked like repeats
+  (same names in two files, near-twins in one file), they turned out to check different things
+  (the task list vs. the chapter list, the rule vs. the window, the mini window vs. the data).
+  Dropping them would have lost real checks, so none were dropped; the plan said every
+  behaviour stays checked. The savings in tokens come mainly from the one-line output and from
+  running only the version's tests while building.
+- CLAUDE.md has the rule for new tests (start with `from base import ...`, `tmp_dir`, one test
+  per behaviour, no `app.setStyleSheet` inside a test).
 
 ## Dropped: select several quests by holding the right mouse button - requested and dropped 2026-12-14
 

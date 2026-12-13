@@ -3,27 +3,14 @@
 Qt passes the button's "checked" (False) to the slot; admin_open took it as the mode, so a
 click did nothing (the earlier tests called admin_open() directly). These click the buttons.
 """
-import os
-import sys
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication                        # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()
 
 import unittest                                                   # noqa: E402
 
 from questline import teamlock as L                               # noqa: E402
 
-from test_phase12 import pump                                     # noqa: E402
 from test_v0_23_5 import AdminCase                                # noqa: E402
 
 

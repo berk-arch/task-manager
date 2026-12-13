@@ -2,25 +2,13 @@
 import datetime
 import json
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                     # noqa: E402
 from PySide6.QtTest import QTest                                  # noqa: E402
-from PySide6.QtWidgets import QApplication                        # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import endday as E                                 # noqa: E402
 from questline import report as R                                 # noqa: E402
@@ -29,7 +17,7 @@ from questline.editors import task_dates                          # noqa: E402
 from questline.search import find                                 # noqa: E402
 from questline.store import Store, migrate, closed, new_task      # noqa: E402
 
-from test_phase12 import WindowCase, pump                         # noqa: E402
+from test_phase12 import WindowCase                         # noqa: E402
 from test_phase13 import StoreCase, NOW, HAVE                     # noqa: E402
 
 
@@ -37,7 +25,7 @@ class Chain(unittest.TestCase):
     """A -> B -> C in one chapter, plus a side quest S under A."""
 
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         s = self.s = Store(self.path)
         s.quests.clear()
@@ -45,10 +33,6 @@ class Chain(unittest.TestCase):
         self.b = s.add_quest("start", "B", 200, 0, [self.a])
         self.c = s.add_quest("start", "C", 400, 0, [self.b])
         self.side = s.add_quest("start", "S", 0, 120, [self.a], kind="side")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
 
 # ---------------------------------------------------------------- the rules
 

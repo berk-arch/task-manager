@@ -137,14 +137,24 @@ The owner had 55 quests (39 KB) at that time. Above about 300 ms per change, cli
 Use `D:\Anaconda\python.exe` (it has PySide6). Run with `QT_QPA_PLATFORM=offscreen`,
 `QT_QPA_FONTDIR=C:\Windows\Fonts` and `PYTHONIOENCODING=utf-8`, and run the tests with a timeout.
 
-- Tests: `python -m unittest discover -s tests` (about 60 s; add a `tests/test_vX_Y.py` per version;
-  older ones are named `test_phaseN.py`).
+- Tests: `python tests/run.py` (quiet: only failures and one summary line; about 70 s).
+  While building, run only that version's tests: `python tests/run.py --only v0_24` (seconds);
+  run the full set once before each commit. `--slow 15` lists the slowest tests.
+- **Keep the tests compact** (v0.23.11, the owner asked for fewer tokens):
+  - a new file is `tests/test_vX_Y.py` (older ones are `test_phaseN.py`) and starts with
+    `from base import app, pump, tmp_dir` (`tests/base.py`: Qt offscreen, paths, the style,
+    no_block). Don't copy the old ~20-line start into a file again.
+  - temporary folders: `tmp_dir(self)` (removed by itself), no tearDown just for that.
+  - one test per behaviour; reuse a window's helper class (e.g. `WindowCase`, `TwoCase`)
+    instead of building the setup again; don't test the exact wording of a label.
+  - never call `app.setStyleSheet` inside a test: it restyles every window made so far
+    (one test took 75 s because of it). `tests/base.py` sets the style once.
 - Lint: `python -m pyflakes questline tests`
 - 3.10 syntax: `ast.parse(source, feature_version=(3, 10))` on every `.py` file.
 - **Screenshots:** for UI changes, render offscreen with `widget.grab()`, look at them, and send
   them to the owner.
 - **Time-based features:** pass a fake `now` and keep them testable.
 - **Dialogs:** a dialog that opens by itself must not be modal (`exec()` blocks the tests).
-  Every test file calls `no_block.install()` (`tests/no_block.py`): a blocking dialog in a test
+  `tests/base.py` calls `no_block.install()` (`tests/no_block.py`): a blocking dialog in a test
   answers "cancel" at once and the test fails with its title, instead of hanging the run. A test
   that needs an answer replaces the function (e.g. `w.ask = lambda *a, **k: "Title"`).

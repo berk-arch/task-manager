@@ -1,27 +1,16 @@
 """v0.23.7: send back / ask for help, with a note."""
-import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication, QMenu                 # noqa: E402
+from PySide6.QtWidgets import QMenu                 # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import team as T                                   # noqa: E402
 import datetime                                                   # noqa: E402
 
 from questline.store import SENT_STATES, migrate                  # noqa: E402
 
-from test_phase12 import pump                                     # noqa: E402
 from test_v0_23_1 import TwoCase                                  # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 12, 9, 0)

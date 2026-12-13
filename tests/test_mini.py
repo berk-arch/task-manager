@@ -1,28 +1,15 @@
 """UI tests for the mini window, using real clicks/keys on an offscreen Qt."""
 import os
-import sys
 import json
-import shutil
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPoint                      # noqa: E402
 from PySide6.QtTest import QTest                           # noqa: E402
-from PySide6.QtWidgets import QApplication                 # noqa: E402
 
-from questline.theme import QSS                            # noqa: E402
 from questline.window import MainWindow                    # noqa: E402
 from questline.mini import MiniRow                         # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
-app.setStyleSheet(QSS)
 
 
 def spin(n=3):
@@ -32,7 +19,7 @@ def spin(n=3):
 
 class MiniCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = self.open_window()
         s = self.w.store
@@ -54,7 +41,6 @@ class MiniCase(unittest.TestCase):
     def tearDown(self):
         self.w.close()
         spin()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def rows(self):
         return [r for r in self.w.mini.rows if isinstance(r, MiniRow)]
@@ -146,7 +132,7 @@ class MiniCase(unittest.TestCase):
         ev = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QP(0, 0), QP(0, 120),
                          Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
                          Qt.ScrollPhase.NoScrollPhase, False)
-        QApplication.sendEvent(m.todo_box, ev)
+        app.sendEvent(m.todo_box, ev)
         spin()
         self.assertEqual(m.page_label.text(), "2 / 3")
         # completing everything on the last page moves back instead of showing an empty page

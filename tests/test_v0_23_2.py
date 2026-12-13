@@ -1,29 +1,18 @@
 """v0.23.2: sent quests on the map, hiding them, and the morning "No answer yet" list."""
 import datetime
-import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                     # noqa: E402
-from PySide6.QtWidgets import QApplication                        # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import team as T                                   # noqa: E402
 from questline.focus_ui import FocusDialog                        # noqa: E402
 from questline.mini import MiniRow                                # noqa: E402
 from questline.store import sent_away                             # noqa: E402
 
-from test_phase12 import pump, TODAY, at                          # noqa: E402
+from test_phase12 import TODAY, at                          # noqa: E402
 from test_v0_23_1 import TwoCase                                  # noqa: E402
 
 DAY = datetime.timedelta(days=1)

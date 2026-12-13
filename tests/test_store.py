@@ -1,17 +1,14 @@
-"""Tests for the data layer. Standard library only, so they also run on the work PC:
+"""Tests for the data layer. No windows here (only the data code):
 
     python -m unittest discover -s tests          (from the project folder)
 """
 import os
-import sys
 import json
 import shutil
-import tempfile
 import datetime
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+import base  # Qt offscreen, paths, no_block: before any Qt use
 
 from questline.config import SCHEMA_VERSION, INBOX, LOOSE        # noqa: E402
 from questline.store import Store, History, migrate, NewerFormatError  # noqa: E402
@@ -19,11 +16,8 @@ from questline.store import Store, History, migrate, NewerFormatError  # noqa: E
 
 class TempDirCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = base.tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def write(self, data):
         with open(self.path, "w", encoding="utf-8") as f:
@@ -67,7 +61,7 @@ class TestFileHandling(TempDirCase):
         self.assertEqual(s.to_dict()["version"], SCHEMA_VERSION)
 
     def test_real_v1_data_from_archive(self):
-        src = os.path.join(os.path.dirname(HERE), "archive", "quests_before_v0.3.json")
+        src = os.path.join(base.APP_DIR, "archive", "quests_before_v0.3.json")
         if not os.path.exists(src):
             self.skipTest("archive file not present")
         shutil.copyfile(src, self.path)

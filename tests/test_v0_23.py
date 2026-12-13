@@ -1,40 +1,24 @@
 """v0.23: Team step 1 - the shared team folder, joining, the friends list."""
 import datetime
 import os
-import shutil
-import sys
-import tempfile
 import threading
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication                        # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import team as T                                   # noqa: E402
 from questline.team_link import TeamLink                          # noqa: E402
 from questline.settings import Settings                           # noqa: E402
 
-from test_phase12 import WindowCase, pump, TODAY, at              # noqa: E402
+from test_phase12 import WindowCase, TODAY, at              # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 11, 9, 0)
 
 
 class FolderCase(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp()
-
-    def tearDown(self):
-        shutil.rmtree(self.root, ignore_errors=True)
+        self.root = tmp_dir(self)
 
     def log(self):
         with open(os.path.join(self.root, T.LOG_FILE), encoding="utf-8") as f:
@@ -174,15 +158,11 @@ class TestLink(unittest.TestCase):
 class TeamCase(WindowCase):
     def setUp(self):
         super().setUp()
-        self.root = tempfile.mkdtemp()
+        self.root = tmp_dir(self)
         self.w.team_auto = False
         self.w.team.inline = True
         self.w.team_pc = "PC-ME"
         self.clock = at(TODAY, 9, 0)
-
-    def tearDown(self):
-        super().tearDown()
-        shutil.rmtree(self.root, ignore_errors=True)
 
     def join(self, name="Berk", folder=None):
         dlg = self.w.team_open_join()

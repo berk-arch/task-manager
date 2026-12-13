@@ -2,24 +2,15 @@
 end-of-day window, Questline's own taskbar icon, and the part names (tooltips, the Help
 window's Parts page, pop-up window titles)."""
 import datetime
-import os
 import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import QTime                                 # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication, QLabel, QWidget      # noqa: E402
+from PySide6.QtWidgets import QLabel, QWidget      # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import app as A                                   # noqa: E402
 from questline import endday as E                                # noqa: E402
@@ -28,7 +19,7 @@ from questline import report as R                                # noqa: E402
 from questline.help import help_dialog                           # noqa: E402
 from questline.icons import app_icon                             # noqa: E402
 
-from test_phase12 import WindowCase as EndDayCase, at, pump, LEFT, CFG     # noqa: E402
+from test_phase12 import WindowCase as EndDayCase, at, LEFT, CFG     # noqa: E402
 from test_phase13 import StoreCase, NOW, HAVE                    # noqa: E402
 
 

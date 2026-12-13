@@ -4,51 +4,31 @@ UI parts run offscreen with real mouse / key events. No real browser is started:
 MainWindow.open_url is replaced by a recorder."""
 import json
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 import datetime
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                 # noqa: E402
 from PySide6.QtGui import QFontMetricsF                       # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
-from PySide6.QtWidgets import QApplication, QInputDialog      # noqa: E402
+from PySide6.QtWidgets import QInputDialog      # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline.config import SCHEMA_VERSION, JIRA_SUFFIX      # noqa: E402
 from questline.store import Store, migrate, valid_url         # noqa: E402
-from questline.theme import QSS, DUE_TINT, STATUS_STYLE, WAIT_FILL   # noqa: E402
+from questline.theme import DUE_TINT, STATUS_STYLE, WAIT_FILL   # noqa: E402
 from questline.map_items import card_fill, fit_card_title, TITLE_BOX   # noqa: E402
 from questline.textfit import suffix_x                        # noqa: E402
 
-app.setStyleSheet(QSS)
 CTRL, LEFT = Qt.KeyboardModifier.ControlModifier, Qt.MouseButton.LeftButton
 URL = "https://jira.example.local/browse/ENG-142"
 
 
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
-
-
 class TestStoreJira(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_valid_url(self):
         for good in (URL, "http://jira:8080/browse/A-1", "HTTPS://x.y"):
@@ -128,7 +108,7 @@ class TestCardLook(unittest.TestCase):
 class WindowCase(unittest.TestCase):
     def setUp(self):
         from questline.window import MainWindow
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.w = MainWindow(os.path.join(self.dir, "quests.json"))
         self.w.resize(1300, 760)
         self.w.show()
@@ -150,7 +130,6 @@ class WindowCase(unittest.TestCase):
         self.w.close()
         if self.w.mini.isVisible():
             self.w.mini.close_for_quit()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def node(self, qid=None):
         return self.w.nodes[qid or self.q]

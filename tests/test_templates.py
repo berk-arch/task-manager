@@ -1,14 +1,11 @@
 """Templates: valid structure, readable layout, correct insertion, one-step undo."""
 import os
-import sys
 import shutil
 import datetime
 import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from questline.config import NODE_W, NODE_H, DEFAULT_CATEGORIES   # noqa: E402
 from questline.store import Store                                   # noqa: E402
@@ -19,11 +16,8 @@ TODAY = datetime.date(2026, 11, 30)
 
 class TemplateCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_definitions_are_valid(self):
         known_cats = {n for n, _ in DEFAULT_CATEGORIES}
@@ -92,14 +86,7 @@ class TemplateCase(unittest.TestCase):
 
 class TemplateUiCase(unittest.TestCase):
     def test_insert_from_window_and_undo_in_one_step(self):
-        from PySide6.QtWidgets import QApplication
-        from questline.theme import QSS
         import questline.window as W
-        app = QApplication.instance() or QApplication(sys.argv)
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import no_block                                                   # noqa: E402
-        no_block.install()                      # tests never wait for a dialog nobody answers
-        app.setStyleSheet(QSS)
         d = tempfile.mkdtemp()
         try:
             w = W.MainWindow(os.path.join(d, "quests.json"))

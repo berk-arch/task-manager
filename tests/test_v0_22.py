@@ -1,24 +1,14 @@
 """v0.22: the easter eggs."""
 import datetime
-import os
 import random
-import sys
 import time
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                     # noqa: E402
-from PySide6.QtWidgets import QApplication, QLabel                # noqa: E402
+from PySide6.QtWidgets import QLabel                # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import eggs as E                                   # noqa: E402
 from questline import map_items as MI                             # noqa: E402
@@ -26,7 +16,7 @@ from questline.eggs_ui import NoteWindow, Celebration             # noqa: E402
 from questline.endday_ui import EndDayDialog                      # noqa: E402
 from questline.window_eggs import KEY_NAMES                       # noqa: E402
 
-from test_phase12 import WindowCase, pump, TODAY, at              # noqa: E402
+from test_phase12 import WindowCase, TODAY, at              # noqa: E402
 
 D = datetime.date
 MON = D(2026, 12, 7)        # a Monday

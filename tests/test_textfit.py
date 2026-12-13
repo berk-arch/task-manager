@@ -3,22 +3,12 @@
 Offscreen Qt has no fonts of its own, so the Windows font folder is handed to it.
 On a machine without Segoe UI the size-sensitive tests are skipped."""
 import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtGui import QFont, QFontInfo, QFontMetricsF    # noqa: E402
-from PySide6.QtWidgets import QApplication                    # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline.textfit import wrap, fit, ELLIPSIS             # noqa: E402
 from questline.map_items import fit_card_title, TITLE_BOX, TITLE_SIZES   # noqa: E402
@@ -127,10 +117,8 @@ class TestMiniTitles(unittest.TestCase):
     def test_long_title_uses_two_lines_in_mini_row(self):
         import shutil
         import tempfile
-        from questline.theme import QSS
         from questline.window import MainWindow
         from questline.mini import MiniRow
-        app.setStyleSheet(QSS)
         d = tempfile.mkdtemp()
         try:
             w = MainWindow(os.path.join(d, "quests.json"))

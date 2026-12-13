@@ -1,32 +1,21 @@
 """Phase 15 (Comfort): the map redraws only the cards that changed, search (Ctrl+F), zoom to
 fit, Enter = next quest, F2 = rename, and Export backup."""
 import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 import datetime                                                   # noqa: E402
 import json                                                       # noqa: E402
 import shutil                                                     # noqa: E402
-import tempfile                                                   # noqa: E402
 
 from PySide6.QtCore import Qt                                     # noqa: E402
 from PySide6.QtTest import QTest                                  # noqa: E402
-from PySide6.QtWidgets import QApplication                      # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import backup as B                                 # noqa: E402
 from questline.search import find                                 # noqa: E402
-from test_phase12 import WindowCase, pump                        # noqa: E402
+from test_phase12 import WindowCase                        # noqa: E402
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 
@@ -234,7 +223,7 @@ class TestKeys(WindowCase):
 class TestBackup(WindowCase):
     def setUp(self):
         super().setUp()
-        self.out = tempfile.mkdtemp()
+        self.out = tmp_dir(self)
         self.asked = []
         self.answer = self.out
 
@@ -243,10 +232,6 @@ class TestBackup(WindowCase):
             return self.answer
         self.w.pick_folder_fn = pick
         self.clock = datetime.datetime(2026, 12, 4, 9, 30)
-
-    def tearDown(self):
-        super().tearDown()
-        shutil.rmtree(self.out, ignore_errors=True)
 
     def test_name_and_no_overwrite(self):
         now = datetime.datetime(2026, 12, 4, 9, 5)

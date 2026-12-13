@@ -2,14 +2,9 @@
 Excel report."""
 import datetime
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from questline import daycount as DC                              # noqa: E402
 from questline import endday as E                                 # noqa: E402
@@ -89,7 +84,7 @@ class TestLog(unittest.TestCase):
 
 class TestReport(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
         for c in [c for c in self.s.chapters if not c.get("special")]:
             self.s.delete_chapter(c["id"])
@@ -97,14 +92,12 @@ class TestReport(unittest.TestCase):
         self.a = self.s.add_chapter("Alpha")
         self.b = self.s.add_chapter("Beta")
         for qid, q in quests().items():
-            base = self.s.add_quest(self.a, q["title"], 0, 0)
-            qq = self.s.quests[qid] = self.s.quests.pop(base)
+            made = self.s.add_quest(self.a, q["title"], 0, 0)
+            qq = self.s.quests[qid] = self.s.quests.pop(made)
             qq["id"] = qid
             qq.update({k: v for k, v in q.items() if k != "chapter"})
             qq["chapter"] = self.a if q["chapter"] == "a" else self.b
 
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_collect(self):
         d = R.collect(self.s, now=NOW)

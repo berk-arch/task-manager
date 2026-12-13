@@ -3,26 +3,15 @@ answers (5 steps + feeling) and their log line, old v0.14 answers, and the Arabi
 import datetime
 import os
 import random
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QTime                             # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import (QApplication, QPushButton, QStyle,  # noqa: E402
+from PySide6.QtWidgets import (QPushButton, QStyle,   # noqa: E402
                                QStyleOptionSpinBox)
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline import endday as E                                # noqa: E402
@@ -33,17 +22,10 @@ from questline.focus_ui import FocusDialog, FocusSettingsDialog  # noqa: E402
 from questline.reminders_ui import ReminderSettingsDialog        # noqa: E402
 from questline.settings import Settings                          # noqa: E402
 from questline.store import Store, clean_daily                   # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT = Qt.MouseButton.LeftButton
 TODAY = datetime.date.today()
 DAY = datetime.timedelta(days=1)
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 def click_arrow(box, up):
@@ -58,12 +40,9 @@ def click_arrow(box, up):
 
 class TestTimeBoxes(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.store = Store(os.path.join(self.dir, "quests.json"))
         self.settings = Settings(os.path.join(self.dir, "settings.json"))
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def all_boxes(self):
         """Every time box Questline shows, in its real window."""
@@ -95,7 +74,7 @@ class TestTimeBoxes(unittest.TestCase):
 
 class TestTopBar(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.w = W.MainWindow(os.path.join(self.dir, "quests.json"))
         self.w.timer.stop()
         self.w.day_timer.stop()
@@ -106,7 +85,6 @@ class TestTopBar(unittest.TestCase):
     def tearDown(self):
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_no_undo_redo_buttons_icons_only(self):
         texts = [b.text() for b in self.w.findChildren(QPushButton)]
@@ -180,7 +158,7 @@ class TestAnswers(unittest.TestCase):
 
 class TestFinishWindow(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = W.MainWindow(self.path)
         self.w.timer.stop()
@@ -196,7 +174,6 @@ class TestFinishWindow(unittest.TestCase):
             self.w.end_dlg.reject()
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_feelings_worst_left_best_right(self):              # v0.14.3
         dlg = self.w.open_end(self.clock)

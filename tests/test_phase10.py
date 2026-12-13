@@ -2,55 +2,34 @@
 and reorder, the fold-away chapter list and the mini window's "Hide waiting" tick."""
 import json
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app, pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPoint                            # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication, QLineEdit, QInputDialog   # noqa: E402
+from PySide6.QtWidgets import QLineEdit, QInputDialog   # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline.config import INBOX, LOOSE                        # noqa: E402
 from questline.store import Store                                # noqa: E402
 from questline.settings import Settings                          # noqa: E402
 from questline.editors import TITLE_MAX_LINES                    # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT, NONE = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 ALT = Qt.KeyboardModifier.AltModifier
 
 LONG = "Update the mounting bracket drawing after the supplier tolerance change on view B"
 
 
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
-
-
 class TestStore(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
         self.a = self.s.add_chapter("A")
         self.b = self.s.add_chapter("B")
         self.c = self.s.add_chapter("C")
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def users(self):
         return [c["id"] for c in self.s.chapters if not c.get("special")]
@@ -91,7 +70,7 @@ class TestStore(unittest.TestCase):
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = W.MainWindow(self.path)
         self.w.resize(1500, 1000)
@@ -112,7 +91,6 @@ class WindowCase(unittest.TestCase):
     def tearDown(self):
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def tasks(self):
         return [t["text"] for t in self.s.quests[self.qid]["subtasks"]]
@@ -158,7 +136,7 @@ class TestTitleBox(WindowCase):
         e = self.w.title_edit
         e.setFocus()
         e.selectAll()
-        QApplication.clipboard().setText("Line one\nline two")
+        app.clipboard().setText("Line one\nline two")
         e.paste()
         self.assertEqual(e.text(), "Line one line two")
 

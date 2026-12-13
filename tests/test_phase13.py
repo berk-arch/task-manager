@@ -3,43 +3,25 @@ supervisor's columns and rows, dates, links, Turkish text), the export window (c
 folder, name, replace), Ctrl+E, and the end-of-day "Also save the Excel report" tick."""
 import datetime
 import os
-import shutil
 import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                    # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication                       # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline import report as R                                # noqa: E402
 from questline.settings import Settings                          # noqa: E402
 from questline.store import Store                                # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT = Qt.MouseButton.LeftButton
 NOW = datetime.datetime(2026, 12, 2, 10, 0)         # a Wednesday
 TODAY = NOW.date()
 DAY = datetime.timedelta(days=1)
 HAVE = R.have_openpyxl()
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 def fill_store(s):
@@ -74,13 +56,9 @@ def fill_store(s):
 
 class StoreCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.s = Store(os.path.join(self.dir, "quests.json"))
         self.a, self.b, self.q = fill_store(self.s)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
 
 class TestCollect(StoreCase):
     def test_rows_counts_and_order(self):
@@ -200,7 +178,7 @@ class TestWorkbook(StoreCase):
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.out = os.path.join(self.dir, "reports")
         os.mkdir(self.out)
         self.w = W.MainWindow(os.path.join(self.dir, "quests.json"))
@@ -224,7 +202,6 @@ class WindowCase(unittest.TestCase):
                 d.close()
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
 
 class TestExportWindow(WindowCase):

@@ -1,45 +1,27 @@
 """Phase 9: "waits for" links across chapters, the quest picker, the panel's Waits for / Blocks
 list, the link badge on cards, and the regrouped right-click menus."""
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app, pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPointF, QEvent                   # noqa: E402
 from PySide6.QtGui import QMouseEvent                            # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox, QMenu, QPushButton   # noqa: E402
+from PySide6.QtWidgets import QMessageBox, QMenu, QPushButton   # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline import links_ui                                   # noqa: E402
 from questline.links_ui import picker_choices, QuestPicker, WAITS, BLOCKS   # noqa: E402
 from questline.store import Store                                # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT, NONE = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 class StoreCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         s = self.s = Store(self.path)
         s.quests.clear()
@@ -49,10 +31,6 @@ class StoreCase(unittest.TestCase):
         self.spec = s.add_quest(self.ch1, "Write spec", 0, 0)
         self.proto = s.add_quest(self.ch2, "Prototype", 0, 0)
         self.ship = s.add_quest(self.ch3, "Ship it", 0, 0)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
 
 class TestStoreLinks(StoreCase):
     def test_lock_and_unlock_across_chapters(self):
@@ -167,7 +145,7 @@ class TestPickerDialog(StoreCase):
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.w = W.MainWindow(os.path.join(self.dir, "quests.json"))
         self.w.resize(1500, 900)
         self.w.show()
@@ -198,7 +176,6 @@ class WindowCase(unittest.TestCase):
         W.QMessageBox.question = self._question
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def select(self, qid):
         self.w.open_quest(qid)
@@ -264,7 +241,7 @@ class TestWindowLinks(WindowCase):
         pos = self.w.view.mapFromScene(node.mapToScene(b.center()))
         for typ, btns in ((QEvent.Type.MouseButtonPress, LEFT), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
             ev = QMouseEvent(typ, QPointF(pos), QPointF(vp.mapToGlobal(pos)), LEFT, btns, NONE)
-            QApplication.sendEvent(vp, ev)
+            app.sendEvent(vp, ev)
         pump(8)
         self.assertEqual((self.w.cur, self.w.selected), (self.ch2, self.x))
         self.assertIn("Blocks (other chapter)", self.w.nodes[self.x].toolTip())

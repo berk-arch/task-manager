@@ -1,27 +1,18 @@
 """Phase 17: the tall layout for a vertical monitor (top and bottom instead of left and right),
 with an automatic switch by the window's shape."""
 import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import app, pump  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPoint                             # noqa: E402
-from PySide6.QtWidgets import QApplication, QBoxLayout, QMenu      # noqa: E402
+from PySide6.QtWidgets import QBoxLayout, QMenu      # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline.settings import Settings                          # noqa: E402
 from questline.window_layout import PANEL_W                       # noqa: E402
 
-from test_phase12 import WindowCase, pump                         # noqa: E402
+from test_phase12 import WindowCase                         # noqa: E402
 
 D = QBoxLayout.Direction
 

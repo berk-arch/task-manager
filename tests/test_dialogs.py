@@ -1,25 +1,14 @@
 """UI tests for the deadline dialog, driven with real mouse/keyboard events.
 Runs without a screen (offscreen Qt). Needs PySide6, like the app itself."""
-import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import app  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt, QPoint                      # noqa: E402
 from PySide6.QtTest import QTest                           # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton    # noqa: E402
+from PySide6.QtWidgets import QPushButton    # noqa: E402
 
-from questline.theme import QSS                            # noqa: E402
 from questline.dialogs import DeadlineDialog               # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
-app.setStyleSheet(QSS)
 
 
 class TestDeadlineTime(unittest.TestCase):

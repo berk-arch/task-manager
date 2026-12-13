@@ -1,38 +1,17 @@
 """Calm mode (card animations off) and the frame timer stopping when nothing moves."""
 import os
-import shutil
-import sys
-import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication                    # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
-
-from questline.theme import QSS                               # noqa: E402
 from questline.window import MainWindow                       # noqa: E402
 from questline.settings import Settings                       # noqa: E402
-
-app.setStyleSheet(QSS)
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 class CalmCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = MainWindow(self.path)
         self.w.show()
@@ -46,7 +25,6 @@ class CalmCase(unittest.TestCase):
     def tearDown(self):
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def node(self):
         return self.w.nodes[self.a]

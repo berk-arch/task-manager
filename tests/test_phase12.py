@@ -5,32 +5,20 @@ import datetime
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+from base import pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
 from PySide6.QtCore import Qt                                    # noqa: E402
 from PySide6.QtTest import QTest                                 # noqa: E402
-from PySide6.QtWidgets import QApplication                       # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import window as W                                # noqa: E402
 from questline import endday as E                                # noqa: E402
 from questline.settings import Settings, DEFAULTS                # noqa: E402
 from questline.store import clean_daily                          # noqa: E402
-from questline.theme import QSS                                  # noqa: E402
 
-app.setStyleSheet(QSS)
 LEFT = Qt.MouseButton.LeftButton
 TODAY = datetime.date.today()
 DAY = datetime.timedelta(days=1)
@@ -39,11 +27,6 @@ CFG = {k: DEFAULTS[k] for k in DEFAULTS if k.startswith(("end_", "ot"))}
 
 def at(day, hh, mm=0):
     return datetime.datetime.combine(day, datetime.time(hh, mm))
-
-
-def pump(n=4):
-    for _ in range(n):
-        app.processEvents()
 
 
 class TestRules(unittest.TestCase):
@@ -131,7 +114,7 @@ def quest(title, done_at=""):
 
 class TestLog(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "questline_log.txt")
         d = self.d = datetime.date(2026, 12, 1)
         self.quests = {"a": quest("Update the mounting bracket drawing", "2026-12-01T10:00:00"),
@@ -140,9 +123,6 @@ class TestLog(unittest.TestCase):
                        "d": quest("Send drawing to review"),                 # focus, not done
                        "e": quest("Old one", "2026-11-30T17:00:00")}         # closed yesterday
         self.entry = lambda **kw: E.build_entry(d, self.quests, ["a", "b", "d"], **kw)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_entry_counts_and_lines(self):
         text = self.entry(arrived="08:00", answered=True, mood="light", note="lots of meetings",
@@ -202,7 +182,7 @@ class TestLog(unittest.TestCase):
 
 class WindowCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         self.w = W.MainWindow(self.path)
         self.w.resize(1400, 900)
@@ -232,7 +212,6 @@ class WindowCase(unittest.TestCase):
                 dlg.reject()
         self.w.close()
         pump()
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def log(self):
         with open(self.w.log_file, encoding="utf-8") as f:

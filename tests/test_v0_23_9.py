@@ -4,28 +4,19 @@ import datetime
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import app, pump, tmp_dir  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication, QMessageBox          # noqa: E402
+from PySide6.QtWidgets import QMessageBox          # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import overview, report, team as T, teamlock as L  # noqa: E402
 from questline.settings import Settings                           # noqa: E402
 from questline.store import FileBusyError, Store                  # noqa: E402
 
-from test_phase12 import WindowCase, pump, TODAY, DAY, at         # noqa: E402
+from test_phase12 import WindowCase, TODAY, DAY, at         # noqa: E402
 from test_v0_23_1 import TwoCase                                  # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 14, 9, 0)
@@ -33,15 +24,12 @@ NOW = datetime.datetime(2026, 12, 14, 9, 0)
 
 class FileCase(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = tmp_dir(self)
         self.path = os.path.join(self.dir, "quests.json")
         s = Store(self.path)
         s.add_quest("start", "MY REAL WORK", 0, 0)
         s.save()
         Store(self.path).save()             # a normal second start: .bak = the real work
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
 
     def has_work(self, path):
         with open(path, encoding="utf-8") as f:
@@ -143,7 +131,7 @@ class TestWindow(WindowCase):
             raise PermissionError(32, "in use")
         w.store.save = fail
         self.assertFalse(w.save())                               # no_block: never blocks
-        boxes = [x for x in QApplication.topLevelWidgets()
+        boxes = [x for x in app.topLevelWidgets()
                  if isinstance(x, QMessageBox) and x.isVisible()]
         self.assertTrue(boxes)
         for b in boxes:

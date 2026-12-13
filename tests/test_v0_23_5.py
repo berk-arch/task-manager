@@ -1,21 +1,10 @@
 """v0.23.5: the admin password, locked shared files, sent quests open, Ctrl+E uses Share..."""
 import json
 import os
-import sys
 import unittest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-if os.path.isdir(r"C:\Windows\Fonts"):
-    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+from base import pump  # Qt offscreen, paths, no_block: before any Qt use
 
-from PySide6.QtWidgets import QApplication                        # noqa: E402
-
-app = QApplication.instance() or QApplication(sys.argv)
-import no_block                                                   # noqa: E402
-no_block.install()                      # tests never wait for a dialog nobody answers
 
 from questline import overview as O                               # noqa: E402
 from questline import team as T                                   # noqa: E402
@@ -24,7 +13,6 @@ from questline.admin_ui import check_text                         # noqa: E402
 from questline.config import INBOX, VERSION                       # noqa: E402
 from questline.report_ui import save_report                       # noqa: E402
 
-from test_phase12 import pump                                     # noqa: E402
 from test_v0_23_1 import TwoCase, NOW                             # noqa: E402
 
 KEYS = L.new_keys(1024)                 # small and made once: the tests stay quick
@@ -290,25 +278,19 @@ class TestAdminWindows(AdminCase):
 
     def test_password_windows_fit_their_text(self):
         from questline.admin_ui import AdminWindow
-        from questline.theme import QSS
-        old = app.styleSheet()
-        app.setStyleSheet(QSS)                      # the real look: its fonts set the height
-        try:
-            for mode in ("setup", "report", "change"):
-                dlg = AdminWindow(mode)
-                if mode == "report":                # a long folder path wraps (v0.23.6)
-                    dlg.set_folder("C:\\Users\\someone\\AppData\\Local\\Temp\\a long "
-                                   "folder name\\reports", "Team report 2026-12-12.xlsx")
-                dlg.show()
-                pump()
-                need = dlg.layout().heightForWidth(dlg.width())
-                self.assertGreaterEqual(dlg.height(), need, mode)
-                dlg.finished_ok(check_text([("A%d" % i, "not yet", "") for i in range(6)]))
-                pump()
-                self.assertGreaterEqual(dlg.height(), dlg.layout().heightForWidth(dlg.width()))
-                dlg.close()
-        finally:
-            app.setStyleSheet(old)
+        for mode in ("setup", "report", "change"):      # with the real look (tests/base.py)
+            dlg = AdminWindow(mode)
+            if mode == "report":                # a long folder path wraps (v0.23.6)
+                dlg.set_folder("C:\\Users\\someone\\AppData\\Local\\Temp\\a long "
+                               "folder name\\reports", "Team report 2026-12-12.xlsx")
+            dlg.show()
+            pump()
+            need = dlg.layout().heightForWidth(dlg.width())
+            self.assertGreaterEqual(dlg.height(), need, mode)
+            dlg.finished_ok(check_text([("A%d" % i, "not yet", "") for i in range(6)]))
+            pump()
+            self.assertGreaterEqual(dlg.height(), dlg.layout().heightForWidth(dlg.width()))
+            dlg.close()
 
     def test_check_text_words(self):
         rows = [("Ahmet", "ready", 2), ("Ayse", "not yet", ""), ("Can", "damaged", "")]
