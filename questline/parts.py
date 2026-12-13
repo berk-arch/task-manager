@@ -74,6 +74,9 @@ PARTS = [
     ("panel", "complete_btn", "Complete button", "Space on the map."),
     ("panel", "delete_btn", "Delete button", "Del on the map."),
     ("panel", "group_panel", "Group panel", "Replaces the quest panel when several quests are selected."),
+    ("team", "team_message_btn", "Message everyone button",
+     "One line for the whole team: a notification on everyone's PC (v0.23.8)."),
+    ("team", "team_messages", "Team messages", "The last 10 team messages, newest first."),
     ("panel", "team_box", "Team box",
      "A quest from a teammate: who sent it, Accept / Decline. A sent quest: to whom, their answer."),
     # ---- mini window

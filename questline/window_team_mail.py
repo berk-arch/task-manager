@@ -79,7 +79,7 @@ class TeamMailMixin:
             if line:
                 lines.append(line)
                 changed = True
-                if qid is not None:
+                if qid is not None or msg.get("kind") == "team":
                     self.rem_win.add_team(qid, line)
         self.team_mail = len(messages)
         if changed:
@@ -115,6 +115,9 @@ class TeamMailMixin:
                 msg["from"], title), qid
         if msg["kind"] == "note":               # v0.23.7: a question or a reply
             return self.team_got_note(msg)
+        if msg["kind"] == "team":               # v0.23.8: a message to everyone
+            self.team_keep_message(msg.get("at", ""), msg["from"], msg["text"])
+            return "Team, %s: %s" % (msg["from"], msg["text"]), None
         qid = st.apply_answer(msg)
         if qid is None:
             return None, None
@@ -207,6 +210,47 @@ class TeamMailMixin:
             self.selected = None
         self.schedule_refresh()
         self.statusBar().showMessage("Sent back to %s: %s." % (q["from_name"], q["title"]), 6000)
+        return True
+
+    # ---- v0.23.8: one line to everyone
+    def team_keep_message(self, at, who, text):
+        """The last 10 team messages, newest first, in settings.json (for the Team window)."""
+        msgs = [[at, who, text]] + list(self.settings.get("team_messages"))
+        self.settings.set("team_messages", msgs[:10])
+        self.settings.save()
+        if self.team_win is not None:
+            self.team_win.show_messages(self.team_message_rows())
+
+    def team_message_rows(self, now=None):
+        """(when, who, text) for the Team window: "Today 09:12", "Yesterday 16:40", "11 Dec"."""
+        today = (now or self.now_fn()).date()
+        rows = []
+        for at, who, text in self.settings.get("team_messages"):
+            t = team.parse_stamp(at)
+            if t is None:
+                when = ""
+            else:
+                days = (today - t.date()).days
+                day = "Today" if days == 0 else "Yesterday" if days == 1 else \
+                    "%d %s" % (t.day, t.strftime("%b"))
+                when = "%s %s" % (day, t.strftime("%H:%M"))
+            rows.append((when, "You" if who == self.team_name() else who, text))
+        return rows
+
+    def team_broadcast(self, text=None):
+        """Message everyone... : one line to every person in the team folder but me.
+        text=None asks for it."""
+        if not self.team_joined():
+            return False
+        if text is None:
+            text = self.ask("Message everyone", "One line for the whole team (up to %d "
+                            "characters):" % team.TEAM_MSG_MAX)
+        msg = team.team_message(self.team_name(), text, self.now_fn())
+        if not msg["text"]:
+            return False
+        self.team_queue(team.EVERYONE, msg)
+        self.team_keep_message(msg["at"], self.team_name(), msg["text"])
+        self.statusBar().showMessage("Sent to everyone: “%s”" % msg["text"], 6000)
         return True
 
     def team_what_it_means(self, qid, state):

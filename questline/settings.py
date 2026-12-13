@@ -69,6 +69,7 @@ DEFAULTS = {
     "team_asked": False,        # the welcome window was answered ("Not now" doesn't ask again)
     "team_outbox": [],          # messages not sent yet (folder offline): [[to, message], ...]
     "team_noanswer_day": "",
+    "team_messages": [],        # v0.23.8: the last team messages [[at, from, text], ...]
     "team_share": [],           # chapter ids the team may see (v0.23.4; [] = nothing shared)    # the day the morning "No answer yet" list was last checked
 }
 BEFORE_MIN_CHOICES = (0, 15, 30, 60, 120, 240)
@@ -147,6 +148,10 @@ class Settings:
         v["team_asked"] = bool(v["team_asked"])
         v["team_share"] = [x for x in v["team_share"] if isinstance(x, str)] \
             if isinstance(v["team_share"], list) else []
+        msgs = v["team_messages"]
+        v["team_messages"] = [list(x) for x in msgs if isinstance(x, list) and len(x) == 3
+                              and all(isinstance(y, str) for y in x)][:10] \
+            if isinstance(msgs, list) else []
         box = v["team_outbox"]
         v["team_outbox"] = [list(x) for x in box if isinstance(x, list) and len(x) == 2
                             and isinstance(x[0], str) and isinstance(x[1], dict)] \

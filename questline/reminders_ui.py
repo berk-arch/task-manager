@@ -95,7 +95,7 @@ class ReminderWindow(QWidget):
                 if q is None or closed(q):
                     continue
             elif i["kind"] == "team":
-                if i["qid"] not in st.quests:        # declined or deleted meanwhile
+                if i["qid"] is not None and i["qid"] not in st.quests:   # declined or deleted
                     continue
             else:
                 i["qids"] = [x for x in i["qids"] if x in st.quests and not closed(st.quests[x])]
@@ -169,7 +169,8 @@ class ReminderWindow(QWidget):
             t.setStyleSheet("font-weight:600;color:%s;" % TEXT)
             v.addWidget(t)
             qid = item["qid"]
-            btn("Open", lambda: self.main.open_quest(qid), "Show it on the map")
+            if qid is not None:                     # a team message (v0.23.8) has no quest
+                btn("Open", lambda: self.main.open_quest(qid), "Show it on the map")
         else:
             n = len(item["qids"])
             t = QLabel("%d quest%s overdue" % (n, " is" if n == 1 else "s are"))

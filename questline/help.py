@@ -103,6 +103,9 @@ SHORTCUTS = [
                                     "Decline... removes it, with an optional note"),
         ("Answers", "Accepted, declined, finished and cancelled go back to the sender by "
                     "themselves. When they finish it, your copy is ticked too"),
+        ("Message everyone", "Team window (Ctrl+T) > Message everyone...: one line for the whole "
+                             "team. They get a notification within about 30 seconds; the Team "
+                             "window keeps the last 10"),
         ("Send back / ask for help", "On a quest from a teammate: right-click (or the quest "
                                      "panel) > Ask Berk for help... sends a note, the quest "
                                      "stays yours; Send back to Berk... returns it with a note. "

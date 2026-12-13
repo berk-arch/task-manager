@@ -191,7 +191,7 @@ brackets only, so older notes still make sense.
 | **v0.23.5.1** | Fix: the admin password windows cut off their explanation | High | Done, pushed 2026-12-12 |
 | **v0.23.6** | Team: one combined team Excel report (admin password) | High | Done, pushed 2026-12-12 |
 | **v0.23.7** | Team: send back / ask for help, with a note | High | Done, pushed 2026-12-12 |
-| v0.23.8 | Team: one-line team message to everyone | High | Chosen 2026-12-11 |
+| **v0.23.8** | Team: one-line team message to everyone | High | Built 2026-12-13 |
 | v0.23.9 | Broad check and test of the whole program (after the team is done) | High | Requested 2026-12-12 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Requested 2026-12-12 |
 | v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
@@ -1833,7 +1833,34 @@ updated.
 - **To check on the work PC:** a junior accepts a quest from you, presses Ask for help...; you
   get the notification and Reply...; they Send back... and it is yours again.
 
-## v0.23.8: Team message (idea 7)
+## v0.23.8: Team message (idea 7; agreed with the owner 2026-12-13)
+
+1. **Anyone in the team can send** (owner's choice): Team window (Ctrl+T) > **Message
+   everyone...**, one line (up to 200 characters). It goes to everyone except the sender.
+2. **Receiving:** within about 30 seconds (the mailbox check) a Windows notification
+   ("Team, Berk: Meeting moved to 14:00"), a line in the bell list and the bottom message line.
+   A closed Questline sees it at its next start.
+3. **Read again later:** the Team window shows the **last 10 team messages** with who and when
+   ("Today 09:12, Berk: ..."), your own included. Kept in settings.json on each PC, never in
+   quests.json.
+4. No new top-bar button, nothing on the map, nothing to undo.
+
+**Speed:** one small file per person in the team folder, written by the background helper; the
+list of people is read at the moment of sending, so newcomers get it too. Nothing on clicks.
+
+**What was built (2026-12-13):** all four, as agreed. Details:
+- Team window: a **TEAM MESSAGES** row with **Message everyone...** (off until you join) and the
+  list under it, newest first ("Today 10:12, Berk: ...", "Yesterday 16:00, ...", "11 Dec ...";
+  your own say "You"). The window is taller (540 instead of 420) so the people list still has
+  room.
+- Bell list: a team message has only ✕ (there is no quest to open).
+- Longer than 200 characters: cut at 200. Line breaks become spaces.
+- Offline: it waits in the outbox like quests do and goes out at the next check that works.
+- An older Questline (0.23.7 or before) leaves team messages in its mailbox and shows them
+  after it is updated (they may be old news by then).
+- 8 new tests in `tests/test_v0_23_8.py` (510 in total). Size check OK (one change 269 ms).
+- **To check on the work PC:** Message everyone... on your PC; a junior's PC shows the
+  notification within 30 s and the message in their Team window.
 
 ## v0.23.9: Broad check and test of the whole program (requested 2026-12-12)
 

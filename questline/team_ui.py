@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
                                QPushButton, QTreeWidget, QTreeWidgetItem, QHeaderView, QWidget,
-                               QFileDialog)
+                               QFileDialog, QListWidget)
 
 from . import parts
 from .theme import RED, TEAL, MUTED
@@ -128,7 +128,7 @@ class TeamWindow(QDialog):
         self.setObjectName("teamWindow")
         self.setWindowTitle("Team")
         self.setModal(False)
-        self.resize(520, 420)
+        self.resize(520, 540)           # taller since v0.23.8 (team messages)
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 14)
         v.setSpacing(8)
@@ -157,6 +157,23 @@ class TeamWindow(QDialog):
             h.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         parts.label(self.list, "friends_list")
         v.addWidget(self.list, 1)
+
+        m = QHBoxLayout()                   # v0.23.8: one line to everyone
+        head = QLabel("TEAM MESSAGES")
+        head.setObjectName("h")
+        m.addWidget(head, 1)
+        self.btn_message = QPushButton("Message everyone...")
+        self.btn_message.setToolTip("One line for the whole team (a notification on their PCs)")
+        parts.label(self.btn_message, "team_message_btn")
+        m.addWidget(self.btn_message)
+        v.addLayout(m)
+        self.messages = QListWidget()
+        self.messages.setObjectName("teamMessages")
+        self.messages.setWordWrap(True)
+        self.messages.setFixedHeight(92)
+        self.messages.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+        parts.label(self.messages, "team_messages")
+        v.addWidget(self.messages)
 
         s = QHBoxLayout()                   # v0.23.4: the team overview
         self.btn_share = QPushButton("Share...")
@@ -232,6 +249,15 @@ class TeamWindow(QDialog):
                 it.setForeground(0, QBrush(QColor(RED)))
             self.list.addTopLevelItem(it)
         self.btn_look.setEnabled(False)
+
+    def show_messages(self, rows):
+        """rows: (when, who, text), newest first (v0.23.8)."""
+        self.messages.clear()
+        for when, who, text in rows:
+            self.messages.addItem("%s, %s: %s" % (when, who, text) if when else
+                                  "%s: %s" % (who, text))
+        if not rows:
+            self.messages.addItem("No team messages yet.")
 
     def picked(self):
         items = self.list.selectedItems()

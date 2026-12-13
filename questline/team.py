@@ -21,6 +21,7 @@ read. The receiver deletes them once they are safely in its own quests.json.
             "returned" ("Send back...", with a note, v0.23.7)
     withdraw: the sender took it back ("Cancel sending", v0.23.2)
     note:   a note about a quest both have ("Ask for help...", "Reply...", v0.23.7)
+    team:   a one-line message to everyone (v0.23.8); in the outbox its "to" is EVERYONE
 """
 import datetime
 import getpass
@@ -286,7 +287,19 @@ def note_message(team_id, sender, to, title, text, now):
             "at": stamp(now), "title": title, "text": " ".join((text or "").split())}
 
 
-KINDS = ("quest", "answer", "withdraw", "note")
+TEAM_MSG_MAX = 200         # characters in a team message (v0.23.8)
+EVERYONE = "*"              # outbox "to" of a team message: every person but the sender
+                            # ("*" can't be a folder name, so never a person's name)
+
+
+def team_message(sender, text, now):
+    """v0.23.8: one line for the whole team."""
+    text = " ".join((text or "").split())[:TEAM_MSG_MAX]
+    return {"kind": "team", "v": MSG_VERSION, "team_id": new_team_id(), "from": sender,
+            "to": EVERYONE, "at": stamp(now), "text": text}
+
+
+KINDS = ("quest", "answer", "withdraw", "note", "team")
 
 
 def valid_message(m):
@@ -301,7 +314,7 @@ def valid_message(m):
                         for t in q.get("tasks", [])))
     if m["kind"] == "answer":
         return m.get("state") in ANSWERS
-    if m["kind"] == "note":
+    if m["kind"] in ("note", "team"):
         return isinstance(m.get("text"), str) and bool(m["text"].strip())
     return m["kind"] == "withdraw"
 
@@ -312,6 +325,24 @@ def post(root, items):
     Raises OSError if the team folder can't be reached (then nothing is lost: try again)."""
     if not os.path.isdir(os.path.join(root, PEOPLE)):
         raise OSError("The team folder can't be reached.")
+    flat, which = [], []                # a team message goes to everyone but its sender
+    for i, (to, msg) in enumerate(items):
+        if to == EVERYONE:
+            for p in sorted(os.listdir(os.path.join(root, PEOPLE))):
+                if p != msg["from"] and os.path.isdir(person_dir(root, p)):
+                    flat.append((p, msg))
+                    which.append(i)
+        else:
+            flat.append((to, msg))
+            which.append(i)
+    res = ["ok"] * len(items)
+    for i, r in zip(which, _post(root, flat)):
+        if r != "ok":
+            res[i] = r
+    return res
+
+
+def _post(root, items):
     out = []
     for n, (to, msg) in enumerate(items):
         d = os.path.join(person_dir(root, to), INBOX)

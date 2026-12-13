@@ -295,6 +295,7 @@ class TeamMixin:
             w.btn_report.clicked.connect(self.admin_open)          # v0.23.5
             w.btn_password.clicked.connect(lambda: self.admin_open("change"))
             w.list.itemDoubleClicked.connect(lambda *_: self.team_open_overview())
+            w.btn_message.clicked.connect(lambda: self.team_broadcast())  # v0.23.8
             self.team_win = w
         self.team_show_window()
         self.team_win.show()
@@ -310,6 +311,8 @@ class TeamMixin:
         joined = self.team_joined()
         w.show_me(self.team_name() if joined else "", self.team_pc, self.team_folder())
         w.btn_share.setEnabled(joined)
+        w.btn_message.setEnabled(joined)
+        w.show_messages(self.team_message_rows())
         ids = {c for c, _ in overview.shareable(self.store)}
         w.show_shared(len([c for c in self.settings.get("team_share") if c in ids])
                       if joined else 0)
