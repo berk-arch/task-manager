@@ -196,11 +196,12 @@ brackets only, so older notes still make sense.
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Done, pushed 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Done, pushed 2026-12-14 |
-| v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
-| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
-| v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
-| v0.26 | Milestones and a milestone timeline (format v10) | Medium | Planned |
-| v0.27 | Notes area linked to quests and tasks | High | Design talk first |
+| v0.24 | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | All 4 groups chosen 2026-12-14 (next update) |
+| v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
+| v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
+| v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
+| v0.27 | Milestones and a milestone timeline (format v10) | Medium | Planned |
+| v0.28 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
 | - | Select several quests by holding the right mouse button | - | Dropped 2026-12-14 (Ctrl + left drag is enough) |
@@ -2131,7 +2132,39 @@ whole chapter. A right-click opens the menu; a plain left drag moves the map.
 - Tests in their own file (they send fake mouse events: press, move over cards,
   release, a short click still opening the menu, Ctrl adding, Esc).
 
-## v0.24: Progress page - requested 2026-12-12
+## v0.24: Livelier interface - requested 2026-12-14 (next update)
+
+The owner: "can we make the interface feel more interactive, like by adding small animations
+on buttons etc." Today buttons change colour at once on hover and click (the style sheet can't
+animate); only the quest cards move (they grow on hover and pulse, and Calm turns that off).
+
+**Chosen 2026-12-14 (all four groups):**
+1. **Buttons and ticks:** a button's hover colour fades in and out instead of jumping, and a
+   click gives a short press-in. A task's tick pops in and a line draws across its text.
+2. **Completing quests:** the card flashes briefly; a quest that has just unlocked pulses once.
+3. **Windows and panels:** pop-up windows and the quest panel fade in when they open; the
+   message at the bottom of the window slides in.
+4. **Bars and zoom:** the chapter progress bars fill smoothly; Zoom to fit (Ctrl+0) glides
+   to the new view instead of jumping.
+
+**How (proposal):**
+- Everything lives in its own module (`motion.py`): one small helper that runs a short
+  animation (0.1-0.3 s) and stops. The buttons get it through one app-wide hook, so the many
+  button lines in other files don't change.
+- **Calm mode switches every animation off** (today it covers only the cards); its tooltip and
+  the F1 help say so.
+- The look stays the same at rest: same colours, same sizes. Only the moment of change moves.
+
+**Cost (warned 2026-12-14):** nothing runs at rest; an animation only runs while something
+moves and redraws only the small part that changes. Saving, undo and the size limits aren't
+touched. On a slow PC or over remote desktop, many at once (e.g. completing 20 quests together)
+could feel choppy: then Calm mode turns them all off. `tools/size_check.py` is run after
+building, as the map is touched.
+
+- Tests in `tests/test_v0_24.py` (fake clock: each animation starts, ends in the right state,
+  and does nothing in Calm mode). Screenshots of the in-between moments.
+
+## v0.25: Progress page - requested 2026-12-12
 
 A page to keep an eye on your own progress over time, with charts. The owner's example: a dark
 card "Task Chart" with **Daily / Weekly / Monthly / Yearly** tabs, **‹ ›** arrows to go back and
@@ -2140,7 +2173,7 @@ forth, a line "Top: 0 Tasks  Average: 0 Tasks", and bars over the days (28 Nov .
 **Opening it:** **Ctrl+P** (P for Progress; free), right-click empty map > **Progress...**,
 and the tray menu. Its own window, not modal, so the top bar gets no new button.
 
-**What it shows in v0.24**
+**What it shows in v0.25**
 1. **Quests closed** (the example): bars per day / week / month / year. Top and Average on top;
    today's bar in amber. Hover a bar: the date and the number.
 2. **Productivity** per day: the end-of-day answer (Very slow ... Very productive) as a line
@@ -2163,7 +2196,7 @@ pass over the quests and one read of the day log. A year of logs is a few hundre
 Nothing is added to saving, undo or the map. Drawn by hand like the calendar (no new library;
 PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look and stays light).
 
-## v0.24.1: Progress page - more tracks (owner: "add other useful track options too")
+## v0.25.1: Progress page - more tracks (owner: "add other useful track options too")
 
 Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
 4. **Focus hits:** how much of the morning focus list got done each day (e.g. "3 of 4", as %).
@@ -2182,7 +2215,7 @@ Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
   extra line written every day; not wanted.
 - **Later idea:** put these numbers in the Excel report (Ctrl+E) as one more sheet.
 
-## v0.25: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
+## v0.26: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
 
 A light version of the whole program (map, cards, panels, mini window,
 pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
@@ -2190,7 +2223,7 @@ Windows"). Today's colours live mostly in `theme.py`, but some are written strai
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
 
-## v0.26: Milestones and a milestone timeline
+## v0.27: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
@@ -2209,7 +2242,7 @@ come from one place. The Excel report keeps its own (light) look.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## v0.27: Notes area - requested 2026-12-06, design talk first
+## v0.28: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
