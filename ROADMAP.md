@@ -196,14 +196,14 @@ brackets only, so older notes still make sense.
 | **v0.23.9.1** | Fix: the Team report... button did nothing when clicked | High | Built 2026-12-14 |
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | v0.23.11 | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Requested 2026-12-14, plan below |
-| v0.24 | Select several quests by holding the right mouse button and moving over them | High | Requested 2026-12-14, plan below (next update) |
-| v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
-| v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
-| v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
-| v0.27 | Milestones and a milestone timeline (format v10) | Medium | Planned |
-| v0.28 | Notes area linked to quests and tasks | High | Design talk first |
+| v0.24 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
+| v0.24.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
+| v0.25 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
+| v0.26 | Milestones and a milestone timeline (format v10) | Medium | Planned |
+| v0.27 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
+| - | Select several quests by holding the right mouse button | - | Dropped 2026-12-14 (Ctrl + left drag is enough) |
 | - | Hand quests to the work PC's AI (see "Ideas parked") | - | Parked |
 
 **Done**
@@ -2069,7 +2069,11 @@ Every time Claude reads or runs them it costs tokens. The program itself doesn't
 **Aim:** about a third fewer lines (to about 6,000) and the full run under 2 minutes, with
 every behaviour still checked. Measured before and after, and reported.
 
-## v0.24: Select several quests by holding the right mouse button - requested 2026-12-14 (next update)
+## Dropped: select several quests by holding the right mouse button - requested and dropped 2026-12-14
+
+**Dropped 2026-12-14:** the owner tried Ctrl + left drag (the selection box that already exists) and
+finds it is enough: "ctrl left click and swing is fine". Nothing was built. The plan is kept below
+in case it comes back.
 
 The owner: "I want to be able to select multiple quests by simply holding the right click and
 hovering around."
@@ -2097,10 +2101,10 @@ whole chapter. A right-click opens the menu; a plain left drag moves the map.
 - **Cost:** nothing is saved and no data changes, so saving, undo and the size limits are not
   touched. Each mouse move checks only the card under the pointer: no slower with 2,000
   quests.
-- Tests in `tests/test_v0_24.py` (they send fake mouse events: press, move over cards,
+- Tests in their own file (they send fake mouse events: press, move over cards,
   release, a short click still opening the menu, Ctrl adding, Esc).
 
-## v0.25: Progress page - requested 2026-12-12
+## v0.24: Progress page - requested 2026-12-12
 
 A page to keep an eye on your own progress over time, with charts. The owner's example: a dark
 card "Task Chart" with **Daily / Weekly / Monthly / Yearly** tabs, **‹ ›** arrows to go back and
@@ -2109,7 +2113,7 @@ forth, a line "Top: 0 Tasks  Average: 0 Tasks", and bars over the days (28 Nov .
 **Opening it:** **Ctrl+P** (P for Progress; free), right-click empty map > **Progress...**,
 and the tray menu. Its own window, not modal, so the top bar gets no new button.
 
-**What it shows in v0.25**
+**What it shows in v0.24**
 1. **Quests closed** (the example): bars per day / week / month / year. Top and Average on top;
    today's bar in amber. Hover a bar: the date and the number.
 2. **Productivity** per day: the end-of-day answer (Very slow ... Very productive) as a line
@@ -2132,7 +2136,7 @@ pass over the quests and one read of the day log. A year of logs is a few hundre
 Nothing is added to saving, undo or the map. Drawn by hand like the calendar (no new library;
 PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look and stays light).
 
-## v0.25.1: Progress page - more tracks (owner: "add other useful track options too")
+## v0.24.1: Progress page - more tracks (owner: "add other useful track options too")
 
 Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
 4. **Focus hits:** how much of the morning focus list got done each day (e.g. "3 of 4", as %).
@@ -2151,7 +2155,7 @@ Proposed by Claude 2026-12-12. **Owner 2026-12-12: keep all of them (4-11).**
   extra line written every day; not wanted.
 - **Later idea:** put these numbers in the Excel report (Ctrl+E) as one more sheet.
 
-## v0.26: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
+## v0.25: Light theme - requested 2026-12-09, details to talk through first (moved after the team steps 2026-12-11, and after the progress page 2026-12-12)
 
 A light version of the whole program (map, cards, panels, mini window,
 pop-up windows, help pictures), with a switch between dark and light (and maybe "follow
@@ -2159,7 +2163,7 @@ Windows"). Today's colours live mostly in `theme.py`, but some are written strai
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
 
-## v0.27: Milestones and a milestone timeline
+## v0.26: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
   cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
@@ -2178,7 +2182,7 @@ come from one place. The Excel report keeps its own (light) look.
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
 
-## v0.28: Notes area - requested 2026-12-06, design talk first
+## v0.27: Notes area - requested 2026-12-06, design talk first
 
 The notes box on a quest isn't enough: the owner wants one place to write notes during the
 day and link them to quests and tasks. Before building, a short talk about how the owner
