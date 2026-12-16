@@ -200,6 +200,7 @@ brackets only, so older notes still make sense.
 | **v0.24.1** | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Done, pushed 2026-12-16 |
 | **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Done, pushed 2026-12-16 |
 | **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Done, pushed 2026-12-16 |
+| v0.24.4 | Compact save: quests.json written without indents (about half the size, faster save); no format change | High | Requested 2026-12-16, plan below |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2270,6 +2271,28 @@ nothing breaks. Best when everyone updates together.
 **Cost:** two short text fields per quest; quests.json grows only by what you type. Nothing
 added to saving, undo or the map beyond that. The milestones version (v0.27) then becomes
 format v11. Tests in `tests/test_v0_24_3.py`.
+
+## v0.24.4: Compact save - requested 2026-12-16
+
+**Why:** at 2,000 test quests, saving and "one change" now just touch the SLOW line
+(`tools/size_check.py`), and v0.27 adds another field. Not felt with the owner's real number of
+quests yet; this keeps it that way.
+
+**What changes:**
+- quests.json is written without indents: about **half the size**.
+- It is written in one go (`json.dumps`, then one write) instead of piece by piece
+  (`json.dump` with indents, `store.py` save). That lets Python use its fast built-in
+  writer, often 2-4x faster on big files.
+- What the file holds does not change, only its spacing: **no new data format** (stays v10),
+  no `.bak` copy, older versions read it fine, teammates don't need to update together.
+
+**Choice for the owner before building:**
+- (a) the whole file on **one long line** (smallest, simplest), or
+- (b) **one quest per line** (nearly as small and fast, still readable in Notepad).
+
+**Checks:** a saved file loads back exactly the same (both an old indented file and a new
+compact one); run `tools/size_check.py` before and after and report the times.
+Tests in `tests/test_v0_24_4.py`.
 
 ## v0.25: Progress page - requested 2026-12-12
 
