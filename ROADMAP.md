@@ -200,7 +200,7 @@ brackets only, so older notes still make sense.
 | **v0.24.1** | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Done, pushed 2026-12-16 |
 | **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Done, pushed 2026-12-16 |
 | **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Done, pushed 2026-12-16 |
-| v0.24.4 | Compact save: quests.json written without indents (about half the size, faster save); no format change | High | Requested 2026-12-16, plan below |
+| **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done 2026-12-16, not pushed yet |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2292,6 +2292,14 @@ Not chosen: one quest per line.
 **Checks:** a saved file loads back exactly the same (both an old indented file and a new
 compact one); run `tools/size_check.py` before and after and report the times.
 Tests in `tests/test_v0_24_4.py`.
+
+**Result (built 2026-12-16), `tools/size_check.py` at 2,000 quests:**
+
+| | Before | After |
+| --- | --- | --- |
+| save | 147 ms | 14 ms |
+| one change (all) | 310 ms (SLOW) | 166 ms |
+| quests.json | 2,477 KB | 1,492 KB |
 
 ## v0.25: Progress page - requested 2026-12-12
 

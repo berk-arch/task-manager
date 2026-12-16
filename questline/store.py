@@ -490,8 +490,11 @@ class Store:
         """Write atomically (temp file + rename), retrying briefly if the file is
         locked by another program. Raises OSError if it is still locked after ~1 s."""
         tmp = self.path + ".tmp"
+        # v0.24.4: one compact line, written in one go. json.dumps without indent uses
+        # Python's fast C writer (json.dump with indent does not): about half the size, faster.
+        text = json.dumps(self.to_dict(), separators=(",", ":"), ensure_ascii=False)
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         for delay in self.SAVE_RETRY_DELAYS + (None,):
