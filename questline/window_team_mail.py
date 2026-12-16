@@ -26,6 +26,7 @@ from .store import closed, sent_away
 from .team_ui import NoAnswerWindow
 
 TEAM_FIELDS = ("team_id", "from_name", "sent_to", "sent_state", "sent_at")
+TAKE_BACK_STATES = ("waiting", "accepted")     # v0.24.2: what Take back works on
 STATE_WORDS = {"accepted": "accepted", "declined": "declined", "done": "finished",
                "cancelled": "cancelled", "returned": "sent back"}
 
@@ -118,8 +119,11 @@ class TeamMailMixin:
                 if self.selected == qid:
                     self.selected = None
                 return "%s took back: %s" % (msg["from"], title), None
-            return "%s took back: %s (you had accepted it: it stays yours)" % (
-                msg["from"], title), qid
+            q = st.quests[qid]
+            if not closed(q):                   # v0.24.2: accepted - cancelled here, with a note
+                self.team_withdrawn_copy(qid, msg["from"], msg.get("at"))
+                return "%s took back: %s (cancelled here)" % (msg["from"], title), qid
+            return "%s took back: %s" % (msg["from"], title), qid
         if msg["kind"] == "note":               # v0.23.7: a question or a reply
             return self.team_got_note(msg)
         if msg["kind"] == "team":               # v0.23.8: a message to everyone
@@ -149,6 +153,16 @@ class TeamMailMixin:
     def team_note_stamp(self, at=None):
         when = (team.parse_stamp(at) if at else None) or self.now_fn()
         return "%d %s %s" % (when.day, when.strftime("%b"), when.strftime("%H:%M"))
+
+    def team_withdrawn_copy(self, qid, sender, at=None):
+        """The sender took back a quest I had accepted (v0.24.2): my copy is cancelled with
+        "Taken back by ..." and no longer linked to them, so nothing is sent back."""
+        q = self.store.quests[qid]
+        q["team_id"] = ""                       # first: cancelling then tells nobody
+        note = "Taken back by %s" % sender
+        self.store.cancel_quests([qid], note)
+        self.team_withdrawn[qid] = note
+        self.team_keep_note(qid, sender, "took it back", at)
 
     def team_keep_note(self, qid, who, text, at=None):
         """Add "12 Dec 10:20, Ahmet: text" to the quest's notes; undo never removes it."""
@@ -410,6 +424,13 @@ class TeamMailMixin:
             if old["from_name"] and not old["incoming"] and q["incoming"]:
                 q["incoming"] = False           # accepted can't be taken back
                 changed = True
+        for qid, note in self.team_withdrawn.items():   # v0.24.2: taken back stays cancelled
+            q = st.quests.get(qid)
+            if q is not None and (q["team_id"] or not closed(q)):
+                q["team_id"] = ""
+                if not closed(q):
+                    st.cancel_quests([qid], note)
+                changed = True
         for qid, line in self.team_note_lines:  # v0.23.7: team notes stay in the notes
             q, old = st.quests.get(qid), before.get(qid)
             if q is not None and old is not None and line in old["desc"] \
@@ -502,10 +523,42 @@ class TeamMailMixin:
         self.team_noanswer_left(ids, dlg)
         return ids
 
+    def team_can_take_back(self, qid):
+        """v0.24.2: a quest I sent that they haven't finished, cancelled or declined yet."""
+        q = self.store.quests.get(qid)
+        return (q is not None and self.team_joined() and not closed(q)
+                and q["sent_state"] in TAKE_BACK_STATES)
+
+    def team_take_back_ask(self, ids):
+        """Take back (right-click / panel, v0.24.2): asks first, then takes them back."""
+        self.flush_panel_edits()
+        ids = [i for i in ids if self.team_can_take_back(i)]
+        if not ids:
+            return []
+        st = self.store
+        if len(ids) == 1:
+            q = st.quests[ids[0]]
+            text = "Take back '%s' from %s?\n\n" % (q["title"], q["sent_to"]) + (
+                "They already accepted it: their copy is cancelled (with a note) and "
+                "it is your quest again." if q["sent_state"] == "accepted" else
+                "It leaves their Inbox and is your quest again.")
+        else:
+            text = ("Take back these %d sent quests?\n\nThey leave their lists (accepted ones "
+                    "are cancelled there, with a note) and are your quests again." % len(ids))
+        if not self.team_ask("Take back", text):
+            return []
+        return self.team_take_back(ids)
+
+    def team_ask(self, title, text):
+        """Yes / No (tests replace it)."""
+        return QMessageBox.question(self, title, text) == QMessageBox.StandardButton.Yes
+
     def team_take_back(self, ids, dlg=None):
-        """Cancel sending: it leaves their Inbox and is a normal quest of mine again."""
+        """Cancel sending: it leaves their Inbox (or, accepted, is cancelled there, v0.24.2)
+        and is a normal quest of mine again."""
         st, now, me = self.store, self.now_fn(), self.team_name()
-        ids = [i for i in ids if i in st.quests and st.quests[i]["sent_state"] == "waiting"]
+        ids = [i for i in ids if i in st.quests and not closed(st.quests[i])
+               and st.quests[i]["sent_state"] in TAKE_BACK_STATES]
         if not ids:
             return []
         box = list(self.team_outbox())

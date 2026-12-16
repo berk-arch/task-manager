@@ -31,6 +31,7 @@ class TeamMixin:
         self.team_handled = []              # message files applied: deleted at the next check
         self.team_declined = set()          # team ids I declined (undo never brings them back)
         self.team_taken_back = set()        # my quests I took back ("Cancel sending")
+        self.team_withdrawn = {}            # v0.24.2: quests taken back from me: their cancel note
         self.team_note_lines = []           # (quest id, line) team notes added (v0.23.7)
         self.noanswer_dlg = None            # the morning "No answer yet" window (v0.23.2)
         self.team_published = None          # signature of the last file written: skip if same

@@ -162,7 +162,13 @@ class MenuMixin:
         if len(ids) == 1 and q["sent_state"] in ("waiting", "accepted"):
             a = menu.addAction("Sent to %s · %s" % (q["sent_to"], q["sent_state"]))
             a.setEnabled(False)
+            if self.team_can_take_back(ids[0]):          # v0.24.2
+                add("Take back from %s..." % q["sent_to"], lambda: self.team_take_back_ask(ids))
         else:
+            back = [i for i in ids if self.team_can_take_back(i)] if len(ids) > 1 else []
+            if back:                                    # v0.24.2: several sent quests
+                add("Take back %d sent quest%s..." % (len(back), "" if len(back) == 1 else "s"),
+                    lambda: self.team_take_back_ask(back))
             ok = [i for i in ids if self.team_can_send(i)]
             if ok:
                 sub = menu.addMenu("Send to" if len(ok) == 1 else "Send %d quests to" % len(ok))

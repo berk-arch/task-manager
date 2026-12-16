@@ -113,6 +113,10 @@ SHORTCUTS = [
                                      "stays yours; Send back to Berk... returns it with a note. "
                                      "The sender can Reply... Every note is added to the "
                                      "quest's notes on both sides"),
+        ("Take back", "A quest you sent: right-click > Take back from Ahmet... (or Take back... "
+                      "in the quest panel; several selected: all at once). Asks first. Not "
+                      "answered yet: it leaves their Inbox. Already accepted: their copy is "
+                      "cancelled with “Taken back by ...”. Either way it is your quest again"),
         ("Sent quests on the map", "A thin violet-blue edge and “→ Ahmet · waiting” (accepted, "
                                    "declined...) on the card's bottom line"),
         ("Ask a teammate first", "Right-click a quest > Ask a teammate first > a name: type what "

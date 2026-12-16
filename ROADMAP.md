@@ -198,7 +198,7 @@ brackets only, so older notes still make sense.
 | **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Done, pushed 2026-12-14 |
 | **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Done, pushed 2026-12-14 |
 | **v0.24.1** | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Done, pushed 2026-12-16 |
-| v0.24.2 | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Requested 2026-12-16, plan below |
+| **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Built 2026-12-16, not pushed yet |
 | v0.24.3 | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Requested 2026-12-16, plan below |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
@@ -2212,6 +2212,11 @@ already done stays listed even if it was waiting. Setting: `focus_waiting` in se
 - No new data; only filters what is shown. Tests in `tests/test_v0_24_1.py`.
 
 ### v0.24.2: Take back a sent quest at any time (point 1)
+
+Built as planned below (2026-12-16). Their cancelled copy also gets a note line
+("16 Dec 09:00, Berk: took it back") and is unlinked from you, so cancelling it sends
+nothing back; Ctrl+Z on their side keeps it cancelled. Quests they already finished,
+cancelled, declined or sent back can't be taken back (nothing left to take).
 
 - Right-click a quest you sent > **Take back...**, and a **Take back** button in the panel's
   team box. Asks first: "Take back 'X' from Ahmet? It leaves their list."

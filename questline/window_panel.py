@@ -159,8 +159,12 @@ class PanelMixin:
         self.btn_send_back = QPushButton("Send back...")
         self.btn_send_back.clicked.connect(
             lambda: self.selected and self.team_send_back(self.selected))
+        self.btn_take_back = QPushButton("Take back...")    # v0.24.2: a quest I sent
+        self.btn_take_back.clicked.connect(
+            lambda: self.selected and self.team_take_back_ask([self.selected]))
         tt.addWidget(self.btn_team_write, 1)
         tt.addWidget(self.btn_send_back, 1)
+        tt.addWidget(self.btn_take_back, 1)
         tb.addWidget(self.team_talk)
         parts.label(self.team_box, "team_box")
         self.team_box.hide()
@@ -365,7 +369,11 @@ class PanelMixin:
                                         else "A note to %s about this quest") % to)
         self.btn_send_back.setToolTip("Give it back to %s, with a note" % to)
         self.btn_send_back.setVisible(self.team_can_send_back(q["id"]))
-        self.team_talk.setVisible(bool(to))
+        back = self.team_can_take_back(q["id"])
+        self.btn_take_back.setVisible(back)
+        if back:
+            self.btn_take_back.setToolTip("Take it back from %s: it is your quest again" % q["sent_to"])
+        self.team_talk.setVisible(bool(to) or back)
         self.team_box.setVisible(bool(q["incoming"] or q["from_name"] or q["sent_to"]))
 
     def refresh_remind_button(self, q):

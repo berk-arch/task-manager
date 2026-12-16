@@ -78,7 +78,7 @@ PARTS = [
      "One line for the whole team: a notification on everyone's PC (v0.23.8)."),
     ("team", "team_messages", "Team messages", "The last 10 team messages, newest first."),
     ("panel", "team_box", "Team box",
-     "A quest from a teammate: who sent it, Accept / Decline. A sent quest: to whom, their answer."),
+     "A quest from a teammate: who sent it, Accept / Decline. A sent quest: to whom, their answer, Take back."),
     # ---- mini window
     ("mini", "mini_title_bar", "Mini title bar", "“Next quests”. Drag to move; right-click for options."),
     ("mini", "quest_count", "Quest count", "How many to do, and how many overdue."),

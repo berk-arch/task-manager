@@ -188,13 +188,13 @@ class TestNoAnswer(SentCase):
         self.assertNotIn(q["id"], self.a2.store.quests)
         self.assertEqual(w.team_send([self.a], "Ahmet"), [self.a])  # can be sent again later
 
-    def test_taken_back_after_accepting_stays(self):
+    def test_taken_back_after_accepting_is_cancelled(self):    # v0.24.2 (was: stays theirs)
         _, (q,) = self.send()
         self.a2.team_accept(q["id"])
         line, qid = self.a2.team_apply(T.withdraw_message(q["team_id"], "Berk", "Ahmet",
                                                           q["title"], self.clock))
-        self.assertIn("it stays yours", line)
-        self.assertIn(q["id"], self.a2.store.quests)
+        self.assertIn("cancelled here", line)
+        self.assertTrue(self.a2.store.quests[q["id"]]["cancelled"])
 
     def test_withdraw_from_someone_else_is_ignored(self):
         _, (q,) = self.send()
