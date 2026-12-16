@@ -10,6 +10,8 @@ import time
 
 from .config import MINI_ROW_CHOICES, MINI_OPACITY_CHOICES
 
+WAITING_SHOW = ("both", "not", "only")      # v0.24.1: the morning window's Show choice
+
 DEFAULTS = {
     "mini_geometry": None,      # [x, y, w, h] or None = place automatically
     "mini_visible": False,      # was the mini window open when the app closed?
@@ -37,6 +39,7 @@ DEFAULTS = {
     "tray_hint_shown": False,
     # daily focus (Phase 11)
     "focus_on": True,           # the morning window opens by itself
+    "focus_waiting": "both",    # v0.24.1 morning window: show "both", "not" (not waiting), "only"
     "focus_ask_time": "08:30",  # ... at this time if Questline is running
     "focus_ask_until": "10:00", # ... or right after start, if started before this time
     "arrive_default": "08:00",  # the arrival time button in the morning window
@@ -163,6 +166,8 @@ class Settings:
             if isinstance(box, list) else []
         if v["calendar_view"] not in ("month", "week"):
             v["calendar_view"] = "month"
+        if v["focus_waiting"] not in WAITING_SHOW:
+            v["focus_waiting"] = "both"
         if v["mini_tab"] not in ("all", "focus"):
             v["mini_tab"] = "all"
         if v["focus_ask_until"] <= v["focus_ask_time"]:

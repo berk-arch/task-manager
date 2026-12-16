@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QTime
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QTreeWidget, QTreeWidgetItem, QButtonGroup, QCheckBox,
-                               QAbstractItemView, QHeaderView, QFormLayout)
+                               QAbstractItemView, QHeaderView, QFormLayout, QComboBox)
 
 from .dialogs import TimeBox
 from .focus import greeting, is_weekend, round5
@@ -95,7 +95,22 @@ class FocusDialog(QDialog):
         self.show_sent.setToolTip("Also offer quests you sent to a teammate")
         self.show_sent.toggled.connect(lambda _on: self.fill())
         self.show_sent.setVisible(any(sent_away(q) for q in store.quests.values()))
-        v.addWidget(self.show_sent)
+        self.show_wait = QComboBox()                # v0.24.1: waiting quests in or out
+        for key, text in (("both", "Both"), ("not", "Not waiting"), ("only", "Waiting")):
+            self.show_wait.addItem(text, key)
+        self.show_wait.setCurrentIndex(max(0, self.show_wait.findData(settings.get("focus_waiting"))))
+        self.show_wait.setToolTip("Waiting = quests that need input from someone else.  "
+                                  "Quests you already picked stay picked when hidden")
+        self.show_wait.currentIndexChanged.connect(self.on_show_wait)
+        frow = QHBoxLayout()
+        lab = QLabel("Show:")
+        lab.setObjectName("muted")
+        for w in (lab, self.show_wait):
+            frow.addWidget(w)
+        frow.addSpacing(12)
+        frow.addWidget(self.show_sent)
+        frow.addStretch(1)
+        v.addLayout(frow)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(2)
         self.tree.setHeaderHidden(True)
@@ -159,6 +174,20 @@ class FocusDialog(QDialog):
                 and not q["incoming"]
                 and (not sent_away(q) or self.show_sent.isChecked()))
 
+    def shown(self, qid):
+        """The Show choice (v0.24.1): both, only not waiting, or only waiting quests."""
+        want = self.show_wait.currentData()
+        if want == "both":
+            return True
+        return bool(self.store.quests[qid]["waiting"]) == (want == "only")
+
+    def on_show_wait(self, _i):
+        self.settings.set("focus_waiting", self.show_wait.currentData())
+        self.settings.save()
+        self.fill()
+        self.apply_filter(self.filter.text())
+        self.update_count()
+
     def fill(self):
         st = self.store
         carry = set(st.focus["carry"])
@@ -166,7 +195,8 @@ class FocusDialog(QDialog):
         self.tree.blockSignals(True)
         self.tree.clear()
         for ch in st.user_chapters_in_order():
-            ids = [q["id"] for q in st.chapter_quests(ch["id"]) if self.offered(q["id"])]
+            ids = [q["id"] for q in st.chapter_quests(ch["id"])
+                   if self.offered(q["id"]) and self.shown(q["id"])]
             if not ids:
                 continue
             head = QTreeWidgetItem([ch["name"], ""])
@@ -236,6 +266,9 @@ class FocusDialog(QDialog):
     def update_count(self):
         n = len(self.order)
         extra = " (+ %d done today)" % len(self.kept) if self.kept else ""
+        hid = sum(1 for qid in self.order if not self.shown(qid))
+        if hid:                                 # v0.24.1: picked, but the Show choice hides them
+            extra += ", %d not shown" % hid
         self.count.setText("%d picked%s" % (n, extra) if n else "Nothing picked yet" + extra)
 
     def picked_ids(self):

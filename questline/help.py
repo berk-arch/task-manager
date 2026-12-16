@@ -219,6 +219,9 @@ SHORTCUTS = [
         ("Pick quests", "Tick the quests for today (click anywhere on the row).  Yesterday's "
                         "unfinished ones are already ticked.  Type in the filter box to find one.  "
                         "Locked quests are not listed"),
+        ("Show: Both / Not waiting / Waiting", "Leave out (or show only) quests that need input "
+                                               "from someone else.  Remembered.  Quests you "
+                                               "already ticked stay picked when hidden"),
         ("Done / Later", "Done saves the list (Ctrl+Z undoes it).  Later keeps the list as it was "
                          "but saves the arrival time"),
         ("🎯 2/5", "Top bar: how many of today's focus quests are done.  Click to change the "
@@ -263,8 +266,8 @@ SHORTCUTS = [
         ("All  |  Focus", "Tabs: every quest you can do now, or only today's focus (done ones stay, "
                           "ticked and dimmed).  The tab is remembered"),
         ("Type + Enter at the top", "Quick add to Loose quests (on the Focus tab: also to today's focus)"),
-        ("Hide waiting (tick)", "Leave out quests that need input from someone else.  The header "
-                                "shows how many are hidden.  Remembered"),
+        ("Hide waiting (tick)", "Leave out quests that need input from someone else, on both "
+                                "tabs.  The header shows how many are hidden.  Remembered"),
         ("Drag the header", "Move it.  Drag the bottom-right corner to resize"),
         ("‹  2 / 3  ›", "More quests than fit: click the arrows, scroll the wheel over the list, "
                                   "or press PgUp / PgDn"),

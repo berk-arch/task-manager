@@ -145,7 +145,7 @@ GROUPS = [("main", "Main window"), ("map", "Quest map and cards"), ("panel", "Qu
 # The pop-up windows: (name, how it opens, its parts).
 WINDOWS = [
     ("Morning window", "\U0001F3AF, or by itself in the morning",
-     "Greeting, Arrival time, Focus filter box, Focus picker, Picked count, Later / Done buttons"),
+     "Greeting, Arrival time, Focus filter box, Show choice, Focus picker, Picked count, Later / Done buttons"),
     ("End-of-day window", "\U0001F319, or by itself at 16:00",
      "Question, Productivity buttons, Feeling buttons, Day note, Overtime buttons "
      "(and Other time…), Excel tick, Save button"),

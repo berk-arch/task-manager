@@ -423,7 +423,7 @@ class MiniWindow(QWidget):
         focus_tab = self.settings.get("mini_tab") == "focus"
         f_done, f_total = self.store.focus_progress()
         self.tab_focus.setText("Focus %d/%d" % (f_done, f_total) if f_total else "Focus")
-        self.tick_row.setVisible(not focus_tab)
+        self.hide_sent.setVisible(not focus_tab)   # v0.24.1: Hide waiting works on Focus too
         self.quick.setPlaceholderText("Quick add to Loose quests + today's focus... (Enter)"
                                       if focus_tab else "Quick add to Loose quests... (Enter)")
         if focus_tab:
@@ -490,9 +490,15 @@ class MiniWindow(QWidget):
         st = self.store
         ids = [qid for qid in st.focus_ids() if not st.quests[qid]["cancelled"]]
         open_ = [qid for qid in ids if not st.quests[qid]["done"]]
+        hidden = 0
+        if self.settings.get("mini_hide_waiting"):      # v0.24.1: same tick as the All tab
+            keep = [qid for qid in open_ if not st.quests[qid]["waiting"]]
+            hidden, open_ = len(open_) - len(keep), keep
         items = [(qid, False) for qid in open_] + [(qid, True) for qid in ids if st.quests[qid]["done"]]
-        self.count.setText("Focus: %d of %d done" % (done, total) if total else "No focus yet")
-        self.count.setToolTip(parts.tip("quest_count", "Today's focus quests: done / picked"))
+        self.count.setText(("Focus: %d of %d done" % (done, total) if total else "No focus yet") + (
+            "  <span style='color:%s'>· %d hidden</span>" % (BLUE, hidden) if hidden else ""))
+        self.count.setToolTip(parts.tip("quest_count", "Today's focus quests: done / picked" + (
+            ", %d waiting for someone else hidden" % hidden if hidden else "")))
         size = self.settings.get("mini_rows")
         self.pages = max(1, (len(items) + size - 1) // size)
         self.page = min(max(self.page, 0), self.pages - 1)
@@ -505,6 +511,11 @@ class MiniWindow(QWidget):
             pick = QPushButton("🎯 Pick today's focus")
             pick.clicked.connect(lambda: self.main.open_focus())
             self.add_row(self.list_layout, pick)
+        elif not open_ and hidden:
+            rest = QLabel("Only quests waiting for someone else are left (hidden).")
+            rest.setObjectName("muted")
+            rest.setWordWrap(True)
+            self.add_row(self.list_layout, rest)
         elif not open_:
             yay = QLabel("All focus quests done. Nice work!")
             yay.setStyleSheet("color:%s; font-weight:600; padding:4px 8px;" % TEAL)
