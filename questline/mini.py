@@ -565,7 +565,9 @@ class MiniWindow(QWidget):
         if q is None or q["done"] or q["cancelled"]:
             self.refresh()
             return
-        self.main.set_done(qid, True)
+        if self.main.set_done(qid, True) is False:     # v0.24.3: asked, and not finished
+            self.refresh()
+            return
         self.show_toast('Done: "%s"  (Ctrl+Z to undo)' % q["title"])
 
     def quick_add(self):

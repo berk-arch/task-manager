@@ -2,7 +2,7 @@
 
 Part of MainWindow (see window.py); split out of window.py in Phase 15."""
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                                QPlainTextEdit, QComboBox, QMenu, QInputDialog, QMessageBox,
@@ -14,6 +14,7 @@ from .theme import (PANEL, MUTED, BLUE, AMBER, RED, STATUS_STYLE, DUE_TEXT_COLOR
                     swatch)
 from .icons import TrashButton, bell_icon, link_icon
 from .editors import TitleEdit, TaskList
+from .donewhen_ui import DoneWhenBox
 from .dialogs import ask_deadline
 from . import parts
 from . import motion
@@ -88,6 +89,10 @@ class PanelMixin:
         self.desc_edit.setPlaceholderText("Notes / description")
         self.desc_edit.setFixedHeight(72)
         self.desc_edit.textChanged.connect(self.on_desc_changed)
+        self.dw_box = DoneWhenBox()         # v0.24.3: Done when / Result
+        self.dw_box.toggled.connect(self.on_done_when_clicked)
+        self.dw_box.edited.connect(self.on_done_when_typed)
+        parts.label(self.dw_box, "done_when_box")
         self.req_label = QLabel("")         # side quests: "Optional. Hangs under: ..."
         self.req_label.setObjectName("muted")
         self.req_label.setWordWrap(True)
@@ -180,7 +185,7 @@ class PanelMixin:
         v.addWidget(self.jira_box)
         v.addStretch(1)                     # keeps them at the top of their column
         v = self.detail_cols[1]
-        for wdg in (self.desc_edit, self.req_label, self.links_box):
+        for wdg in (self.desc_edit, self.dw_box, self.req_label, self.links_box):
             v.addWidget(wdg)
         v = self.detail_cols[2]
         hh = QLabel("TASKS")
@@ -332,6 +337,7 @@ class PanelMixin:
         self.jira_box.setVisible(q["jira"])
         self.jira_open.setEnabled(bool(q["jira_url"]))
         self.check_jira_text(q["jira_url"])
+        self.dw_box.show_quest(q, bool(q["from_name"] and q["team_id"]), typing)
 
         side = q["kind"] == "side"
         self.req_label.setVisible(side)
@@ -566,10 +572,13 @@ class PanelMixin:
         return self.store.quests.get(self.selected)
 
     def set_done(self, qid, done):
+        """Returns False when it was not finished after all (a teammate question said no)."""
+        self.flush_panel_edits()                # a Result just typed goes with it (v0.24.3)
         if done and not self.team_ok_to_finish([qid]):
-            return
+            return False
         self.store.set_done(qid, done)
         self.schedule_refresh()
+        return True
 
     # ---- deadlines and importance
     def pick_deadline(self, qid):
@@ -684,6 +693,24 @@ class PanelMixin:
             if t and t != q["title"]:
                 q["title"] = t
                 self.schedule_refresh()
+
+    def on_done_when_clicked(self, on):
+        """v0.24.3: the tick opens / folds the Done when and Result boxes."""
+        q = self.current_quest()
+        if q and not self._loading:
+            q["done_when_on"] = bool(on)
+            self.schedule_refresh()
+
+    def on_done_when_typed(self, field, text):
+        """Saved after a short pause, like the notes; the card's mark follows."""
+        q = self.store.quests.get(self.panel_qid)
+        if q is None or self._loading:
+            return
+        had = self.store.needs_result(q["id"]), bool(q["done_when"].strip())
+        q[field] = text
+        self.desc_timer.start()
+        if (self.store.needs_result(q["id"]), bool(q["done_when"].strip())) != had:
+            QTimer.singleShot(0, self.refresh_scene)       # the mark on the card changes
 
     def on_desc_changed(self):
         q = self.store.quests.get(self.panel_qid)

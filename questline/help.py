@@ -192,6 +192,19 @@ SHORTCUTS = [
         ("Filter box (top bar)", "Overdue, Due this week, High & critical, Waiting on others, "
                                  "Jira tasks, categories"),
     ]),
+    ("Done when / Result", [
+        ("The tick in the panel", "Opens two boxes: Done when (what finishing the quest needs) "
+                                  "and Result (what came of it).  Searched by Ctrl+F; the "
+                                  "Result is in the Excel report's Done sheet"),
+        ("Small ring on the card", "It has a Done when: amber while the Result is empty, teal "
+                                   "once it is written (or the quest is done)"),
+        ("Sending a quest", "Done when goes with it, so your teammate sees what is asked (they "
+                            "can read it, not change it).  When they finish, their Result comes "
+                            "back into your Result box and a line in the notes"),
+        ("Finishing a teammate's quest", "Asks first (it tells them it's done).  With a Done "
+                                         "when, the Result must be written first; Cancel and "
+                                         "Send back still work"),
+    ]),
     ("Jira tasks", [
         ("Title | J", "This quest is also a Jira task (the tag is not part of the title)"),
         ("Set it", "Panel: “Jira task” box and link field.  Right-click → Jira task.  Or press J"),

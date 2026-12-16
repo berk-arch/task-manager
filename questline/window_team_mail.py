@@ -26,6 +26,7 @@ from .store import closed, sent_away
 from .team_ui import NoAnswerWindow
 
 TEAM_FIELDS = ("team_id", "from_name", "sent_to", "sent_state", "sent_at")
+RESULT_NOTE = 160          # v0.24.3: how much of a Result goes into the notes line
 TAKE_BACK_STATES = ("waiting", "accepted")     # v0.24.2: what Take back works on
 STATE_WORDS = {"accepted": "accepted", "declined": "declined", "done": "finished",
                "cancelled": "cancelled", "returned": "sent back"}
@@ -135,6 +136,11 @@ class TeamMailMixin:
         if msg["state"] == "returned":
             self.team_keep_note(qid, msg["from"], "sent it back" + (
                 ": " + msg["note"] if msg.get("note") else ""), msg.get("at"))
+        res = msg.get("result", "")
+        if msg["state"] == "done" and isinstance(res, str) and res.strip():
+            short = " ".join(res.split())           # v0.24.3: the full text is in the Result box
+            self.team_keep_note(qid, msg["from"], "result: " + (
+                short if len(short) <= RESULT_NOTE else short[:RESULT_NOTE - 1] + "…"), msg.get("at"))
         line = "%s %s: %s" % (msg["from"], STATE_WORDS[msg["state"]], st.quests[qid]["title"])
         if msg.get("note"):
             line += " - " + msg["note"]
@@ -333,8 +339,10 @@ class TeamMailMixin:
         q = self.store.quests[qid]
         if not (q["team_id"] and q["from_name"]):
             return
+        result = q["result"] if state == "done" else ""      # v0.24.3: the Result goes back
         self.team_queue(q["from_name"], team.answer_message(
-            q["team_id"], self.team_name(), q["from_name"], state, q["title"], self.now_fn(), note))
+            q["team_id"], self.team_name(), q["from_name"], state, q["title"], self.now_fn(), note,
+            result))
 
     def team_accept(self, qid):
         q = self.store.quests.get(qid)
@@ -594,6 +602,44 @@ class TeamMailMixin:
             QMessageBox.StandardButton.Yes
 
     def team_ok_to_finish(self, ids):
+        """Before finishing: quests from a teammate (v0.24.3) and quests a teammate has
+        (v0.23.3) ask first. False = don't finish."""
+        return self.team_ok_to_finish_theirs(ids) and self.team_ok_to_finish_away(ids)
+
+    def team_ok_to_finish_theirs(self, ids):
+        """v0.24.3: finishing a quest a teammate sent me tells them. A Result is needed first
+        when it says what finishing needs; then Yes / No, so it never goes back by mistake."""
+        st = self.store
+        got = [st.quests[i] for i in ids if i in st.quests and not closed(st.quests[i])
+               and st.quests[i]["from_name"] and st.quests[i]["team_id"]]
+        if not got or not self.team_joined():
+            return True
+        empty = [q for q in got if st.needs_result(q["id"])]
+        if empty:
+            self.team_result_missing(empty[0], len(empty))
+            return False
+        if len(got) == 1:
+            q = got[0]
+            text = "Finish '%s'?\n\nThis tells %s it's done%s." % (
+                q["title"], q["from_name"], " and sends your Result" if q["result"].strip() else "")
+        else:
+            text = ("Finish these %d quests from teammates?\n\nThis tells them they are done "
+                    "and sends your Results." % len(got))
+        return self.team_ask("Finish", text)
+
+    def team_result_missing(self, q, n):
+        """Shows the quest with its Result box ready, and says why it can't be finished yet."""
+        self.open_quest(q["id"])
+        self.dw_box.focus_result()
+        self.team_say("Result needed", "%s asked: “%s”\n\nWrite your Result first, then "
+                      "finish it.%s" % (q["from_name"], q["done_when"].strip(),
+                                        "" if n == 1 else "  (%d quests need one.)" % n))
+
+    def team_say(self, title, text):
+        """A short message (tests replace it)."""
+        QMessageBox.information(self, title, text)
+
+    def team_ok_to_finish_away(self, ids):
         away = [self.store.quests[i] for i in ids
                 if i in self.store.quests and sent_away(self.store.quests[i])
                 and not self.store.quests[i]["done"]]

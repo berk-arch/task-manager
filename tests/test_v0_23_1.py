@@ -40,7 +40,7 @@ class TestStore(unittest.TestCase):
         self.assertEqual((q["team_id"], q["from_name"], q["incoming"], q["sent_to"],
                           q["sent_state"], q["sent_at"]), ("", "", False, "", "", ""))
         self.assertTrue(os.path.exists(self.path + ".v8.bak"))
-        self.assertEqual(SCHEMA_VERSION, 9)
+        self.assertGreaterEqual(SCHEMA_VERSION, 9)      # v0.24.3 made it 10
 
     def test_bad_team_values_are_repaired(self):
         data = migrate({"version": 9, "chapters": [], "quests": [
@@ -158,6 +158,7 @@ class TwoCase(WindowCase):
             w.team_auto = False
             w.team.inline = True
             w.team_pc = pc
+            w.team_ask = lambda *a: True    # v0.24.3: "Finish?" / "Take back?" say Yes
             w.now_fn = lambda: self.clock
             T.join(self.root, name, pc, "0.23.1", at(TODAY, 8, 0))
             for k, v in (("team_name", name), ("team_folder", self.root), ("team_pc", pc),

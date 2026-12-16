@@ -199,7 +199,7 @@ brackets only, so older notes still make sense.
 | **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Done, pushed 2026-12-14 |
 | **v0.24.1** | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Done, pushed 2026-12-16 |
 | **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Done, pushed 2026-12-16 |
-| v0.24.3 | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Requested 2026-12-16, plan below |
+| **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Built 2026-12-16, not pushed yet |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
@@ -2229,6 +2229,22 @@ cancelled, declined or sent back can't be taken back (nothing left to take).
 - Tests in `tests/test_v0_24_2.py`.
 
 ### v0.24.3: "Done when" and "Result" boxes, and finishing a teammate's quest safely (points 3 and 4)
+
+Built 2026-12-16, as planned below, with these details:
+- One tick, "Done when / Result", opens both boxes (in the notes column, under the notes).
+  Fields `done_when_on`, `done_when`, `result`; format v10 (`quests.json.v9.bak` kept).
+- On the card: a small ring in the bottom row, amber while the Result is empty, teal once
+  written or done.
+- On a quest from a teammate, Done when is read-only ("asked by Berk") and "RESULT · needed
+  to finish" shows in amber while it is empty. Finishing is refused with a short message,
+  and the panel opens on the Result box.
+- The Result comes back into the sender's Result box, plus a notes line ("Ahmet: result:
+  ...", first 160 characters). Excel: a Result column on the "Done (30 days)" sheet only (the
+  Open quests sheet with its supervisor columns stays as it was).
+- **Size check:** about +10 ms to save and per change at 2,000 quests (quests.json 6%
+  bigger). "One change" was already at 297 ms, so it now reads about 300-320 ms (SLOW) on
+  this PC at 2,000 quests. With the owner's real number of quests this can't be felt.
+  The lighter way, if it is ever needed: write compact JSON (about half the size).
 
 **The boxes** (data format v10, filled with empty text for old quests):
 - **Done when** (what is required to finish the quest) and **Result** (what was found /

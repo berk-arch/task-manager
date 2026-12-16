@@ -272,14 +272,19 @@ def quest_message(q, team_id, sender, to, now):
             "quest": {"title": q["title"], "desc": q["desc"], "category": q["category"],
                       "due": q["due"], "due_time": q["due_time"],
                       "importance": q["importance"],
+                      "done_when": q.get("done_when", ""),         # v0.24.3
                       "tasks": [{"text": t["text"], "done": bool(t["done"])}
                                 for t in q["subtasks"]]}}
 
 
-def answer_message(team_id, sender, to, state, title, now, note=""):
-    return {"kind": "answer", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
-            "at": stamp(now), "mid": _mid(), "state": state, "title": title,
-            "note": " ".join((note or "").split())}
+def answer_message(team_id, sender, to, state, title, now, note="", result=""):
+    """`result`: v0.24.3, the Result box sent back with "done" (several lines allowed)."""
+    m = {"kind": "answer", "v": MSG_VERSION, "team_id": team_id, "from": sender, "to": to,
+         "at": stamp(now), "mid": _mid(), "state": state, "title": title,
+         "note": " ".join((note or "").split())}
+    if result and result.strip():
+        m["result"] = result.strip()
+    return m
 
 
 def withdraw_message(team_id, sender, to, title, now):
@@ -316,7 +321,7 @@ def valid_message(m):
         q = m.get("quest")
         return (isinstance(q, dict) and isinstance(q.get("title"), str)
                 and all(isinstance(q.get(k, ""), str)          # v0.23.9: a damaged one never
-                        for k in ("desc", "category", "due", "due_time"))   # half-arrives
+                        for k in ("desc", "category", "due", "due_time", "done_when"))
                 and isinstance(q.get("importance", 1), int)
                 and isinstance(q.get("tasks", []), list)
                 and all(isinstance(t, dict) and isinstance(t.get("text"), str)

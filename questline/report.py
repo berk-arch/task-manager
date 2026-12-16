@@ -128,7 +128,8 @@ def collect(store, skip=(), now=None):
                 done_rows.append({"date": d, "cid": q["chapter"],
                                   "chapter": store.chapter(q["chapter"])["name"],
                                   "title": q["title"], "category": q["category"],
-                                  "cat_color": store.cat_color(q["category"]) or ""})
+                                  "cat_color": store.cat_color(q["category"]) or "",
+                                  "result": q.get("result", "")})          # v0.24.3
             continue
         open_rows.append(_open_row(store, qid, now))
     open_rows.sort(key=lambda r: (order[r["cid"]], r["key"]))
@@ -551,16 +552,17 @@ def write_xlsx(path, data, name=""):
 
     # ------------------------------------------------ Done (30 days)
     ws = wb.create_sheet("Done (30 days)")
-    dcols = [("Closed on", 14), ("Chapter", 24), ("Quest", 44), ("Category", 24)]
+    dcols = [("Closed on", 14), ("Chapter", 24), ("Quest", 44), ("Category", 24), ("Result", 50)]
     page(ws, "Done in the last %d days" % DONE_DAYS, title_rows="%d:%d" % (H, H))
     title_row(ws, "Done in the last %d days" % DONE_DAYS, len(dcols))
     head(ws, H, dcols, bg=DONE_HEAD, centre=(0,))
     for n, q in enumerate(data["done"]):
         r = H + 1 + n
-        for i, val in enumerate([q["date"], q["chapter"], q["title"], q["category"]]):
+        for i, val in enumerate([q["date"], q["chapter"], q["title"], q["category"],
+                                 q.get("result", "")]):
             c = ws.cell(row=r, column=i + 1, value=val)
             c.border = bottom
-            c.alignment = Alignment(vertical="center", wrap_text=i == 2,
+            c.alignment = Alignment(vertical="center", wrap_text=i in (2, 4),
                                     horizontal="center" if i == 0 else "left")
             if n % 2:
                 c.fill = fill(ZEBRA)
@@ -568,12 +570,12 @@ def write_xlsx(path, data, name=""):
         tag = light(q["cat_color"])
         if tag:
             ws.cell(row=r, column=4).fill = fill(tag)
-        ws.row_dimensions[r].height = 20
+        ws.row_dimensions[r].height = 20 if not q.get("result") else 30
     if not data["done"]:
         ws.cell(row=H + 1, column=1, value="Nothing closed in the last %d days." % DONE_DAYS
                 ).font = F(italic=True, color=MUTED)
     ws.freeze_panes = "A%d" % (H + 1)
-    ws.auto_filter.ref = "A%d:D%d" % (H, H + max(len(data["done"]), 1))
+    ws.auto_filter.ref = "A%d:E%d" % (H, H + max(len(data["done"]), 1))
     lock(ws)
 
     wb.active = 1                    # opens on "Open quests"

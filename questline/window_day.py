@@ -164,7 +164,8 @@ class DayMixin:
             self.statusBar().showMessage("Locked - finish the quests it requires first.", 4000)
             self.open_quest(qid)
             return False
-        self.set_done(qid, True)
+        if self.set_done(qid, True) is False:  # v0.24.3: not finished after all
+            return False
         self.statusBar().showMessage('Completed "%s".  (Ctrl+Z to undo)' % q["title"], 4000)
         return True
 

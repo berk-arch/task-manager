@@ -62,6 +62,7 @@ prefers plain language: explain what changed and why, without jargon.
   - `motion.py`: small animations (v0.24): one shared frame timer, the app-wide button /
     window hook, the sliding status line. `motion.run` jumps to the end in Calm mode, and the
     tests switch animations off (`tests/base.py`); `test_v0_24` turns them on with a fake clock.
+  - `donewhen_ui.py`: the Done when / Result boxes in the quest panel (v0.24.3).
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `eggs.py` + `eggs_ui.py`: easter eggs. Hidden on purpose: keep them out of F1 help.
   - `overview.py` + `overview_ui.py`: the team overview (v0.23.4): Share... and Their quests.

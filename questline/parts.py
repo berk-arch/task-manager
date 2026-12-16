@@ -77,6 +77,8 @@ PARTS = [
     ("team", "team_message_btn", "Message everyone button",
      "One line for the whole team: a notification on everyone's PC (v0.23.8)."),
     ("team", "team_messages", "Team messages", "The last 10 team messages, newest first."),
+    ("panel", "done_when_box", "Done when / Result",
+     "What finishing the quest needs, and what came of it. Travels with a sent quest."),
     ("panel", "team_box", "Team box",
      "A quest from a teammate: who sent it, Accept / Decline. A sent quest: to whom, their answer, Take back."),
     # ---- mini window

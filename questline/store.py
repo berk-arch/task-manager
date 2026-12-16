@@ -103,6 +103,10 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "sent_state": "",           # sent: "waiting", "accepted", "declined", "done", "cancelled",
                                 # "returned" (sent back to me, v0.23.7)
     "sent_at": "",              # sent: when
+    # Done when / Result (format v10, v0.24.3): what finishing it needs, and what came of it.
+    "done_when_on": False,      # the boxes are open in the panel
+    "done_when": "",            # what is required to finish it (travels with a sent quest)
+    "result": "",               # what was found / delivered (comes back with "done")
 }
 SENT_STATES = ("waiting", "accepted", "declined", "done", "cancelled", "returned")
 TASK_DEFAULTS = {"text": "", "done": False,
@@ -169,6 +173,7 @@ def migrate(data):
     # v6 -> v7: "focus" (today's focus list + arrival time) and "daily" (what was asked today).
     # v7 -> v8: cancelled / cancel_note per quest; tasks get added / done_at.
     # v8 -> v9: team_id / from_name / incoming / sent_to / sent_state / sent_at per quest.
+    # v9 -> v10: done_when_on / done_when / result per quest.
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -208,10 +213,11 @@ def migrate(data):
         if parse_stamp(q["remind_at"]) is None:
             q["remind_at"] = ""
         for k in ("cancelled", "cancel_note", "team_id", "from_name", "sent_to", "sent_state",
-                  "sent_at"):
+                  "sent_at", "done_when", "result"):
             if not isinstance(q[k], str):
                 q[k] = ""
         q["incoming"] = bool(q["incoming"]) and bool(q["team_id"] and q["from_name"])
+        q["done_when_on"] = bool(q["done_when_on"]) or bool(q["done_when"] or q["result"])
         if not q["team_id"]:
             q["from_name"] = ""
         if not (q["team_id"] and q["sent_to"]) or q["sent_state"] not in SENT_STATES:
@@ -745,6 +751,10 @@ class Store:
                                for t in data.get("tasks", [])],
                   "team_id": tid, "from_name": msg["from"], "incoming": True,
                   "done": False, "done_at": "", "cancelled": "", "cancel_note": ""})
+        dw = data.get("done_when", "")             # v0.24.3 (older senders send none)
+        q["done_when"] = dw if isinstance(dw, str) else ""
+        q["done_when_on"] = bool(q["done_when"])
+        q["result"] = ""
         if parse_date(q["due"]) is None:
             q["due"] = ""
         if not q["due"] or parse_time(q["due_time"]) is None:
@@ -773,9 +783,18 @@ class Store:
                                                           "returned"):
             return None                     # a late "accepted" never undoes a final answer
         q["sent_state"] = msg["state"]
+        res = msg.get("result", "")                 # v0.24.3: their Result comes back
+        if msg["state"] == "done" and isinstance(res, str) and res.strip():
+            q["result"] = res.strip()
+            q["done_when_on"] = True
         if msg["state"] == "done" and not closed(q):
             self.set_done(qid, True)
         return qid
+
+    def needs_result(self, qid):
+        """v0.24.3: it says what finishing it needs, but its Result is still empty."""
+        q = self.quests[qid]
+        return bool(q["done_when"].strip()) and not q["result"].strip()
 
     def add_note_line(self, qid, line):
         """v0.23.7: a team note goes at the bottom of the quest's own notes."""

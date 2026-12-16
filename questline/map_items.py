@@ -113,6 +113,9 @@ class QuestNode(QGraphicsItem):
         self.cat_name = q.get("category", "")
         self.cat_color = store.cat_color(self.cat_name) if self.cat_name else None
         self.waiting = bool(q.get("waiting")) and self.status not in ("done", "cancelled")
+        # v0.24.3: a small target when it says what finishing it needs (filled: Result written)
+        self.done_when = bool(q.get("done_when_on") and q.get("done_when", "").strip())
+        self.has_result = bool(q.get("result", "").strip())
         self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
         self.from_name = q["from_name"] if q.get("incoming") else ""    # from a teammate (v0.23.1)
@@ -425,6 +428,16 @@ class QuestNode(QGraphicsItem):
             p.drawEllipse(c, 4.5, 4.5)
             p.drawLine(c, c + QPointF(0, -3))
             p.drawLine(c, c + QPointF(2.5, 1))
+            x0 += 13
+        if self.done_when:                  # v0.24.3: "Done when" set
+            c = QPointF(x0 + 4.5, mid)
+            col = QColor(TEAL if self.has_result or self.status == "done" else AMBER)
+            p.setPen(QPen(col, 1.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(c, 4.2, 4.2)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(col)
+            p.drawEllipse(c, 1.8 if not self.has_result else 2.6, 1.8 if not self.has_result else 2.6)
             x0 += 13
         p.setPen(QColor(BLUE) if self.waiting else QColor(MUTED))
         text = ("Side · " if self.kind == "side" else "") + label

@@ -27,8 +27,9 @@ def find(store, text, limit=LIMIT):
     for q in store.quests.values():
         title = q["title"]
         notes = q.get("desc") or ""
+        extra = [q.get("done_when") or "", q.get("result") or ""]     # v0.24.3
         tasks = [t["text"] for t in q.get("subtasks", [])]
-        alltext = " ".join([title, notes] + tasks).lower()
+        alltext = " ".join([title, notes] + tasks + extra).lower()
         if not all(w in alltext for w in words):
             continue
         first = words[0]
@@ -38,7 +39,13 @@ def find(store, text, limit=LIMIT):
             where, snip = "notes", _snippet(notes, first)
         else:
             task = next((t for t in tasks if first in t.lower()), None)
-            where, snip = ("task", _snippet(task, first)) if task else ("notes", "")
+            box = next((b for b in extra if first in b.lower()), None)
+            if task:
+                where, snip = "task", _snippet(task, first)
+            elif box:
+                where, snip = "notes", _snippet(box, first)
+            else:
+                where, snip = "notes", ""
         hits.append({"id": q["id"], "title": title, "chapter": names.get(q["chapter"], ""),
                      "where": where, "snippet": snip, "done": q["done"],
                      "cancelled": bool(q.get("cancelled")),
