@@ -2286,9 +2286,8 @@ quests yet; this keeps it that way.
 - What the file holds does not change, only its spacing: **no new data format** (stays v10),
   no `.bak` copy, older versions read it fine, teammates don't need to update together.
 
-**Choice for the owner before building:**
-- (a) the whole file on **one long line** (smallest, simplest), or
-- (b) **one quest per line** (nearly as small and fast, still readable in Notepad).
+**Owner's choice (2026-12-16): the whole file on one long line** (smallest, simplest).
+Not chosen: one quest per line.
 
 **Checks:** a saved file loads back exactly the same (both an old indented file and a new
 compact one); run `tools/size_check.py` before and after and report the times.
