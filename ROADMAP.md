@@ -197,8 +197,8 @@ brackets only, so older notes still make sense.
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Done, pushed 2026-12-14 |
 | **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Done, pushed 2026-12-14 |
-| v0.24.1 | Team: take back a sent quest at any time (right-click / panel), not only in the morning list | High | Requested 2026-12-16, plan below |
-| v0.24.2 | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Requested 2026-12-16, plan below |
+| v0.24.1 | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Requested 2026-12-16, plan below |
+| v0.24.2 | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Requested 2026-12-16, plan below |
 | v0.24.3 | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Requested 2026-12-16, plan below |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
@@ -2148,6 +2148,8 @@ Built as planned below (2026-12-14), in `questline/motion.py`:
 - Chapter bars and the Overall bar fill smoothly (0.35 s); Zoom to fit glides (0.28 s).
 - Calm mode turns all of it off (tooltip and F1 say so). One shared frame timer, stopped
   when nothing moves. The app-wide button hook costs about 1.5 microseconds per event.
+- **Owner 2026-12-16:** the animations look fine; more can be added later (keep Calm mode
+  covering every new one, and add them through `motion.py`).
 - Size check after building: all OK; "one change" 281 ms against 270 ms before (normal
   variation), but note it is already close to the 300 ms limit at 2,000 quests.
 
@@ -2183,6 +2185,9 @@ building, as the map is touched.
 
 ## v0.24.1 - v0.24.3: Owner feedback after v0.24 (requested 2026-12-16)
 
+Order chosen 2026-12-16: the small, safe one first (hide waiting), then take back, then the
+biggest (Done when / Result, which changes the data format). Version numbers only go up.
+
 Six points from the owner, checked against what Questline already does:
 
 **Already there (reminded 2026-12-16):**
@@ -2191,28 +2196,28 @@ Six points from the owner, checked against what Questline already does:
   "done" answer goes back, and at your next team check (about every 30 s) your copy is ticked
   and quests waiting for it unlock. No new code; v0.24.3 adds their Result to that answer.
 - **Taking back a sent quest** (point 1) exists, but only in the morning "No answer yet"
-  list, and only while it has no answer. v0.24.1 makes it available at any time.
+  list, and only while it has no answer. v0.24.2 makes it available at any time.
 
-### v0.24.1: Take back a sent quest at any time (point 1)
-
-- Right-click a quest you sent > **Take back...**, and a **Take back** button in the panel's
-  team box. Asks first: "Take back 'X' from Ahmet? It leaves their list."
-- **While they haven't answered:** as today, it leaves their Inbox and is a normal quest of
-  yours again.
-- **After they accepted:** today they keep it and are only told. **Proposal:** their copy is
-  marked cancelled with the note "Taken back by <you>" (it leaves their to-do list but stays
-  readable), and yours is a normal quest again. *To confirm with the owner.*
-- Not undone by Ctrl+Z, like sending. Several selected sent quests: taken back together.
-- Tests in `tests/test_v0_24_1.py`.
-
-### v0.24.2: Hide waiting in the Focus list and the Morning window (points 5 and 6)
+### v0.24.1: Hide waiting in the Focus list and the Morning window (points 5 and 6)
 
 - **Mini window, Focus tab:** the "Hide waiting" tick (today only on the All tab) shows on
   the Focus tab too, with the same setting, and the count says how many are hidden.
 - **Morning window** (picking today's focus): a small **Show: Both / Not waiting / Waiting**
   choice above the list, remembered in settings.json. Default Both (as today). Quests you
   already ticked stay ticked when the filter hides them, and the counter still counts them.
-- No new data; only filters what is shown. Tests in `tests/test_v0_24_2.py`.
+- No new data; only filters what is shown. Tests in `tests/test_v0_24_1.py`.
+
+### v0.24.2: Take back a sent quest at any time (point 1)
+
+- Right-click a quest you sent > **Take back...**, and a **Take back** button in the panel's
+  team box. Asks first: "Take back 'X' from Ahmet? It leaves their list."
+- **While they haven't answered:** as today, it leaves their Inbox and is a normal quest of
+  yours again.
+- **After they accepted:** today they keep it and are only told. **Owner 2026-12-16:** their
+  copy is marked cancelled with the note "Taken back by <you>" (it leaves their to-do list but
+  stays readable), and yours is a normal quest again.
+- Not undone by Ctrl+Z, like sending. Several selected sent quests: taken back together.
+- Tests in `tests/test_v0_24_2.py`.
 
 ### v0.24.3: "Done when" and "Result" boxes, and finishing a teammate's quest safely (points 3 and 4)
 
