@@ -197,10 +197,13 @@ brackets only, so older notes still make sense.
 | v0.23.10 | Demo team: fake people, quests and a team folder to try everything out | High | Built 2026-12-13, kept local: branch `demo-team`, never pushed |
 | **v0.23.11** | Smaller, quicker tests (fewer tokens): shared start-up code, drop repeats | Medium | Done, pushed 2026-12-14 |
 | **v0.24** | Livelier interface: small animations on buttons, ticks, windows, bars and zoom | High | Done, pushed 2026-12-14 |
+| v0.24.1 | Team: take back a sent quest at any time (right-click / panel), not only in the morning list | High | Requested 2026-12-16, plan below |
+| v0.24.2 | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Requested 2026-12-16, plan below |
+| v0.24.3 | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Requested 2026-12-16, plan below |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
-| v0.27 | Milestones and a milestone timeline (format v10) | Medium | Planned |
+| v0.27 | Milestones and a milestone timeline (format v11) | Medium | Planned |
 | v0.28 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
@@ -2178,6 +2181,66 @@ building, as the map is touched.
 - Tests in `tests/test_v0_24.py` (fake clock: each animation starts, ends in the right state,
   and does nothing in Calm mode). Screenshots of the in-between moments.
 
+## v0.24.1 - v0.24.3: Owner feedback after v0.24 (requested 2026-12-16)
+
+Six points from the owner, checked against what Questline already does:
+
+**Already there (reminded 2026-12-16):**
+- **"When they finish a quest I sent, it must be finished at my end too"** (point 2): works
+  since v0.23.1. When the teammate ticks it done (map, panel, mini window or reminder), a
+  "done" answer goes back, and at your next team check (about every 30 s) your copy is ticked
+  and quests waiting for it unlock. No new code; v0.24.3 adds their Result to that answer.
+- **Taking back a sent quest** (point 1) exists, but only in the morning "No answer yet"
+  list, and only while it has no answer. v0.24.1 makes it available at any time.
+
+### v0.24.1: Take back a sent quest at any time (point 1)
+
+- Right-click a quest you sent > **Take back...**, and a **Take back** button in the panel's
+  team box. Asks first: "Take back 'X' from Ahmet? It leaves their list."
+- **While they haven't answered:** as today, it leaves their Inbox and is a normal quest of
+  yours again.
+- **After they accepted:** today they keep it and are only told. **Proposal:** their copy is
+  marked cancelled with the note "Taken back by <you>" (it leaves their to-do list but stays
+  readable), and yours is a normal quest again. *To confirm with the owner.*
+- Not undone by Ctrl+Z, like sending. Several selected sent quests: taken back together.
+- Tests in `tests/test_v0_24_1.py`.
+
+### v0.24.2: Hide waiting in the Focus list and the Morning window (points 5 and 6)
+
+- **Mini window, Focus tab:** the "Hide waiting" tick (today only on the All tab) shows on
+  the Focus tab too, with the same setting, and the count says how many are hidden.
+- **Morning window** (picking today's focus): a small **Show: Both / Not waiting / Waiting**
+  choice above the list, remembered in settings.json. Default Both (as today). Quests you
+  already ticked stay ticked when the filter hides them, and the counter still counts them.
+- No new data; only filters what is shown. Tests in `tests/test_v0_24_2.py`.
+
+### v0.24.3: "Done when" and "Result" boxes, and finishing a teammate's quest safely (points 3 and 4)
+
+**The boxes** (data format v10, filled with empty text for old quests):
+- **Done when** (what is required to finish the quest) and **Result** (what was found /
+  delivered). Folded away by default, like "Waiting" and "Jira": a **"Done when"** tick in the
+  panel opens both boxes. A card with a "Done when" shows a small mark, so you can see it.
+- **Sending:** "Done when" travels with the quest, so the teammate sees exactly what is
+  asked. They fill in **Result**; it travels back with their "done" answer and lands in your
+  copy's Result box (and a note line, "Ahmet's result: ...").
+- Included in search (Ctrl+F) and the Excel report (one more column).
+
+**Finishing a quest a teammate sent you (point 4):**
+- Ticking it done asks **"Finish 'X'? This tells Ahmet it's done and sends your Result."**
+  (Yes / No). This covers the map, panel, mini window and the reminder, so it is never sent
+  back by mistake.
+- **If it has a "Done when" and the Result box is empty, it can't be finished:** the window
+  says so and opens the Result box. Cancelling still works (with a note), and "Send back /
+  ask for help" (v0.23.7) still works, so nobody is stuck.
+- Your own quests are not asked (no extra click for everyday work).
+
+**Teammates on an older version:** they simply don't see "Done when" and send no Result;
+nothing breaks. Best when everyone updates together.
+
+**Cost:** two short text fields per quest; quests.json grows only by what you type. Nothing
+added to saving, undo or the map beyond that. The milestones version (v0.27) then becomes
+format v11. Tests in `tests/test_v0_24_3.py`.
+
 ## v0.25: Progress page - requested 2026-12-12
 
 A page to keep an eye on your own progress over time, with charts. The owner's example: a dark
@@ -2240,8 +2303,8 @@ come from one place. The Excel report keeps its own (light) look.
 ## v0.27: Milestones and a milestone timeline
 
 - **Milestone tick** on each quest (panel and right-click, and on several at once). Milestone
-  cards get a small diamond mark on the map. Data format v10 (`milestone: false`; v9 is taken
-  by sending quests in v0.23.1), upgraded automatically like before, with a `.v9.bak` copy.
+  cards get a small diamond mark on the map. Data format v11 (`milestone: false`; v10 is taken
+  by the Done when / Result boxes in v0.24.3), upgraded automatically like before, with a `.v10.bak` copy.
 - **Chart: a milestone timeline (chosen 2026-11-29).** One horizontal date line with a
   **today** marker; each milestone is a diamond at its deadline with its title next to it,
   labels placed above and below the line so they don't collide.
