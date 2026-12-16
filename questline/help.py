@@ -33,6 +33,7 @@ SHORTCUTS = [
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
         ("Ctrl+K", "Calendar: the quests by date instead of the map / back to the map"),
+        ("Ctrl+P", "Progress page: quests closed, productivity and feeling over time"),
         ("Ctrl+T", "Team: who in your team uses Questline (the shared team folder)"),
         ("Ctrl+Z", "Undo"),
         ("Ctrl+Y  or  Ctrl+Shift+Z", "Redo"),
@@ -151,6 +152,21 @@ SHORTCUTS = [
                                         "the map"),
         ("Right-click a chip", "The same menu as a card on the map"),
         ("Esc", "Back to the map"),
+    ]),
+    ("Progress page  (Ctrl+P)", [
+        ("What it shows", "Quests closed as bars (today's in amber), and your end-of-day "
+                          "answers: productivity (1-5) and feeling (1-4) as lines. A day with "
+                          "no answer is a gap, not a zero"),
+        ("Daily / Weekly / Monthly / Yearly", "One bar per day (14 days), week (12), month (12) "
+                                              "or year (5). Weeks, months and years show the "
+                                              "average of their answers"),
+        ("‹  Today  ›", "Earlier / back to today / later  (Left, Home, Right)"),
+        ("Cards at the top", "For the dates shown: quests closed (and the difference with the "
+                             "same stretch just before), average productivity, the feeling "
+                             "picked most often, days answered"),
+        ("Hover a bar or a dot", "The date and the number"),
+        ("Where it comes from", "The finish time of each quest and the day log. A deleted quest "
+                                "drops out of the count. Nothing new to type in"),
     ]),
     ("Quest panel (right side)", [
         ("Quest name", "Wraps onto up to 3 lines.  Enter or clicking elsewhere saves; Esc undoes "

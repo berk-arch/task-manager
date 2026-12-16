@@ -71,6 +71,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         self.export_dlg = None          # the Excel export window while it is open
         self.now_fn = datetime.datetime.now     # tests put a fake clock here
         self.search_win = None          # the Search window (Ctrl+F), made the first time
+        self.progress_win = None        # the Progress page (Ctrl+P, v0.25), made the first time
         self._rename_from_map = False   # F2 / Enter on the map: Enter in the title goes back
         self.pick_folder_fn = lambda start: QFileDialog.getExistingDirectory(
             self, "Where should backups go?", start)        # tests replace it
@@ -441,6 +442,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
                         ("F1", lambda: show_help(self)), ("Ctrl+M", self.toggle_mini),
                         ("Ctrl+E", lambda: self.open_export()),
                         ("Ctrl+F", self.open_search), ("Ctrl+0", self.zoom_to_fit),
+                        ("Ctrl+P", lambda: self.open_progress()),
                         ("Ctrl+K", lambda: self.show_calendar(not self.calendar_shown())),
                         ("Ctrl+T", lambda: self.open_team()),
                         ("Ctrl+Shift+S", lambda: self.export_backup()),

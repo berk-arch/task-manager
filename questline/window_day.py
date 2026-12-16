@@ -14,6 +14,7 @@ from .reminders import pending, summary, remind_choices
 from .reminders_ui import ReminderSettingsDialog
 from .dialogs import ask_reminder
 from .focus import morning_due
+from .progress_ui import ProgressWindow
 from .focus_ui import FocusDialog, FocusSettingsDialog
 from . import endday
 from .endday_ui import EndDayDialog, EndDaySettingsDialog
@@ -33,6 +34,7 @@ class DayMixin:
         m.addAction("Show Questline", self.bring_to_front)
         m.addAction("Mini window  (Ctrl+M)", self.toggle_mini)
         m.addAction("Reminders", self.show_reminders)
+        m.addAction("Progress...  (Ctrl+P)", lambda: self.open_progress())
         m.addAction("Export to Excel...  (Ctrl+E)", lambda: self.open_export())
         m.addAction("Export backup  (Ctrl+Shift+S)", lambda: self.export_backup())
         m.addSeparator()
@@ -331,6 +333,15 @@ class DayMixin:
         return msg
 
     # ---- Excel report (Phase 13)
+    def open_progress(self):
+        """The Progress page (v0.25, Ctrl+P): made the first time, then only shown again."""
+        if self.progress_win is None:
+            self.progress_win = ProgressWindow(self)
+            self.progress_win.today = lambda: self.now_fn().date()
+        self.flush_panel_edits()
+        self.progress_win.open()
+        return self.progress_win
+
     def open_export(self, now=None, note=""):
         if self.export_dlg is not None:
             self.export_dlg.show()

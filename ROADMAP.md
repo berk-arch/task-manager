@@ -201,7 +201,7 @@ brackets only, so older notes still make sense.
 | **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Done, pushed 2026-12-16 |
 | **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Done, pushed 2026-12-16 |
 | **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done, pushed 2026-12-16 |
-| v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
+| **v0.25** | Progress page: quests closed, productivity and feeling per day | High | Done 2026-12-16, not pushed yet |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
 | v0.27 | Milestones and a milestone timeline (format v11) | Medium | Planned |
@@ -2332,6 +2332,14 @@ and the tray menu. Its own window, not modal, so the top bar gets no new button.
 pass over the quests and one read of the day log. A year of logs is a few hundred KB.
 Nothing is added to saving, undo or the map. Drawn by hand like the calendar (no new library;
 PySide6's QtCharts would work too, but a hand-drawn chart matches the dark look and stays light).
+
+**Built 2026-12-16** (`progress.py` numbers, `progress_ui.py` window, tests in `tests/test_v0_25.py`):
+- One page = 14 days, 12 weeks (Monday to Sunday), 12 months or 5 years; ‹ › move a whole page
+  (Left / Right keys, Home = today). It opens on today every time.
+- "Quests closed" is counted like the day log and the Excel report (finished, by their done time).
+- The numbers are worked out again when the window opens, comes back to the front, or the tab /
+  page changes. The day log is read again only when it changed.
+- Feeling "most often": a tie shows the worse feeling.
 
 ## v0.25.1: Progress page - more tracks (owner: "add other useful track options too")
 
