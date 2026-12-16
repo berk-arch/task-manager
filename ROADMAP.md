@@ -200,7 +200,7 @@ brackets only, so older notes still make sense.
 | **v0.24.1** | Hide waiting quests in the Focus list; Waiting / Not waiting / Both filter in the Morning window | High | Done, pushed 2026-12-16 |
 | **v0.24.2** | Team: take back a sent quest at any time (right-click / panel); after Accept their copy is cancelled | High | Done, pushed 2026-12-16 |
 | **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Done, pushed 2026-12-16 |
-| **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done 2026-12-16, not pushed yet |
+| **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done, pushed 2026-12-16 |
 | v0.25 | Progress page: quests closed, productivity and feeling per day | High | Requested 2026-12-12, plan below |
 | v0.25.1 | Progress page: more tracks (focus, on time, chapters, streak, overtime...) | Medium | All 8 chosen 2026-12-12 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
