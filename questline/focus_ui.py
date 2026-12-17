@@ -11,7 +11,7 @@ from .dialogs import TimeBox
 from .focus import greeting, is_weekend, round5
 from .endday import is_arabic
 from .store import sent_away
-from .theme import MUTED, BLUE, AMBER, DUE_TEXT_COLOR
+from .theme import MUTED, BLUE, AMBER, DUE_TEXT_COLOR, DANGER
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -309,7 +309,7 @@ class FocusSettingsDialog(QDialog):
             form.addRow(label, b)
         v.addLayout(form)
         self.err = QLabel("")
-        self.err.setStyleSheet("color:#ff8a80;")
+        self.err.setStyleSheet("color:%s;" % DANGER)
         v.addWidget(self.err)
         row = QHBoxLayout()
         row.addStretch(1)

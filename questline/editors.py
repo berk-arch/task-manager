@@ -17,14 +17,13 @@ from PySide6.QtWidgets import (QPlainTextEdit, QListWidget, QListWidgetItem, QSt
                                QLineEdit, QFrame, QAbstractItemView, QStyle)
 
 from .store import DAY_ABBR, MONTH_ABBR
-from .theme import TEXT, MUTED, BLUE
+from .theme import (MUTED, BLUE, TASK_OPEN, TASK_DONE, TASK_HOVER, TASK_DONE_HOVER, TICK_ON,
+                    TICK_OFF, TICK_MARK, STRIKE, TASK_EDIT)
 from . import motion
 
 TITLE_MAX_LINES = 3
 
-TASK_OPEN = ("#1e2a3d", "#34486a", TEXT)        # fill, border, text
-TASK_DONE = ("#14261d", "#24503a", "#6fa886")
-TASK_HOVER_BORDER = "#5a76a6"
+TASK_HOVER_BORDER = TASK_HOVER                   # (the task colours live in theme.py, v0.26)
 CHECK_SIZE = 14
 PAD_X, PAD_Y, GAP = 10, 7, 4                    # inside a box / between boxes
 DONE_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -157,7 +156,7 @@ class TaskDelegate(QStyledItemDelegate):
         if option.state & QStyle.StateFlag.State_Selected and self.view.hasFocus():
             border = BLUE
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            border = TASK_HOVER_BORDER if not done else "#2f6a4b"
+            border = TASK_HOVER_BORDER if not done else TASK_DONE_HOVER
         pen = QPen(QColor(BLUE if dragging else border), 1.4 if dragging else 1)
         if dragging:                            # the task being moved: dashed outline
             pen.setStyle(Qt.PenStyle.DashLine)
@@ -171,10 +170,10 @@ class TaskDelegate(QStyledItemDelegate):
             c = cb.center()
             cb = QRectF(c.x() - cb.width() * k / 2, c.y() - cb.height() * k / 2, cb.width() * k, cb.height() * k)
         p.setPen(QPen(QColor(fg if done else MUTED), 1.4))
-        p.setBrush(QColor("#2f8a5c") if done else QColor("#141a24"))
+        p.setBrush(QColor(TICK_ON) if done else QColor(TICK_OFF))
         p.drawRoundedRect(cb, 3, 3)
         if done:                                # tick mark
-            p.setPen(QPen(QColor("#d8f5e4"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.setPen(QPen(QColor(TICK_MARK), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             x, y, s = cb.left(), cb.top(), cb.width()
             p.drawLine(int(x + s * 0.25), int(y + s * 0.52), int(x + s * 0.43), int(y + s * 0.72))
             p.drawLine(int(x + s * 0.43), int(y + s * 0.72), int(x + s * 0.77), int(y + s * 0.30))
@@ -194,7 +193,7 @@ class TaskDelegate(QStyledItemDelegate):
         width = min(tr.width(), QFontMetrics(option.font).horizontalAdvance(index.data() or ""))
         grow = min(1.0, t / 0.6)
         fade = 1.0 if t < 0.6 else max(0.0, 1.0 - (t - 0.6) / 0.4)
-        c = QColor("#9fe0bd")
+        c = QColor(STRIKE)
         c.setAlphaF(fade)
         p.setPen(QPen(c, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         y = tr.center().y() + 0.5
@@ -204,7 +203,7 @@ class TaskDelegate(QStyledItemDelegate):
     def createEditor(self, parent, option, index):
         e = QLineEdit(parent)
         e.setFrame(False)
-        e.setStyleSheet("background:#24324a;border:1px solid %s;border-radius:4px;padding:2px 4px;" % BLUE)
+        e.setStyleSheet("background:%s;border:1px solid %s;border-radius:4px;padding:2px 4px;" % (TASK_EDIT, BLUE))
         return e
 
     def updateEditorGeometry(self, editor, option, index):

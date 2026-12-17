@@ -11,6 +11,8 @@ on its side switches it. Part of MainWindow (see window.py)."""
 from PySide6.QtWidgets import QBoxLayout
 from PySide6.QtCore import QEvent, Qt, QTimer
 
+from . import theme
+
 PANEL_W = 290           # quest panel width, side by side
 SIDE_W = 230            # chapter list width, side by side
 STRIP_W = 34            # what is left of the chapter list when folded, side by side
@@ -20,6 +22,7 @@ TOP_H = (56, 100)       # top bar height: side by side, tall
 SWITCH = 1.05           # auto: switch only once clearly taller / wider (no flicker near square)
 MAX = 16777215          # Qt's "no limit" for sizes
 
+THEME_NAMES = [("dark", "Dark"), ("light", "Light")]
 LAYOUT_NAMES = [("auto", "Automatic (by the window's shape)"),
                 ("side", "Side by side"),
                 ("tall", "Top and bottom (vertical monitor)")]
@@ -67,6 +70,35 @@ class LayoutMixin:
             QTimer.singleShot(0, lambda: (self.showNormal(), self.showMaximized()))
         elif self.frameGeometry().width() > avail.width():
             self.resize(avail.width() - (self.frameGeometry().width() - self.width()), self.height())
+
+    def theme_menu(self, menu, add):
+        """'Theme' submenu (v0.26): the tick shows the saved choice."""
+        sub = menu.addMenu("Theme")
+        acts = []
+        for mode, text in THEME_NAMES:
+            a = add(text, lambda m=mode: self.set_theme(m), sub)
+            a.setCheckable(True)
+            acts.append((mode, a))
+
+        def tick():                     # the tray menu lives on: tick again each time it opens
+            cur = self.settings.get("theme")
+            for mode, a in acts:
+                a.setChecked(mode == cur)
+        tick()
+        sub.aboutToShow.connect(tick)
+        return sub
+
+    def set_theme(self, mode):
+        """Saved now; the colours change the next time Questline starts (themepick.py)."""
+        self.settings.set("theme", mode)
+        self.settings.save()
+        name = dict(THEME_NAMES)[mode].lower()
+        if mode == theme.MODE:
+            msg = "The %s theme is the one in use: nothing changes." % name
+        else:
+            msg = "The %s theme is saved: it shows the next time you start Questline." % name
+        self.statusBar().showMessage(msg, 10000)
+        return msg
 
     def set_layout_mode(self, mode):
         """From the empty-map right-click menu: "auto", "side" or "tall" (saved)."""

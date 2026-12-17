@@ -17,6 +17,8 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QApplication, QWidget, QPushButton, QDialog, QMainWindow, QStatusBar,
                                QGraphicsOpacityEffect, QStyleOption, QStyle)
 
+from .theme import shade
+
 try:
     from shiboken6 import isValid as _alive
 except ImportError:                     # pragma: no cover - comes with PySide6
@@ -164,7 +166,7 @@ class Glow(QWidget):
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         rad = min(8.0, r.height() / 2)
         if self.hover > 0.01:
-            p.setBrush(QColor(255, 255, 255, int(HOVER_ALPHA * self.hover)))
+            p.setBrush(shade(int(HOVER_ALPHA * self.hover)))
             p.drawRoundedRect(r, rad, rad)
         if self.press > 0.01:
             p.setBrush(QColor(0, 0, 0, int(PRESS_ALPHA * self.press)))

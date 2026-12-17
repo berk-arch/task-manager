@@ -76,6 +76,8 @@ SHORTCUTS = [
                                            "the top and the quest panel at the bottom, in three "
                                            "columns; drag its top edge to resize it. Or fix it "
                                            "to Side by side / Top and bottom"),
+        ("Right-click empty map → Theme", "Dark or Light (also in the tray menu). Saved at once; "
+                                          "the colours change the next time you start Questline"),
     ]),
     ("Team  (Ctrl+T)", [
         ("Joining", "On the first start Questline asks for your name and the shared team folder "

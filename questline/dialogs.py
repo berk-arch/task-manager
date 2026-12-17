@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QCalendarWidge
                                QTimeEdit, QPushButton, QLabel)
 
 from .store import parse_date, parse_time
-from .theme import PANEL
+from .theme import PANEL, LOW_MARK
 
 QUICK_TIMES = ["09:00", "12:00", "17:00"]
 
@@ -139,7 +139,7 @@ class DeadlineDialog(QDialog):
 
     def update_time_look(self, on):
         """Dim (but never disable) the time box while no time is chosen."""
-        self.time.setStyleSheet("" if on else "color:#6f7b8b;")
+        self.time.setStyleSheet("" if on else "color:%s;" % LOW_MARK)
 
     def accept_value(self):
         d = self.cal.selectedDate()

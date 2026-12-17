@@ -39,6 +39,7 @@ class DayMixin:
         m.addAction("Export backup  (Ctrl+Shift+S)", lambda: self.export_backup())
         m.addSeparator()
         m.addAction("Reminder settings...", self.reminder_settings)
+        self.theme_menu(m, lambda text, fn, parent: parent.addAction(text, fn))
         m.addSeparator()
         m.addAction("Quit Questline", self.quit_app)
         tray.setContextMenu(m)

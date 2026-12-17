@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
 from . import progress as P
 from . import progress_tracks as T
 from .endday import MOODS
-from .theme import PANEL, CARD, BORDER, TEXT, MUTED, TEAL, AMBER, BLUE, SIDE, RED
+from .theme import PANEL, CARD, BORDER, TEXT, MUTED, TEAL, AMBER, BLUE, SIDE, RED, shade
 
 PROD_NAMES = [label for _k, _e, label in MOODS]         # 1 Very slow ... 5 Very productive
 
@@ -92,7 +92,7 @@ class Chart(QWidget):
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, txt)
         bars = self.data["bars"]
         if self.hover >= 0:
-            p.fillRect(self.slot(self.hover), QColor(255, 255, 255, 14))
+            p.fillRect(self.slot(self.hover), shade(14))
         if self.what == "closed":
             self.paint_bars(p, bars, fm)
         else:
@@ -221,7 +221,7 @@ class TrackChart(Chart):
         else:
             self.paint_axis(p)
             if self.hover >= 0:
-                p.fillRect(self.slot(self.hover), QColor(255, 255, 255, 14))
+                p.fillRect(self.slot(self.hover), shade(14))
             if kind == "bars":
                 self.paint_series(p, QFontMetrics(f))
             else:
@@ -343,7 +343,7 @@ class TrackChart(Chart):
         for i, (label, value, key) in enumerate(shown):
             y = 4 + i * row_h
             if i == self.hover:
-                p.fillRect(QRectF(0, y, self.width(), row_h), QColor(255, 255, 255, 14))
+                p.fillRect(QRectF(0, y, self.width(), row_h), shade(14))
             p.setPen(QColor(TEXT))
             p.drawText(QRectF(0, y, name_w - 8, row_h), Qt.AlignmentFlag.AlignRight
                        | Qt.AlignmentFlag.AlignVCenter, fm.elidedText(label, Qt.TextElideMode.ElideRight,

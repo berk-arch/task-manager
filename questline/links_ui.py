@@ -4,7 +4,7 @@ from PySide6.QtGui import QFont, QColor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QTreeWidget,
                                QTreeWidgetItem, QPushButton, QAbstractItemView, QHeaderView)
 
-from .theme import PANEL, MUTED, TEAL, TEXT
+from .theme import PANEL, MUTED, TEAL, TEXT, DIM
 
 WAITS, BLOCKS = "waits", "blocks"
 STATE_TEXT = {"done": "Done", "available": "Open", "locked": "Locked", "cancelled": "Cancelled"}
@@ -122,7 +122,7 @@ class QuestPicker(QDialog):
                 it.setForeground(1, QColor(MUTED))
                 if not ok:
                     it.setFlags(Qt.ItemFlag.NoItemFlags)
-                    it.setForeground(0, QColor("#5a6676"))
+                    it.setForeground(0, QColor(DIM))
                     it.setToolTip(0, why)
                     it.setToolTip(1, why)
                 else:

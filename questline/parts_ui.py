@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QFrame, QLabel, QPushButton, QScrollArea, QVBoxLa
 
 from . import parts
 from .config import NODE_W, NODE_H
-from .theme import TEXT, MUTED, AMBER, BORDER
+from .theme import TEXT, MUTED, AMBER, BORDER, HELP_BACK
 
 BADGE = "#ffcc33"
 OUTLINE = "#ffcc33"
@@ -167,7 +167,7 @@ def draw_badges_beside(img, rects, scale=1.0, margin=34):
     with its part and joined to it by a short line, so it covers nothing. Parts on the left
     edge use the left margin, the others (a button next to a box) the right margin."""
     out = QImage(img.width() + 2 * margin, img.height(), QImage.Format.Format_ARGB32)
-    out.fill(QColor("#0b0e12"))
+    out.fill(QColor(HELP_BACK))
     p = QPainter(out)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.drawImage(margin, 0, img)

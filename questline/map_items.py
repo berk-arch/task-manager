@@ -14,7 +14,8 @@ from .icons import draw_bell, draw_link
 from .eggs_ui import shine_band
 from . import motion
 from .theme import (SENT, CANCEL_TITLE, BG, TEXT, MUTED, TEAL, AMBER, SIDE, BLUE, WAIT_FILL, RED, STATUS_STYLE,
-                    DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend)
+                    DUE_STYLE, IMPORTANCE_STYLE, DUE_TINT, LOW_TITLE, JIRA, blend, LOCKED_TITLE,
+                    BADGE_EDGE, BADGE_TEXT, ARROW_OFF, ARROW_WAIT, GRID)
 
 PORT_POS = {"left": QPointF(0, NODE_H / 2), "right": QPointF(NODE_W, NODE_H / 2),
             "top": QPointF(NODE_W / 2, 0), "bottom": QPointF(NODE_W / 2, NODE_H)}
@@ -386,7 +387,7 @@ class QuestNode(QGraphicsItem):
             p.setFont(font)
             p.setPen(QColor(CANCEL_TITLE))
         elif self.status == "locked":
-            p.setPen(QColor("#8d98a6"))
+            p.setPen(QColor(LOCKED_TITLE))
         else:
             p.setPen(QColor(LOW_TITLE if self.importance == 0 and self.status != "done" else TEXT))
         for pt, line in self.title_lines:
@@ -524,11 +525,11 @@ class QuestNode(QGraphicsItem):
         f.setBold(True)
         w = QFontMetrics(f).horizontalAdvance("Cancelled") + 14
         box = QRectF(r.right() - 10 - w, r.top() - 10, w, 16)
-        p.setPen(QPen(QColor("#5b6472"), 1.2))
+        p.setPen(QPen(QColor(BADGE_EDGE), 1.2))
         p.setBrush(QColor(BG))
         p.drawRoundedRect(box, 8, 8)
         p.setFont(f)
-        p.setPen(QColor("#9aa3af"))
+        p.setPen(QColor(BADGE_TEXT))
         p.drawText(box, Qt.AlignmentFlag.AlignCenter, "Cancelled")
 
     def paint_due_badge(self, p, r):
@@ -612,9 +613,9 @@ class Edge(QGraphicsPathItem):
         elif src.status == "done":
             pen = QPen(QColor(TEAL), 2.5)
         elif src.status == "cancelled":                 # no longer blocks: faint grey
-            pen = QPen(QColor("#3f4752"), 1.6, Qt.PenStyle.DotLine)
+            pen = QPen(QColor(ARROW_OFF), 1.6, Qt.PenStyle.DotLine)
         else:
-            pen = QPen(QColor("#5a6676"), 2, Qt.PenStyle.DashLine)
+            pen = QPen(QColor(ARROW_WAIT), 2, Qt.PenStyle.DashLine)
         self.setPen(pen)
         self.update_path()
 
@@ -668,7 +669,7 @@ class QuestView(QGraphicsView):
     def drawBackground(self, p, rect):
         p.fillRect(rect, QColor(BG))
         step = 24 if self.transform().m11() >= 0.5 else 48
-        p.setPen(QPen(QColor("#26303c"), 1.6))
+        p.setPen(QPen(QColor(GRID), 1.6))
         left, top = int(rect.left()) - int(rect.left()) % step, int(rect.top()) - int(rect.top()) % step
         for x in range(left, int(rect.right()) + step, step):
             for y in range(top, int(rect.bottom()) + step, step):

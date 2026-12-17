@@ -23,6 +23,9 @@ if APP_DIR not in sys.path:     # so "import questline" works from any folder
 
 DATA_FILE = os.path.join(APP_DIR, "quests.json")
 
+from questline import themepick  # noqa: E402
+themepick.pick(DATA_FILE)       # dark or light: before any window code is loaded (v0.26)
+
 from questline.app import main  # noqa: E402
 
 if __name__ == "__main__":

@@ -66,6 +66,8 @@ DEFAULTS = {
     "calendar_all": False,      # show every chapter, not just the current one
     # Progress page (v0.25.1): the track picked with "Show:" (progress_tracks.TRACKS)
     "progress_track": "focus",
+    # Colour theme (v0.26): "dark" or "light"; read at start-up (themepick.py)
+    "theme": "dark",
     # Easter eggs (v0.22): what already showed today / this week, so a restart doesn't repeat it
     "eggs": {},
     # Team (v0.23): who you are in the shared team folder. Kept on this PC only.
@@ -166,6 +168,8 @@ class Settings:
         v["team_outbox"] = [list(x) for x in box if isinstance(x, list) and len(x) == 2
                             and isinstance(x[0], str) and isinstance(x[1], dict)] \
             if isinstance(box, list) else []
+        if v["theme"] not in ("dark", "light"):
+            v["theme"] = "dark"
         if v["calendar_view"] not in ("month", "week"):
             v["calendar_view"] = "month"
         if v["focus_waiting"] not in WAITING_SHOW:

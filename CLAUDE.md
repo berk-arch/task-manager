@@ -89,6 +89,9 @@ prefers plain language: explain what changed and why, without jargon.
   - `help.py`: the F1 window. Add new shortcuts there.
   - `parts.py` + `parts_ui.py`: the name of every part (tooltips, the F1 "Parts" page).
     New widgets that are a visible part get a name there (`parts.label`).
+- `theme.py` + `themepick.py`: colours (v0.26: a dark and a light set with the same names).
+  `quest_tracker.py` calls `themepick.pick()` before importing the rest, so a new choice shows
+  after a restart. New colours go in **both** sets in `theme.py`, never straight into a file.
 - `tools/size_check.py`: times saving, undo and redraw on fake data (2,000 quests by default).
 - **Data format:** `config.SCHEMA_VERSION`. When the layout of quests.json changes:
   - bump it;

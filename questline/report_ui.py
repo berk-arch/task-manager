@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushB
                                QListWidget, QListWidgetItem, QFileDialog, QMessageBox)
 
 from . import parts, report
+from .theme import AMBER, DANGER, OK_TEXT
 
 CID = Qt.ItemDataRole.UserRole
 NEEDS_OPENPYXL = ("Saving the Excel report needs the openpyxl library, which isn't installed "
@@ -90,7 +91,7 @@ class ExportDialog(QDialog):
         if note:
             n = QLabel(note)
             n.setWordWrap(True)
-            n.setStyleSheet("color:#f2b04a; font-weight:700;")
+            n.setStyleSheet("color:%s; font-weight:700;" % AMBER)
             v.addWidget(n)
 
         v.addWidget(self.heading("Your name (shown on the report)"))
@@ -197,7 +198,7 @@ class ExportDialog(QDialog):
         else:
             msg, ok = "The file will be called “%s”." % report.file_name(self.now.date()), True
         self.info.setText(msg)
-        self.info.setStyleSheet("" if ok else "color:#ff8a80;")
+        self.info.setStyleSheet("" if ok else "color:%s;" % DANGER)
         self.btn_save.setEnabled(ok)
 
     # ---- saving
@@ -213,18 +214,18 @@ class ExportDialog(QDialog):
         except OSError as e:
             self.info.setText("Couldn't save the report (%s). If the file is open in Excel, "
                               "close it and try again." % (e.strerror or e))
-            self.info.setStyleSheet("color:#ff8a80;")
+            self.info.setStyleSheet("color:%s;" % DANGER)
             return None
         except Exception as e:              # v0.23.9: said plainly, never silently
             self.info.setText("Couldn't save the report (%s)." % e)
-            self.info.setStyleSheet("color:#ff8a80;")
+            self.info.setStyleSheet("color:%s;" % DANGER)
             return None
         self.settings.set("report_name", name)
         self.settings.set("report_folder", self.folder)
         self.settings.save()
         self.path = path
         self.info.setText("Saved: %s" % path)
-        self.info.setStyleSheet("color:#7fe0a8;")
+        self.info.setStyleSheet("color:%s;" % OK_TEXT)
         self.show_done(True)
         self.exported.emit(path)
         return path

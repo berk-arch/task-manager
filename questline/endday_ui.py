@@ -12,7 +12,7 @@ from .endday import (MOODS, FEELINGS, overtime_options, ask_time_for, closed_on,
 from .focus_ui import long_day
 from .settings import end_times_ok
 from .eggs import is_friday, WEEKEND_LINE
-from .theme import TEAL
+from .theme import TEAL, DANGER
 
 
 class EndDayDialog(QDialog):
@@ -257,7 +257,7 @@ class EndDaySettingsDialog(QDialog):
             form.addRow(label, b)
         v.addLayout(form)
         self.err = QLabel("")
-        self.err.setStyleSheet("color:#ff8a80;")
+        self.err.setStyleSheet("color:%s;" % DANGER)
         self.err.setWordWrap(True)
         v.addWidget(self.err)
         row = QHBoxLayout()

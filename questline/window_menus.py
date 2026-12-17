@@ -56,6 +56,7 @@ class MenuMixin:
             add("Export backup\tCtrl+Shift+S", lambda: self.export_backup())
             add("Change backup folder...", lambda: self.export_backup(choose=True))
             self.layout_menu(menu, add)
+            self.theme_menu(menu, add)
         if acts:
             chosen = menu.exec(gpos)
             if chosen in acts and self.menu_still_valid(item):

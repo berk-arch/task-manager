@@ -13,14 +13,13 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushB
 from . import calview
 from .store import DAY_ABBR, closed
 from .theme import (BG, PANEL, CARD, BORDER, TEXT, MUTED, AMBER, TEAL, BLUE, DUE_STYLE,
-                    IMPORTANCE_STYLE, blend)
+                    IMPORTANCE_STYLE, blend, ON_AMBER, DIM, FAINT, DONE_FILL)
 
 MIME = "application/x-questline-quest"      # what a dragged chip carries: the quest id
 HEAD_H = 24             # the weekday names row
 NUM_H = 22              # the day number at the top of each square
 GAP = 3
 CHIP_H = {"month": 20, "week": 40}
-DONE_FILL = "#17302b"
 CHAPTER_ROLE = Qt.ItemDataRole.UserRole + 1     # No-deadline row: its chapter ("" = not shown)
 
 
@@ -151,10 +150,10 @@ class DayGrid(QWidget):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(QColor(AMBER))
                 p.drawRoundedRect(pill, 7, 7)
-                p.setPen(QColor("#1a1405"))
+                p.setPen(QColor(ON_AMBER))
                 p.drawText(pill, Qt.AlignmentFlag.AlignCenter, num)
             else:
-                p.setPen(QColor("#5a6676" if other_month else MUTED))
+                p.setPen(QColor(DIM if other_month else MUTED))
                 p.drawText(nr, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, num)
         for r, qid in self.chips:
             self.paint_chip(p, r, qid)
@@ -356,12 +355,12 @@ class UndatedRow(QStyledItemDelegate):
         ch_h = QFontMetrics(small).height() + 1 if chapter else 0
         title_box = QRectF(x, r.top() + self.PAD, w, r.height() - 2 * self.PAD - ch_h)
         p.setFont(big)
-        p.setPen(QColor("#4a5462" if faded else TEXT))
+        p.setPen(QColor(FAINT if faded else TEXT))
         p.drawText(title_box, Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft
                    | Qt.AlignmentFlag.AlignTop, index.data())
         if chapter:
             p.setFont(small)
-            p.setPen(QColor("#4a5462" if faded else MUTED))
+            p.setPen(QColor(FAINT if faded else MUTED))
             fm = QFontMetrics(small)
             p.drawText(QRectF(x, title_box.bottom() + 1, w, ch_h),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -573,7 +572,7 @@ class CalendarView(QWidget):
             it.setData(CHAPTER_ROLE, info["chapter"] if self.all_chapters else "")
             it.setToolTip(self.tooltip(qid))
             if not info["match"]:
-                it.setForeground(QColor("#4a5462"))
+                it.setForeground(QColor(FAINT))
             lst.addItem(it)
             if qid == sel:
                 lst.setCurrentItem(it)

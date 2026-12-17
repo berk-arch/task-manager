@@ -203,7 +203,7 @@ brackets only, so older notes still make sense.
 | **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done, pushed 2026-12-16 |
 | **v0.25** | Progress page: quests closed, productivity and feeling per day | High | Done, pushed 2026-12-16 |
 | **v0.25.1** | Progress page: more tracks (focus, on time, chapters, streak, overtime...) in one chart with a "Show:" chooser | Medium | Done, pushed 2026-12-17 |
-| v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
+| **v0.26** | Light theme (dark / light switch, shows after a restart) | Medium | Done 2026-12-17, not pushed yet |
 | v0.27 | Milestones and a milestone timeline (format v11) | Medium | Planned |
 | v0.28 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
@@ -2386,6 +2386,22 @@ pop-up windows, help pictures), with a switch between dark and light (and maybe 
 Windows"). Today's colours live mostly in `theme.py`, but some are written straight into
 other files (the map cards especially); those move into `theme.py` first, so both themes
 come from one place. The Excel report keeps its own (light) look.
+
+**Owner's choices (2026-12-17):**
+- The change shows **after a restart**: colours are picked once when Questline starts.
+  (Switching at once would have meant rewriting how ~26 files get their colours.)
+- **Dark and Light only** (no "follow Windows").
+- The switch: right-click the empty map > **Theme**, and the same in the tray menu.
+
+**Built 2026-12-17:**
+- `theme.py` holds both colour sets (DARK, LIGHT) with the same names; the dark one is exactly
+  the old look (checked: the stylesheet is identical). `themepick.py` reads "theme" from
+  settings.json, and `quest_tracker.py` calls it before anything else is loaded.
+- About 45 colours written straight into other files (map arrows and badges, calendar, task
+  boxes, error lines, hover glows) moved into `theme.py`. Left as they were on purpose: the
+  easter-egg sparkles and the yellow labels on the help pictures (fine on both).
+- The light colours pass a readability test (text against its background) in
+  `tests/test_v0_26.py`; the whole test set also passes with Light switched on.
 
 ## v0.27: Milestones and a milestone timeline
 
