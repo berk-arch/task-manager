@@ -202,7 +202,7 @@ brackets only, so older notes still make sense.
 | **v0.24.3** | "Done when" and "Result" boxes on a quest; they travel with a sent quest; are-you-sure + Result required before finishing a teammate's quest (format v10) | High | Done, pushed 2026-12-16 |
 | **v0.24.4** | Compact save: quests.json written on one line (40% smaller, save 10x faster); no format change | High | Done, pushed 2026-12-16 |
 | **v0.25** | Progress page: quests closed, productivity and feeling per day | High | Done, pushed 2026-12-16 |
-| **v0.25.1** | Progress page: more tracks (focus, on time, chapters, streak, overtime...) in one chart with a "Show:" chooser | Medium | Done 2026-12-17, not pushed yet |
+| **v0.25.1** | Progress page: more tracks (focus, on time, chapters, streak, overtime...) in one chart with a "Show:" chooser | Medium | Done, pushed 2026-12-17 |
 | v0.26 | Light theme (dark / light switch) | Medium | Details to talk through first (moved after the team 2026-12-11) |
 | v0.27 | Milestones and a milestone timeline (format v11) | Medium | Planned |
 | v0.28 | Notes area linked to quests and tasks | High | Design talk first |
