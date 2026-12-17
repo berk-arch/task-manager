@@ -65,7 +65,8 @@ prefers plain language: explain what changed and why, without jargon.
   - `donewhen_ui.py`: the Done when / Result boxes in the quest panel (v0.24.3).
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
   - `progress.py` + `progress_ui.py`: the Progress page (Ctrl+P, v0.25): quests closed,
-    productivity and feeling over time. Only worked out while it is open.
+    productivity and feeling over time. Only worked out while it is open. `progress_tracks.py`:
+    the nine extra tracks of the "Show:" chart (v0.25.1); only the chosen one is worked out.
   - `eggs.py` + `eggs_ui.py`: easter eggs. Hidden on purpose: keep them out of F1 help.
   - `overview.py` + `overview_ui.py`: the team overview (v0.23.4): Share... and Their quests.
   - `teamlock.py` + `admin_ui.py`: the admin password and the locked shared files (v0.23.5),

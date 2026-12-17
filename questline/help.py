@@ -165,6 +165,11 @@ SHORTCUTS = [
                              "same stretch just before), average productivity, the feeling "
                              "picked most often, days answered"),
         ("Hover a bar or a dot", "The date and the number"),
+        ("Show: (the 4th chart)", "Pick one more track; the tabs and arrows move it too. Focus "
+                                  "hits (how much of the morning list got done), Opened vs "
+                                  "closed, On time vs late, By chapter, By category, Streak "
+                                  "(weekends don't break it), Busiest weekday, Working hours "
+                                  "(arrival time; amber mark = overtime), Cancelled"),
         ("Where it comes from", "The finish time of each quest and the day log. A deleted quest "
                                 "drops out of the count. Nothing new to type in"),
     ]),

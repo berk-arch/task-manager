@@ -10,9 +10,10 @@ import os
 from PySide6.QtCore import Qt, QRectF, QPointF, QEvent
 from PySide6.QtGui import QPainter, QColor, QPen, QFont, QPainterPath, QFontMetrics
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
-                               QWidget, QToolTip, QGridLayout)
+                               QWidget, QToolTip, QGridLayout, QComboBox)
 
 from . import progress as P
+from . import progress_tracks as T
 from .endday import MOODS
 from .theme import PANEL, CARD, BORDER, TEXT, MUTED, TEAL, AMBER, BLUE, SIDE, RED
 
@@ -33,7 +34,7 @@ class Chart(QWidget):
         super().__init__()
         self.page, self.what = page, what
         self.setMouseTracking(True)
-        self.setMinimumHeight(150 if what == "closed" else 110)
+        self.setMinimumHeight(130 if what in ("closed", "track") else 90)
         self.data = None
         self.hover = -1
 
@@ -43,7 +44,7 @@ class Chart(QWidget):
 
     # ---- where things are
     def plot_rect(self):
-        bottom = 22 if self.what == "closed" else 8
+        bottom = 22 if self.what in ("closed", "track") else 8
         return QRectF(36, 8, max(10, self.width() - 46), max(10, self.height() - 8 - bottom))
 
     def slot(self, i):
@@ -168,6 +169,240 @@ class Chart(QWidget):
         return "%s\n%s" % (b["tip"], _name(names, v) if v is not None else "No answer")
 
 
+COLOURS = {"teal": TEAL, "blue": BLUE, "red": RED, "amber": AMBER, "side": SIDE, "muted": MUTED}
+ROW_H = 20              # one row of a sideways bar chart
+ROW_MIN = 15            # ... at the smallest
+
+
+class TrackChart(Chart):
+    """The v0.25.1 chart under the three others: draws the track picked with "Show:"
+    (see progress_tracks.track for the four kinds of picture)."""
+
+    def __init__(self, page):
+        super().__init__(page, "track")
+        self.spec = None
+
+    def set_spec(self, spec, data):
+        self.spec, self.data = spec, data
+        self.update()
+
+    def colour(self, key):
+        return QColor(COLOURS.get(key, key))
+
+    def plot_rect(self):
+        if self.spec and self.spec["type"] == "line":
+            return QRectF(44, 8, max(10, self.width() - 54), max(10, self.height() - 8 - 22))
+        return super().plot_rect()
+
+    def scale(self):
+        s = self.spec
+        if s["type"] == "line":
+            return s["lo"], s["hi"]
+        if s.get("unit") == "%":
+            return 0, 100
+        top = max([v for _n, _c, vals in s["series"] for v in vals if v is not None] + [1])
+        step = 1 if top <= 5 else 2 if top <= 10 else 5 if top <= 25 else 10
+        hi = -(-top // step) * step
+        return 0, hi + step if hi % 2 else hi
+
+    def paintEvent(self, _ev):
+        if not self.spec or not self.data:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        f = QFont(self.font())
+        f.setPointSizeF(8.5)
+        p.setFont(f)
+        kind = self.spec["type"]
+        if kind == "hbars":
+            self.paint_hbars(p, QFontMetrics(f))
+        elif kind == "big":
+            self.paint_big(p)
+        else:
+            self.paint_axis(p)
+            if self.hover >= 0:
+                p.fillRect(self.slot(self.hover), QColor(255, 255, 255, 14))
+            if kind == "bars":
+                self.paint_series(p, QFontMetrics(f))
+            else:
+                self.paint_times(p)
+                self.paint_labels(p, QFontMetrics(f))
+        p.end()
+
+    def paint_axis(self, p):
+        r = self.plot_rect()
+        lo, hi = self.scale()
+        if self.spec["type"] == "line":
+            ticks = range(lo, hi + 1, 60)
+        else:
+            ticks = (lo, (lo + hi) / 2, hi)
+        for t in ticks:
+            y = self.y_of(t)
+            p.setPen(QPen(QColor(BORDER), 1, Qt.PenStyle.DotLine if t != lo else Qt.PenStyle.SolidLine))
+            p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
+            p.setPen(QColor(MUTED))
+            if self.spec["type"] == "line":
+                txt = "%02d:00" % (t // 60)
+            else:
+                txt = (("%d" % t) if t == int(t) else ("%.1f" % t)) + self.spec.get("unit", "")
+            p.drawText(QRectF(0, y - 8, r.left() - 6, 16),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, txt)
+
+    def paint_series(self, p, fm):
+        """One bar per slot, or two side by side (opened / closed, on time / late)."""
+        series = self.spec["series"]
+        r = self.plot_rect()
+        for i, b in enumerate(self.data["bars"]):
+            s = self.slot(i)
+            w = min(28.0, s.width() * 0.6) / len(series)
+            x0 = s.center().x() - w * len(series) / 2
+            for j, (_name, key, vals) in enumerate(series):
+                v = vals[i]
+                if v == 0 and self.spec.get("unit") == "%":     # a list, none done: a stub,
+                    p.setPen(Qt.PenStyle.NoPen)                 # unlike a day with no list
+                    p.setBrush(QColor(MUTED))
+                    p.drawRect(QRectF(x0 + j * w + 1, r.bottom() - 2, w - 2, 2))
+                if not v:
+                    continue
+                y = self.y_of(v)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(self.colour(key))
+                p.drawRoundedRect(QRectF(x0 + j * w + 1, y, w - 2, r.bottom() - y), 2, 2)
+        self.paint_labels(p, fm)
+        if len(series) > 1:                                     # the key, top right
+            x = r.right()
+            for name, key, _v in reversed(series):
+                tw = fm.horizontalAdvance(name)
+                x -= tw
+                p.setPen(QColor(MUTED))
+                p.drawText(QPointF(x, r.top() + 9), name)
+                x -= 14
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(self.colour(key))
+                p.drawRoundedRect(QRectF(x, r.top() + 1, 10, 10), 2, 2)
+                x -= 12
+
+    def paint_labels(self, p, fm):
+        bars, r = self.data["bars"], self.plot_rect()
+        widest = max(fm.horizontalAdvance(b["label"]) for b in bars) + 6
+        every = 1
+        while widest * len(bars) / every > r.width() and every < len(bars):
+            every += 1
+        for i, b in enumerate(bars):
+            if (len(bars) - 1 - i) % every == 0:
+                s = self.slot(i)
+                p.setPen(QColor(AMBER if b["now"] else MUTED))
+                p.drawText(QRectF(s.left() - 20, r.bottom() + 4, s.width() + 40, 16),
+                           Qt.AlignmentFlag.AlignHCenter, b["label"])
+
+    def paint_times(self, p):
+        """Arrival time as a line with dots; an amber mark on top for overtime."""
+        s, r = self.spec, self.plot_rect()
+        pts = [None if v is None else QPointF(self.slot(i).center().x(), self.y_of(v))
+               for i, v in enumerate(s["values"])]
+        p.setPen(QPen(QColor(TEAL), 2))
+        path, open_ = QPainterPath(), False
+        for pt in pts:
+            if pt is None:
+                open_ = False
+            elif open_:
+                path.lineTo(pt)
+            else:
+                path.moveTo(pt)
+                open_ = True
+        p.drawPath(path)
+        for i, pt in enumerate(pts):
+            if pt is not None:
+                p.setPen(QPen(QColor(PANEL), 2))
+                p.setBrush(QColor(TEAL))
+                p.drawEllipse(pt, 4, 4)
+            if s["marks"][i]:
+                c = self.slot(i).center().x()
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(AMBER))
+                p.drawRoundedRect(QRectF(c - 7, r.top(), 14, 4), 2, 2)
+
+    def y_of(self, v):
+        lo, hi = self.scale()
+        r = self.plot_rect()
+        if self.spec["type"] == "line":                         # earlier arrival higher up
+            return r.top() + (v - lo) / (hi - lo) * r.height()
+        return r.bottom() - (v - lo) / (hi - lo) * r.height()
+
+    def paint_hbars(self, p, fm):
+        """Sideways bars: chapters, categories, weekdays. Rows that don't fit: "+N more"."""
+        rows = self.spec["rows"]
+        if not rows:
+            return
+        row_h = self.row_h()
+        fit = max(1, int((self.height() - 8) / row_h + 0.01))     # 7 rows of 18.1 px: 7
+        shown = rows if len(rows) <= fit else rows[:fit - 1]
+        name_w = min(170, max(fm.horizontalAdvance(r[0]) for r in shown) + 12)
+        top = max(r[1] for r in rows) or 1
+        width = self.width() - name_w - 50
+        for i, (label, value, key) in enumerate(shown):
+            y = 4 + i * row_h
+            if i == self.hover:
+                p.fillRect(QRectF(0, y, self.width(), row_h), QColor(255, 255, 255, 14))
+            p.setPen(QColor(TEXT))
+            p.drawText(QRectF(0, y, name_w - 8, row_h), Qt.AlignmentFlag.AlignRight
+                       | Qt.AlignmentFlag.AlignVCenter, fm.elidedText(label, Qt.TextElideMode.ElideRight,
+                                                                      name_w - 8))
+            w = max(2.0, width * value / top) if value else 0
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.colour(key))
+            p.drawRoundedRect(QRectF(name_w, y + row_h * 0.2, w, row_h * 0.6), 3, 3)
+            p.setPen(QColor(MUTED))
+            p.drawText(QRectF(name_w + w + 6, y, 44, row_h), Qt.AlignmentFlag.AlignVCenter, str(value))
+        if len(shown) < len(rows):
+            p.setPen(QColor(MUTED))
+            p.drawText(QRectF(name_w, 4 + len(shown) * row_h, 200, row_h), Qt.AlignmentFlag.AlignVCenter,
+                       "+ %d more" % (len(rows) - len(shown)))
+
+    def row_h(self):
+        """Rows shrink (down to ROW_MIN) so a short list, like the 7 weekdays, always fits."""
+        n = max(1, len(self.spec["rows"]))
+        return max(ROW_MIN, min(ROW_H, (self.height() - 8) / n))
+
+    def paint_big(self, p):
+        items = self.spec["items"]
+        w = self.width() / len(items)
+        for i, (big, small) in enumerate(items):
+            box = QRectF(i * w, 0, w, self.height())
+            f = QFont(self.font())
+            f.setPointSizeF(22)
+            f.setBold(True)
+            p.setFont(f)
+            p.setPen(QColor(AMBER if i == 0 else TEXT))
+            p.drawText(box.adjusted(0, 0, 0, -24), Qt.AlignmentFlag.AlignCenter, big)
+            f.setPointSizeF(9)
+            f.setBold(False)
+            p.setFont(f)
+            p.setPen(QColor(MUTED))
+            p.drawText(box.adjusted(0, self.height() / 2 + 8, 0, 0), Qt.AlignmentFlag.AlignHCenter, small)
+
+    # ---- hover
+    def mouseMoveEvent(self, ev):
+        if not self.spec or self.spec["type"] == "big":
+            return
+        if self.spec["type"] == "hbars":
+            i = int((ev.position().y() - 4) // self.row_h())
+            rows = self.spec["rows"]
+            i = i if 0 <= i < len(rows) else -1
+            if i != self.hover:
+                self.hover = i
+                self.update()
+            if i >= 0:
+                QToolTip.showText(ev.globalPosition().toPoint(), "%s: %d" % rows[i][:2], self)
+            else:
+                QToolTip.hideText()
+            return
+        super().mouseMoveEvent(ev)
+
+    def tip(self, b):
+        return self.spec["tips"][self.data["bars"].index(b)]
+
+
 class Card(QFrame):
     """A summary card: a small heading, a big value, a muted line under it."""
 
@@ -201,7 +436,8 @@ class ProgressWindow(QDialog):
         self.kind = "day"
         self.today = datetime.date.today          # tests replace it
         self.end = self.today()
-        self._log = (None, {})                    # ((mtime, size), answers): read once per change
+        self.data = None
+        self._log = (None, ({}, {}))              # ((mtime, size), (answers, days)): read once per change
         self.setWindowTitle("Questline - Progress page")
         self.setStyleSheet(
             "QDialog{background:%s;}"
@@ -211,7 +447,7 @@ class ProgressWindow(QDialog):
             "QLabel#progressHead{color:%s; font-weight:700;}"
             "QLabel#progressRange{color:%s; font-weight:700; padding:0 6px;}"
             % (PANEL, CARD, BORDER, TEXT, TEXT, TEXT))
-        self.resize(760, 680)
+        self.resize(760, 860)
         v = QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 14)
         v.setSpacing(10)
@@ -264,7 +500,8 @@ class ProgressWindow(QDialog):
         self.heads = {}
         for what, title, stretch in (("closed", "Quests closed", 3),
                                      ("prod", "Productivity  ·  1 Very slow … 5 Very productive", 2),
-                                     ("feel", "Feeling  ·  1 Stressed … 4 Good", 2)):
+                                     ("feel", "Feeling  ·  1 Stressed … 4 Good", 2),
+                                     ("track", "Show:", 3)):
             box = QFrame()
             box.setObjectName("progressBox")
             bl = QVBoxLayout(box)
@@ -274,12 +511,23 @@ class ProgressWindow(QDialog):
             head = QLabel(title)
             head.setObjectName("progressHead")
             hl.addWidget(head)
+            if what == "track":             # v0.25.1: one more chart, its track picked here
+                self.chooser = QComboBox()
+                for key, name in T.TRACKS:
+                    self.chooser.addItem(name, key)
+                self.chooser.setToolTip("Track chooser\nPick what this chart shows; "
+                                        "the tabs and arrows move it with the others")
+                pick = self.main.settings.get("progress_track")
+                self.chooser.setCurrentIndex(max(0, T.TRACK_KEYS.index(pick)
+                                                 if pick in T.TRACK_KEYS else 0))
+                self.chooser.currentIndexChanged.connect(self.set_track)
+                hl.addWidget(self.chooser)
             hl.addStretch(1)
             self.heads[what] = QLabel("")
             self.heads[what].setObjectName("muted")
             hl.addWidget(self.heads[what])
             bl.addLayout(hl)
-            self.charts[what] = Chart(self, what)
+            self.charts[what] = TrackChart(self) if what == "track" else Chart(self, what)
             bl.addWidget(self.charts[what], 1)
             v.addWidget(box, stretch)
         self.set_kind("day", refresh=False)
@@ -328,8 +576,9 @@ class ProgressWindow(QDialog):
             self.refresh()
 
     # ---- the numbers
-    def answers(self):
-        """The day log's answers, read again only when the file changed."""
+    def read_log(self):
+        """The day log, read again only when the file changed: (answers, days), see
+        progress.parse_log and progress_tracks.parse_days."""
         path = self.main.log_file
         try:
             st = os.stat(path)
@@ -337,8 +586,33 @@ class ProgressWindow(QDialog):
         except OSError:
             key = None
         if key != self._log[0]:
-            self._log = (key, P.read_log(path) if key else {})
+            text = ""
+            if key:
+                try:
+                    with open(path, "r", encoding="utf-8-sig") as f:
+                        text = f.read()
+                except (OSError, UnicodeDecodeError):
+                    pass
+            self._log = (key, (P.parse_log(text), T.parse_days(text)))
         return self._log[1]
+
+    def answers(self):
+        return self.read_log()[0]
+
+    def set_track(self, _i=None):
+        self.main.settings.set("progress_track", self.chooser.currentData())
+        self.refresh_track()
+
+    def refresh_track(self):
+        """Only the chosen track is worked out (the others cost nothing)."""
+        d = self.data
+        if d is None:                   # not opened yet
+            return
+        name = self.chooser.currentData()
+        spec = T.track(name, self.kind, [b["start"] for b in d["bars"]], self.today(),
+                       self.main.store, self.read_log()[1], [b["tip"] for b in d["bars"]])
+        self.heads["track"].setText(spec["head"])
+        self.charts["track"].set_spec(spec, d)
 
     def refresh(self):
         today = self.today()
@@ -363,5 +637,6 @@ class ProgressWindow(QDialog):
         unit = {"day": "", "week": "weekly average", "month": "monthly average", "year": "yearly average"}
         for what in ("prod", "feel"):
             self.heads[what].setText(unit[self.kind])
-        for c in self.charts.values():
-            c.set_data(d)
+        for what in ("closed", "prod", "feel"):
+            self.charts[what].set_data(d)
+        self.refresh_track()

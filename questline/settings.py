@@ -64,6 +64,8 @@ DEFAULTS = {
     # Calendar view (Phase 19)
     "calendar_view": "month",   # "month" or "week"
     "calendar_all": False,      # show every chapter, not just the current one
+    # Progress page (v0.25.1): the track picked with "Show:" (progress_tracks.TRACKS)
+    "progress_track": "focus",
     # Easter eggs (v0.22): what already showed today / this week, so a restart doesn't repeat it
     "eggs": {},
     # Team (v0.23): who you are in the shared team folder. Kept on this PC only.

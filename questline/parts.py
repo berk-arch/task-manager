@@ -161,7 +161,7 @@ WINDOWS = [
     ("Search window", "Ctrl+F, or right-click the empty map", "Search box, Result list"),
     ("Progress page", "Ctrl+P, right-click the empty map, or the tray menu",
      "Daily / Weekly / Monthly / Yearly tabs, ‹ › arrows, Today, Summary cards, "
-     "Quests closed chart, Productivity chart, Feeling chart"),
+     "Quests closed chart, Productivity chart, Feeling chart, Track chooser (Show:), Track chart"),
     ("Waits-for picker", "L, or “+ Waits for...”", "Search box, Quest picker list, Add link button"),
     ("Quick add box", "Ctrl+N, or the Quick add button", "One line: “What popped up?”"),
     ("Help window", "F1, or “?”", "Shortcuts & controls, Parts"),
