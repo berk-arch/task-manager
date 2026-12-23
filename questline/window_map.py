@@ -461,7 +461,7 @@ class MapMixin:
         self.schedule_refresh()
 
     def toggle_flag_selected(self, key, ids=None):
-        """Switch "waiting" or "jira" for all: on unless every one already has it.
+        """Switch "waiting", "jira" or "milestone" for all: on unless every one already has it.
         Returns the new value."""
         ids = ids if ids is not None else self.sel_ids()
         if not ids:
@@ -471,6 +471,8 @@ class MapMixin:
         def one(qid):
             if key == "jira":
                 self.store.set_jira(qid, flag)
+            elif key == "milestone":
+                self.store.set_milestone(qid, flag)
             else:
                 q = self.store.quests[qid]
                 q["waiting"] = flag

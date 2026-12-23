@@ -107,6 +107,7 @@ QUEST_DEFAULTS = {          # every quest has these fields; older files get them
     "done_when_on": False,      # the boxes are open in the panel
     "done_when": "",            # what is required to finish it (travels with a sent quest)
     "result": "",               # what was found / delivered (comes back with "done")
+    "milestone": False,         # shown on the milestone timeline   (format v11, v0.27)
 }
 SENT_STATES = ("waiting", "accepted", "declined", "done", "cancelled", "returned")
 TASK_DEFAULTS = {"text": "", "done": False,
@@ -174,6 +175,7 @@ def migrate(data):
     # v7 -> v8: cancelled / cancel_note per quest; tasks get added / done_at.
     # v8 -> v9: team_id / from_name / incoming / sent_to / sent_state / sent_at per quest.
     # v9 -> v10: done_when_on / done_when / result per quest.
+    # v10 -> v11: milestone per quest.
     # All handled by filling in defaults below.
     if not data.get("categories"):
         data["categories"] = default_categories()
@@ -208,6 +210,7 @@ def migrate(data):
         except (TypeError, ValueError):
             q["importance"] = DEFAULT_IMPORTANCE
         q["jira"] = bool(q["jira"])
+        q["milestone"] = q["milestone"] is True
         url = q["jira_url"].strip() if isinstance(q["jira_url"], str) else ""
         q["jira_url"] = url if valid_url(url) else ""
         if parse_stamp(q["remind_at"]) is None:
@@ -945,6 +948,9 @@ class Store:
 
     def set_jira(self, qid, flag):
         self.quests[qid]["jira"] = bool(flag)
+
+    def set_milestone(self, qid, flag):
+        self.quests[qid]["milestone"] = bool(flag)
 
     def set_jira_url(self, qid, url):
         """Set or clear ('') the Jira link. A bad address raises ValueError.

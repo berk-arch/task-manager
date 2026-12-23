@@ -30,7 +30,7 @@ PARTS = [
     ("main", "message_line", "Message line",
      "The short message at the very bottom that shows for a few seconds."),
     ("main", "calendar_btn", "Calendar button",
-     "📅 Ctrl+K: the quests by date instead of the map (Phase 19)."),
+     "📅 Choose what the middle shows: map, calendar (Ctrl+K) or milestone timeline (Ctrl+L)."),
     ("main", "team_state", "Team state",
      "“Team: offline” at the bottom right when the team folder can't be reached (v0.23)."),
     # ---- the map (painted, so no widgets: help draws these on a card)
@@ -54,6 +54,7 @@ PARTS = [
     ("map", "dots", "Dots", "Appear when you point at a card; drag them to link quests."),
     ("map", "cancelled_card", "Cancelled card",
      "Grey, title crossed out, “Cancelled” pill. Right-click → Restore quest."),
+    ("map", "milestone_mark", "Milestone mark", "Diamond on the top left corner: a milestone (v0.27)."),
     # ---- quest panel
     ("panel", "status_tag", "Status tag", "AVAILABLE, LOCKED, DONE, WAITING..."),
     ("panel", "title_box", "Title box", "The quest's name. Enter saves."),
@@ -81,6 +82,8 @@ PARTS = [
      "What finishing the quest needs, and what came of it. Travels with a sent quest."),
     ("panel", "team_box", "Team box",
      "A quest from a teammate: who sent it, Accept / Decline. A sent quest: to whom, their answer, Take back."),
+    ("panel", "milestone_tick", "Milestone tick",
+     "Marks a milestone: a diamond on the card, and a place on the timeline (Ctrl+L)."),
     # ---- mini window
     ("mini", "mini_title_bar", "Mini title bar", "“Next quests”. Drag to move; right-click for options."),
     ("mini", "quest_count", "Quest count", "How many to do, and how many overdue."),
@@ -162,6 +165,8 @@ WINDOWS = [
     ("Progress page", "Ctrl+P, right-click the empty map, or the tray menu",
      "Daily / Weekly / Monthly / Yearly tabs, ‹ › arrows, Today, Summary cards, "
      "Quests closed chart, Productivity chart, Feeling chart, Track chooser (Show:), Track chart"),
+    ("Milestone timeline", "Ctrl+L, or the 📅 button",
+     "◀ Show all ▶, Chapter box, Save picture..., Back to map, Date line, No-deadline list"),
     ("Waits-for picker", "L, or “+ Waits for...”", "Search box, Quest picker list, Add link button"),
     ("Quick add box", "Ctrl+N, or the Quick add button", "One line: “What popped up?”"),
     ("Help window", "F1, or “?”", "Shortcuts & controls, Parts"),

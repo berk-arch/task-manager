@@ -73,6 +73,7 @@ def name_main_window(w):
     L(w.cat_combo, "category_box")
     L(w.wait_check, "waiting_tick")
     L(w.jira_check, "jira_tick")
+    L(w.mile_check, "milestone_tick")
     L(w.jira_edit, "jira_link_box")
     L(w.jira_open, "open_btn")
     L(w.desc_edit, "notes_box")

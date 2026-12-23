@@ -72,6 +72,9 @@ class PanelMixin:
         self.jira_check = QCheckBox("Jira task   (shows “| J” after the title)")
         self.jira_check.setToolTip("Mark this quest as a Jira task  (J on the map)")
         self.jira_check.clicked.connect(self.on_jira_clicked)
+        self.mile_check = QCheckBox("Milestone")
+        self.mile_check.setToolTip("A diamond on the card, and a place on the milestone timeline  (Ctrl+L)")
+        self.mile_check.clicked.connect(self.on_milestone_clicked)
         self.jira_edit = QLineEdit()
         self.jira_edit.setPlaceholderText("Jira link: https://...")
         self.jira_edit.setToolTip("Web address of the Jira task. Ctrl+click “| J” on the card to open it")
@@ -176,7 +179,13 @@ class PanelMixin:
         for wdg in (self.tag, self.team_box, self.title_edit):
             v.addWidget(wdg)
         v.addLayout(due_row)
-        for wdg in (self.remind_btn, self.cat_combo, self.wait_check, self.wait_edit, self.jira_check):
+        v.addWidget(self.remind_btn)
+        cat_row = QHBoxLayout()             # side by side: the panel must not get any taller
+        cat_row.setSpacing(8)
+        cat_row.addWidget(self.cat_combo, 1)
+        cat_row.addWidget(self.mile_check)
+        v.addLayout(cat_row)
+        for wdg in (self.wait_check, self.wait_edit, self.jira_check):
             v.addWidget(wdg)
         self.jira_box = QWidget()           # link box + Open: only shown for Jira tasks
         self.jira_box.setObjectName("jiraBox")
@@ -236,6 +245,8 @@ class PanelMixin:
         self.m_wait.clicked.connect(lambda _c: self.toggle_flag_selected("waiting"))
         self.m_jira = QCheckBox("Jira tasks")
         self.m_jira.clicked.connect(lambda _c: self.toggle_flag_selected("jira"))
+        self.m_mile = QCheckBox("Milestones")
+        self.m_mile.clicked.connect(lambda _c: self.toggle_flag_selected("milestone"))
         self.m_links = QPushButton("  All wait for...")
         self.m_links.setIcon(link_icon())
         self.m_links.setToolTip("Make all selected quests wait for other quests, in any chapter  (L)")
@@ -259,7 +270,7 @@ class PanelMixin:
         v = self.multi_cols[1]
         v.addWidget(self.m_cat)
         v.addLayout(due_row)
-        for wdg in (self.m_wait, self.m_jira, self.m_links):
+        for wdg in (self.m_mile, self.m_wait, self.m_jira, self.m_links):
             v.addWidget(wdg)
         v.addStretch(1)
         v = self.multi_cols[2]
@@ -330,6 +341,7 @@ class PanelMixin:
         if not typing(self.wait_edit):
             self.wait_edit.setText(q["waiting_on"])
         self.wait_edit.setVisible(q["waiting"])        # only while ticked
+        self.mile_check.setChecked(q["milestone"])
         self.jira_check.setChecked(q["jira"])
         if not typing(self.jira_edit):
             self.jira_edit.setText(q["jira_url"])
@@ -489,6 +501,17 @@ class PanelMixin:
             if t != q["waiting_on"]:
                 q["waiting_on"] = t
                 self.schedule_refresh()
+
+    # ---- milestones (v0.27)
+    def set_milestone(self, qid, flag):
+        if qid in self.store.quests:
+            self.store.set_milestone(qid, flag)
+            self.schedule_refresh()
+
+    def on_milestone_clicked(self, checked):
+        q = self.current_quest()
+        if q:
+            self.set_milestone(q["id"], checked)
 
     # ---- Jira flag and link
     def set_jira(self, qid, flag):
@@ -661,7 +684,8 @@ class PanelMixin:
         else:
             self.refresh_due_button(qs[0], self.m_due)
 
-        for box, key in ((self.m_wait, "waiting"), (self.m_jira, "jira")):
+        for box, key in ((self.m_wait, "waiting"), (self.m_jira, "jira"),
+                         (self.m_mile, "milestone")):
             n = sum(1 for q in qs if q[key])
             box.setTristate(0 < n < len(qs))
             box.setCheckState(Qt.CheckState.PartiallyChecked if 0 < n < len(qs) else

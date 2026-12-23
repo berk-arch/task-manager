@@ -204,7 +204,7 @@ brackets only, so older notes still make sense.
 | **v0.25** | Progress page: quests closed, productivity and feeling per day | High | Done, pushed 2026-12-16 |
 | **v0.25.1** | Progress page: more tracks (focus, on time, chapters, streak, overtime...) in one chart with a "Show:" chooser | Medium | Done, pushed 2026-12-17 |
 | **v0.26** | Light theme (dark / light switch, shows after a restart) | Medium | Done, pushed 2026-12-17 |
-| v0.27 | Milestones and a milestone timeline (format v11) | Medium | Planned |
+| **v0.27** | Milestones and a milestone timeline (format v11) | Medium | Done 2026-12-23, not pushed yet |
 | v0.28 | Notes area linked to quests and tasks | High | Design talk first |
 | v1.0 | Standalone .exe (no Python needed on the PC) | Optional | Planned (final) |
 | later | Look at quests on the iPhone (QR code or Outlook e-mail) | Lowest | Idea |
@@ -2421,6 +2421,17 @@ come from one place. The Excel report keeps its own (light) look.
   button (changed 2026-12-10; the calendar used a button instead of a Map | Calendar switch).
 - Only milestones are shown, so it never gets crowded. No start dates are needed.
 - Export the chart as a PNG (Qt can render it to an image; nothing extra to install).
+
+**Built 2026-12-23:**
+- `timeline.py` (working-out, no Qt) and `timeline_ui.py` (the page). It takes the map's place
+  like the calendar, and is only worked out while it shows. Shortcut: Ctrl+L.
+- The 📅 button now opens a menu (Quest map / Calendar / Milestone timeline); Ctrl+K still goes
+  straight to the calendar.
+- A milestone that is done but had no deadline sits on the day it was finished. Cancelled
+  milestones are left out.
+- **Teammates on older versions are not affected:** the milestone tick is not sent with a quest,
+  so the team messages did not change. Only your own `quests.json` is upgraded (an older
+  Questline refuses to open it afterwards; the `.v10.bak` copy is the way back).
 
 ## v0.28: Notes area - requested 2026-12-06, design talk first
 

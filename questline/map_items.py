@@ -78,6 +78,15 @@ def card_key(store, q, links):
             st.cat_color(q.get("category", "")), st.reminder_waiting(q["id"]), other, held)
 
 
+def diamond(c, r):
+    """A diamond around point c (a milestone: the card's corner, the timeline)."""
+    path = QPainterPath()
+    path.addPolygon(QPolygonF([c + QPointF(0, -r), c + QPointF(r, 0), c + QPointF(0, r),
+                               c + QPointF(-r, 0)]))
+    path.closeSubpath()
+    return path
+
+
 class QuestNode(QGraphicsItem):
     """A quest card. `ctl` is the main window: it receives moves and link drags."""
 
@@ -116,6 +125,7 @@ class QuestNode(QGraphicsItem):
         self.waiting = bool(q.get("waiting")) and self.status not in ("done", "cancelled")
         # v0.24.3: a small target when it says what finishing it needs (filled: Result written)
         self.done_when = bool(q.get("done_when_on") and q.get("done_when", "").strip())
+        self.milestone = bool(q.get("milestone"))            # v0.27: diamond on the corner
         self.has_result = bool(q.get("result", "").strip())
         self.cancel_note = q["cancel_note"]
         self.waiting_on = q.get("waiting_on", "")
@@ -184,6 +194,8 @@ class QuestNode(QGraphicsItem):
             tip.append("Importance: " + IMPORTANCE[self.importance])
         if self.cat_name:
             tip.append("Category: " + self.cat_name)
+        if self.milestone:
+            tip.append("Milestone   (Ctrl+L: the timeline)")
         if self.waiting:
             tip.append("Needs input from: " + (self.waiting_on or "someone else"))
         if self.jira:
@@ -475,6 +487,10 @@ class QuestNode(QGraphicsItem):
             p.setPen(QColor(TEAL))
             p.drawText(QRectF(box.left() + 16, box.top(), box.width() - 18, box.height()),
                        Qt.AlignmentFlag.AlignCenter, str(self.link_count()))
+        if self.milestone:                  # v0.27: a diamond on the top left corner
+            p.setPen(QPen(QColor(BG), 2))
+            p.setBrush(QColor(border))
+            p.drawPath(diamond(QPointF(r.left() + 3, r.top() + 3), 8))
         self.paint_ports(p, border)
         if self.shine > 0:
             shine_band(p, r, self.shine)

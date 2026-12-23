@@ -444,6 +444,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
                         ("Ctrl+F", self.open_search), ("Ctrl+0", self.zoom_to_fit),
                         ("Ctrl+P", lambda: self.open_progress()),
                         ("Ctrl+K", lambda: self.show_calendar(not self.calendar_shown())),
+                        ("Ctrl+L", lambda: self.show_page("map" if self.page() == "time" else "time")),
                         ("Ctrl+T", lambda: self.open_team()),
                         ("Ctrl+Shift+S", lambda: self.export_backup()),
                         ("Ctrl+B", lambda: self.set_chapters_folded(not self.side.isHidden()))):
@@ -517,7 +518,7 @@ class MainWindow(LayoutMixin, DayMixin, PanelMixin, ChapterMixin, MenuMixin, Map
         cards only needs ~30 frames a second, so it is redrawn every other tick.
         When nothing is moving the timer stops, so an idle map costs no CPU at all;
         hovering a card or rebuilding the map starts it again (wake_anim)."""
-        if not self.isVisible() or self.isMinimized() or self.calendar_shown():
+        if not self.isVisible() or self.isMinimized() or self.page() != "map":
             self.timer.stop()               # nobody sees the map (v0.23.9): showEvent wakes it
             return
         self._frame = getattr(self, "_frame", 0) + 1

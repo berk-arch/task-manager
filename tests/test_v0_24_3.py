@@ -14,7 +14,7 @@ from test_v0_23_1 import TwoCase
 
 class DataTest(unittest.TestCase):
     def test_old_file_gets_empty_boxes(self):
-        self.assertEqual(SCHEMA_VERSION, 10)
+        self.assertGreaterEqual(SCHEMA_VERSION, 10)
         q = migrate({"version": 9, "chapters": [], "quests": [{"id": "q1", "title": "x"}]})["quests"][0]
         self.assertEqual((q["done_when_on"], q["done_when"], q["result"]), (False, "", ""))
 

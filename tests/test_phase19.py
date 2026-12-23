@@ -169,7 +169,9 @@ class TestWindow(CalCase):
     def test_switch_with_button_and_ctrl_k(self):
         w = self.w
         self.assertFalse(w.calendar_shown())
-        w.btn_cal.click()
+        menu = w.page_menu()                    # the 📅 button's menu (v0.27)
+        menu.actions()[1].trigger()
+        menu.close()
         pump()
         self.assertTrue(w.calendar_shown())
         self.assertTrue(w.btn_cal.isChecked())

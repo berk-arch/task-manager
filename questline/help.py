@@ -33,6 +33,7 @@ SHORTCUTS = [
         ("Ctrl+E", "Export your open quests to an Excel file for your supervisor"),
         ("Ctrl+B", "Fold the chapter list away (the map gets the width) / bring it back"),
         ("Ctrl+K", "Calendar: the quests by date instead of the map / back to the map"),
+        ("Ctrl+L", "Milestone timeline instead of the map / back to the map"),
         ("Ctrl+P", "Progress page: quests closed, productivity and feeling over time"),
         ("Ctrl+T", "Team: who in your team uses Questline (the shared team folder)"),
         ("Ctrl+Z", "Undo"),
@@ -134,6 +135,21 @@ SHORTCUTS = [
                    "stays, and sending / accepting can't be undone"),
         ("Your quests", "Stay on your PC. The team folder only holds names, the join log and "
                         "the messages on their way"),
+    ]),
+    ("Milestones  (📅 or Ctrl+L)", [
+        ("Make a milestone", "Tick “Milestone” in the quest panel, or right-click → Mark as → "
+                             "Milestone (also for several quests at once). The card gets a "
+                             "diamond on its corner"),
+        ("The timeline", "One date line with today marked; each milestone is a diamond on its "
+                         "deadline. Teal = done, red = overdue, amber = due soon, grey = later; "
+                         "dashed and hollow = still locked by unfinished quests"),
+        ("Mouse wheel / drag", "Zoom in and out / move along the dates (Page Up, Page Down). "
+                               "“Show all” (Home) fits everything again"),
+        ("Point at / click / double-click", "What it still waits for / its details in the panel / "
+                                            "show it on the map"),
+        ("Chapter box", "One chapter's milestones, or all of them"),
+        ("No deadline", "Milestones without a deadline wait in the list on the right"),
+        ("Save picture...", "Saves what you see as a PNG, for a report or an email"),
     ]),
     ("Calendar  (📅 or Ctrl+K)", [
         ("What it shows", "The same quests as the map, by date: each quest sits on its deadline "

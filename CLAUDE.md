@@ -64,6 +64,8 @@ prefers plain language: explain what changed and why, without jargon.
     tests switch animations off (`tests/base.py`); `test_v0_24` turns them on with a fake clock.
   - `donewhen_ui.py`: the Done when / Result boxes in the quest panel (v0.24.3).
   - `calview.py` + `calview_ui.py`: the calendar view (Ctrl+K). Only worked out while it shows.
+  - `timeline.py` + `timeline_ui.py`: the milestone timeline (Ctrl+L, v0.27), same rule. The 📅
+    button's menu and `show_page("map" / "cal" / "time")` are in `window_calendar.py`.
   - `progress.py` + `progress_ui.py`: the Progress page (Ctrl+P, v0.25): quests closed,
     productivity and feeling over time. Only worked out while it is open. `progress_tracks.py`:
     the nine extra tracks of the "Show:" chart (v0.25.1); only the chosen one is worked out.
